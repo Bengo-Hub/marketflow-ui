@@ -253,9 +253,12 @@ export default function BillingPage() {
                     ? `This period ends ${dateFmt.format(new Date(s.current_period_end))}.`
                     : "No active subscription."}
               </p>
+              {/* Plan changes, add-ons, invoices and payment methods live on the subscriptions billing
+                  page (owner, 2026-11-28); this page keeps only MarketFlow's usage and credits. */}
               <a href={plansHref()} target="_blank" rel="noreferrer" className={buttonVariants({ variant: "outline", size: "sm" })}>
-                {s?.plan_code ? "Change plan" : "Choose a plan"}
+                {s?.plan_code ? "Manage plan and billing" : "Choose a plan"}
               </a>
+              <p className="text-xs text-muted-foreground">Invoices, payment methods and add-ons are on the billing page too.</p>
             </div>
           )}
         </GlassPanel>

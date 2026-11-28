@@ -4,8 +4,8 @@ import { STEP_META } from "@/lib/api/onboarding";
 import { plansHref, whatsappShareHref, widgetSnippet } from "./quick-start";
 
 describe("setup guide quick start", () => {
-  it("links to the MarketFlow plans alone, as Billing's Change plan does", () => {
-    expect(plansHref()).toBe(`${PRICING_URL}/plans?service=marketflow&only=1`);
+  it("links to the subscriptions billing page with MarketFlow preselected, as Billing's Change plan does", () => {
+    expect(plansHref()).toBe(`${PRICING_URL}/billing?service=marketflow`);
   });
 
   it("builds the widget code for the business, as in the widget README", () => {

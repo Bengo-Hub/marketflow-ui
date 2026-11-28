@@ -2,12 +2,7 @@
 
 import { SubscriptionBanner as SharedSubscriptionBanner } from '@bengo-hub/shared-ui-lib/subscription';
 import { useSubscription } from '@/hooks/use-subscription';
-
-const SUBSCRIPTIONS_UI_URL =
-  process.env.NEXT_PUBLIC_SUBSCRIPTIONS_UI_URL || 'https://pricing.codevertexafrica.com';
-
-const UPGRADE_URL = `${SUBSCRIPTIONS_UI_URL}/plans?service=marketflow`;
-const BILLING_URL = `${SUBSCRIPTIONS_UI_URL}/billing`;
+import { BILLING_URL, billingHref } from '@/lib/urls';
 
 export function SubscriptionBanner() {
   const sub = useSubscription();
@@ -29,7 +24,8 @@ export function SubscriptionBanner() {
       isCommercialTenant={sub.isCommercialTenant}
       isLoading={sub.isLoading}
       isHydrated={sub.store.hydrated}
-      upgradeUrl={UPGRADE_URL}
+      // Upgrades and renewals both go to the subscriptions billing page (owner, 2026-11-28).
+      upgradeUrl={billingHref({ service: 'marketflow' })}
       billingUrl={BILLING_URL}
     />
   );

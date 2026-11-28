@@ -26,6 +26,21 @@ export const ORDERING_URL = (process.env.NEXT_PUBLIC_ORDERING_UI_URL || "https:/
 /** Plans and billing site. */
 export const PRICING_URL = (process.env.NEXT_PUBLIC_SUBSCRIPTIONS_UI_URL || "https://pricing.codevertexafrica.com").replace(/\/$/, "");
 
+/**
+ * Where every plan, upgrade and payment link goes (owner, 2026-11-28): the subscriptions billing
+ * page, which holds plan changes, add-ons, invoices and payment methods in one place. Optional
+ * service and plan are passed on for the page to preselect.
+ */
+export const BILLING_URL = `${PRICING_URL}/billing`;
+
+export function billingHref(opts: { service?: string; plan?: string } = {}): string {
+  const q = new URLSearchParams();
+  if (opts.service) q.set("service", opts.service);
+  if (opts.plan) q.set("plan", opts.plan);
+  const qs = q.toString();
+  return qs ? `${BILLING_URL}?${qs}` : BILLING_URL;
+}
+
 export function publicProfileUrl(slug: string): string {
   return `${APP_URL}/p/${encodeURIComponent(slug)}`;
 }

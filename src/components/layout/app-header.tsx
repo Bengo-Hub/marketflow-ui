@@ -16,7 +16,7 @@ import { OutletFilter } from "@/components/layout/outlet-filter";
 import { useAttention, useDismissSuggestion } from "@/hooks/use-attention";
 import { useIsRestricted } from "@/hooks/use-access";
 import { usePublicLink } from "@/hooks/use-public-link";
-import { ORDERING_URL } from "@/lib/urls";
+import { BILLING_URL, ORDERING_URL } from "@/lib/urls";
 import { useVisibleServices, serviceTagsFromAccessToken, AppSwitcherGrid, AppSwitcherTrigger, type ServiceKey } from "@bengo-hub/shared-ui-lib/app-switcher";
 
 // 'marketflow' itself is omitted (never links to itself, mirrors every other *-ui).
@@ -163,7 +163,8 @@ export function AppHeader() {
     urls: SERVICE_URLS,
     canManageLinks: true,
     activeServiceTags: serviceTagsFromAccessToken(session?.accessToken),
-    upgradeUrl: SERVICE_URLS.subscriptions ? `${SERVICE_URLS.subscriptions}/${orgSlug}` : null,
+    // An app outside the plan links to the subscriptions billing page (owner, 2026-11-28).
+    upgradeUrl: BILLING_URL,
   });
 
   return (
