@@ -95,6 +95,7 @@ export const PAGE_WRITES: Record<string, "form" | "admin" | "member" | "any"> = 
   "/settings/lead-response": "form",
   "/settings/lead-filter": "form",
   "/settings/run-ads": "form",
+  "/settings/booking": "form",
   "/settings/reports": "form",
   "/settings/marketing-context": "admin",
   "/settings/team": "admin",
