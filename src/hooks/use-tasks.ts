@@ -4,15 +4,15 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tansta
 import { useParams } from "next/navigation";
 import { toast } from "sonner";
 import { apiErrorMessage } from "@/lib/api/errors";
-import { tasksApi, type TaskInput } from "@/lib/api/tasks";
+import { tasksApi, type TaskInput, type TaskSearch } from "@/lib/api/tasks";
 
 export type TaskFilter = "open" | "in_progress" | "overdue" | "done";
 
-export function useTasks(filter: TaskFilter, page: number) {
+export function useTasks(filter: TaskFilter, page: number, extra: TaskSearch = {}) {
   const { orgSlug } = useParams<{ orgSlug: string }>();
   return useQuery({
-    queryKey: ["tasks", orgSlug, filter, page],
-    queryFn: () => tasksApi.page(filter, page),
+    queryKey: ["tasks", orgSlug, filter, page, extra],
+    queryFn: () => tasksApi.page(filter, page, extra),
     placeholderData: keepPreviousData,
     staleTime: 30_000,
   });

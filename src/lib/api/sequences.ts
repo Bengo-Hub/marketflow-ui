@@ -1,5 +1,12 @@
 import { apiClient } from "./client";
-import type { Paginated } from "./types";
+import { LIST_PAGE_SIZE, cleanFilters, type Paginated } from "./types";
+
+/** Server-side sequence list filters (q matches the name; active is "true" or "false"). */
+export interface SequenceFilters {
+  q?: string;
+  trigger_event?: string;
+  active?: string;
+}
 
 /** Events the worker enrols leads and contacts on (marketflow-api worker consumers). */
 export const SEQUENCE_TRIGGERS = [
@@ -63,9 +70,9 @@ export interface DeliveryStats {
 }
 
 export const sequencesApi = {
-  list: (page: number, limit = 50) =>
+  list: (filters: SequenceFilters, page: number, limit = LIST_PAGE_SIZE) =>
     apiClient
-      .get<Paginated<Sequence>>("/api/v1/sequences", { params: { page, limit } })
+      .get<Paginated<Sequence>>("/api/v1/sequences", { params: { ...cleanFilters(filters), page, limit } })
       .then((r) => ({ ...r.data, data: (r.data.data ?? []).map((s) => ({ ...s, steps: s.steps ?? [] })) })),
   create: (data: SequenceInput) => apiClient.post<Sequence>("/api/v1/sequences", data).then((r) => r.data),
   update: (id: string, data: Partial<SequenceInput>) => apiClient.put<Sequence>(`/api/v1/sequences/${id}`, data).then((r) => r.data),

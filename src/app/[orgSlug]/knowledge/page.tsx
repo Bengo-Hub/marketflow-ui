@@ -8,7 +8,9 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { CapsuleTabs, ConfirmDialog, EmptyState, ErrorState, Field, GlassPanel, Pager, PageHeader, ToneBadge, humanize } from "@/components/ui-kit";
+import type { DataTableColumn } from "@bengo-hub/shared-ui-lib/data-table";
+import { CapsuleTabs, ConfirmDialog, EmptyState, Field, GlassPanel, ListTable, Pager, PageHeader, ToneBadge, humanize } from "@/components/ui-kit";
+import { LIST_PAGE_SIZE } from "@/lib/api/types";
 import { useDebouncedSearch } from "@bengo-hub/shared-ui-lib/search";
 import { useDeleteKnowledge, useImportKnowledge, useKbSuggestions, useKnowledge, useReviewSuggestion, useSaveKnowledge } from "@/hooks/use-knowledge";
 import { KB_CATEGORIES, type KbEntry, type KbInput } from "@/lib/api/knowledge";
@@ -113,6 +115,67 @@ export default function KnowledgePage() {
   const imp = useImportKnowledge();
   const rows = list.data?.data ?? [];
   const isShared = (e: KbEntry) => e.scope === "platform" && (!tenant?.id || e.tenant_id !== tenant.id);
+  const edit = (e: KbEntry) =>
+    setEditing({
+      id: e.id,
+      data: {
+        category: e.category, title: e.title, content: e.content, product_code: e.product_code ?? undefined,
+        product_price: e.product_price ?? undefined, product_image_url: e.product_image_url ?? undefined, tags: e.tags ?? [],
+      },
+    });
+
+  const columns: DataTableColumn<KbEntry>[] = [
+    {
+      key: "title",
+      header: "Entry",
+      primary: true,
+      accessor: (e) => e.title,
+      render: (e) => (
+        <span className="block min-w-0 max-w-xl">
+          <span className="block font-medium">{e.title}</span>
+          <span className="mt-0.5 line-clamp-2 block text-sm text-muted-foreground">{e.content}</span>
+          {(e.tags ?? []).length > 0 && <span className="mt-1 block text-xs text-muted-foreground">{(e.tags ?? []).slice(0, 3).map((t) => `#${t}`).join(" ")}</span>}
+          {e.metadata?.may_be_outdated && (
+            <span className="mt-1.5 block text-xs text-muted-foreground">Your catalogue changed after this was written. Open it and update the details if needed.</span>
+          )}
+        </span>
+      ),
+    },
+    { key: "category", header: "Kind", accessor: (e) => label(e.category), render: (e) => <ToneBadge>{label(e.category)}</ToneBadge> },
+    {
+      key: "state",
+      header: "Assistant",
+      accessor: (e) => (e.metadata?.stale ? "No longer offered" : e.embedded ? "Knows this" : "Learning"),
+      render: (e) => (
+        <span className="inline-flex flex-wrap gap-1.5">
+          {e.metadata?.stale ? (
+            <ToneBadge><Archive /> No longer offered</ToneBadge>
+          ) : e.embedded ? (
+            <ToneBadge tone="success"><CheckCircle2 /> The assistant knows this</ToneBadge>
+          ) : (
+            <ToneBadge tone="warning"><Loader2 className="animate-spin" /> Learning</ToneBadge>
+          )}
+          {e.metadata?.may_be_outdated && <ToneBadge tone="warning"><AlertTriangle /> May be outdated</ToneBadge>}
+          {e.metadata?.source && !e.metadata.stale && <ToneBadge tone="info"><RefreshCw /> From your catalogue</ToneBadge>}
+          {isShared(e) && <ToneBadge tone="info"><Lock /> Shared by Codevertex</ToneBadge>}
+        </span>
+      ),
+    },
+    {
+      key: "actions",
+      header: <span className="sr-only">Actions</span>,
+      align: "right",
+      mobileAction: true,
+      exportable: false,
+      render: (e) =>
+        isShared(e) ? null : (
+          <span className="inline-flex shrink-0 gap-1" onClick={(ev) => ev.stopPropagation()}>
+            <Button variant="ghost" size="icon" aria-label={`Edit ${e.title}`} onClick={() => edit(e)}><Pencil /></Button>
+            <Button variant="ghost" size="icon" aria-label={`Delete ${e.title}`} onClick={() => setDeleting(e)}><Trash2 className="text-destructive" /></Button>
+          </span>
+        ),
+    },
+  ];
 
   const add = (
     <div className="flex gap-2">
@@ -155,67 +218,20 @@ export default function KnowledgePage() {
         </div>
       </div>
 
-      <div className="glass overflow-hidden rounded-[1.25rem]">
-        {list.isError && <ErrorState message="Could not load the knowledge base." onRetry={() => void list.refetch()} />}
-        {list.isLoading && <div className="space-y-2 p-4" aria-busy>{Array.from({ length: 5 }).map((_, i) => <div key={i} className="h-16 animate-pulse rounded-xl bg-muted" />)}</div>}
-        {!list.isLoading && !list.isError && rows.length === 0 && (
+      <ListTable<KbEntry>
+        columns={columns}
+        rows={rows}
+        rowKey={(e) => e.id}
+        loading={list.isLoading}
+        error={list.isError}
+        onRetry={() => void list.refetch()}
+        storageKey="mf-knowledge-columns"
+        onRowClick={(e) => !isShared(e) && edit(e)}
+        paging={{ page, limit: list.data?.limit || LIST_PAGE_SIZE, total: list.data?.total ?? 0, onPage: setPage }}
+        emptyState={
           <EmptyState icon={<BookOpen />} title={q ? "Nothing matches" : "Nothing here yet"} description="Add your products, prices, delivery terms and the questions customers ask most. The assistant answers from them." />
-        )}
-        {rows.length > 0 && (
-          <ul className="divide-y divide-border">
-            {rows.map((e) => {
-              const shared = isShared(e);
-              return (
-                <li key={e.id} className="flex items-start gap-3 p-4">
-                  <div className="min-w-0 flex-1">
-                    <p className="font-medium">{e.title}</p>
-                    <p className="mt-0.5 line-clamp-2 text-sm text-muted-foreground">{e.content}</p>
-                    <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                      <ToneBadge>{label(e.category)}</ToneBadge>
-                      {e.metadata?.stale ? (
-                        <ToneBadge><Archive /> No longer offered</ToneBadge>
-                      ) : e.embedded ? (
-                        <ToneBadge tone="success"><CheckCircle2 /> The assistant knows this</ToneBadge>
-                      ) : (
-                        <ToneBadge tone="warning"><Loader2 className="animate-spin" /> Learning</ToneBadge>
-                      )}
-                      {e.metadata?.may_be_outdated && <ToneBadge tone="warning"><AlertTriangle /> May be outdated</ToneBadge>}
-                      {e.metadata?.source && !e.metadata.stale && <ToneBadge tone="info"><RefreshCw /> From your catalogue</ToneBadge>}
-                      {shared && <ToneBadge tone="info"><Lock /> Shared by Codevertex</ToneBadge>}
-                      {(e.tags ?? []).slice(0, 3).map((t) => <span key={t} className="text-xs text-muted-foreground">#{t}</span>)}
-                    </div>
-                    {e.metadata?.may_be_outdated && (
-                      <p className="mt-1.5 text-xs text-muted-foreground">Your catalogue changed after this was written. Open it and update the details if needed.</p>
-                    )}
-                  </div>
-                  {!shared && (
-                    <div className="flex shrink-0 gap-1">
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        aria-label={`Edit ${e.title}`}
-                        onClick={() =>
-                          setEditing({
-                            id: e.id,
-                            data: {
-                              category: e.category, title: e.title, content: e.content, product_code: e.product_code ?? undefined,
-                              product_price: e.product_price ?? undefined, product_image_url: e.product_image_url ?? undefined, tags: e.tags ?? [],
-                            },
-                          })
-                        }
-                      >
-                        <Pencil />
-                      </Button>
-                      <Button variant="ghost" size="icon" aria-label={`Delete ${e.title}`} onClick={() => setDeleting(e)}><Trash2 className="text-destructive" /></Button>
-                    </div>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        )}
-        {list.data && <div className="px-4 pb-4"><Pager page={page} limit={list.data.limit || 20} total={list.data.total} onPage={setPage} /></div>}
-      </div>
+        }
+      />
 
       <Dialog open={!!editing} onOpenChange={(o) => !o && setEditing(null)}>
         <DialogContent>

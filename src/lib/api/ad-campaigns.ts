@@ -77,6 +77,60 @@ export const adCampaignsApi = {
       .then((r) => r.data),
 };
 
+export interface AdCampaignFilters {
+  platform?: string;
+  status?: string;
+  /** Every word must appear in the name, account name or objective. */
+  q?: string;
+  /** "yes" keeps campaigns made in MarketFlow, "no" the ones made elsewhere. */
+  made?: string;
+}
+
+/** The rows that match every set filter; an empty or "all" filter matches everything. */
+export function filterAdCampaigns(rows: AdCampaignRow[], f: AdCampaignFilters): AdCampaignRow[] {
+  const words = (f.q ?? "").toLowerCase().split(/\s+/).filter(Boolean);
+  return rows.filter((r) => {
+    if (f.platform && f.platform !== "all" && r.platform !== f.platform) return false;
+    if (f.status && f.status !== "all" && r.status !== f.status) return false;
+    if (f.made === "yes" && !r.made_in_marketflow) return false;
+    if (f.made === "no" && r.made_in_marketflow) return false;
+    if (words.length) {
+      const hay = `${r.name} ${r.account_name ?? ""} ${r.objective ?? ""}`.toLowerCase();
+      if (!words.every((w) => hay.includes(w))) return false;
+    }
+    return true;
+  });
+}
+
+/**
+ * One page of the merged list. The API merges the ad accounts' campaigns with MarketFlow's and
+ * caches the result, so it returns them whole; the page filters, sorts and pages them here.
+ */
+export function pageAdCampaigns(
+  rows: AdCampaignRow[],
+  f: AdCampaignFilters,
+  sort: { key: string; dir: "asc" | "desc" } | null,
+  page: number,
+  limit: number,
+): { data: AdCampaignRow[]; total: number; page: number } {
+  const matched = filterAdCampaigns(rows, f);
+  if (sort) {
+    const sign = sort.dir === "asc" ? 1 : -1;
+    const val = (r: AdCampaignRow): string | number => {
+      const v = (r as unknown as Record<string, unknown>)[sort.key];
+      return typeof v === "number" ? v : String(v ?? "").toLowerCase();
+    };
+    matched.sort((a, b) => {
+      const x = val(a);
+      const y = val(b);
+      return sign * (typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y)));
+    });
+  }
+  const pages = Math.max(1, Math.ceil(matched.length / Math.max(1, limit)));
+  const p = Math.min(Math.max(1, page), pages);
+  return { data: matched.slice((p - 1) * limit, p * limit), total: matched.length, page: p };
+}
+
 /** The detail route of a row: the live page for a platform campaign, MarketFlow's own otherwise. */
 export function rowHref(orgSlug: string, r: AdCampaignRow): string | null {
   if (r.platform !== "marketflow" && r.account_id && r.external_id && !r.key.startsWith("marketflow:")) {

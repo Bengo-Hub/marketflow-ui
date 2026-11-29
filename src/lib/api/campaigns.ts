@@ -1,5 +1,5 @@
 import { apiClient } from "./client";
-import type { Paginated } from "./types";
+import { LIST_PAGE_SIZE, cleanFilters, type Paginated } from "./types";
 
 export const CAMPAIGN_STATUSES = ["draft", "active", "paused", "completed", "failed"] as const;
 export const CAMPAIGN_TYPES = ["lead_gen", "retargeting", "recruitment", "re_engagement"] as const;
@@ -67,10 +67,9 @@ export type SendSMSPayload = { segment_id: string; message: string };
 export type SendSMSResult = { campaign_id: string; broadcast_id: string; status: string };
 
 export const campaignsApi = {
-  list: (params: { status?: string }, page: number, limit = 20) =>
-    apiClient
-      .get<CampaignList>("/api/v1/campaigns", { params: { ...(params.status && params.status !== "all" ? { status: params.status } : {}), page, limit } })
-      .then((r) => r.data),
+  /** MarketFlow's own campaign records; q matches the name. */
+  list: (params: { status?: string; platform?: string; campaign_type?: string; q?: string }, page: number, limit = LIST_PAGE_SIZE) =>
+    apiClient.get<CampaignList>("/api/v1/campaigns", { params: { ...cleanFilters(params), page, limit } }).then((r) => r.data),
   get: (id: string) => apiClient.get<Campaign>(`/api/v1/campaigns/${id}`).then((r) => r.data),
   create: (data: CampaignInput) => apiClient.post<Campaign>("/api/v1/campaigns", data).then((r) => r.data),
   update: (id: string, data: Partial<CampaignInput>) => apiClient.put<Campaign>(`/api/v1/campaigns/${id}`, data).then((r) => r.data),

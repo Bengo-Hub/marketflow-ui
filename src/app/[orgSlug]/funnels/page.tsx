@@ -1,6 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import type { DataTableColumn } from "@bengo-hub/shared-ui-lib/data-table";
+import { useDebouncedSearch } from "@bengo-hub/shared-ui-lib/search";
 import { BarChart3, Copy, ExternalLink, Globe, MoreHorizontal, Pencil, Plus, Rocket, Undo2, Archive, Trash2 } from "lucide-react";
 import { useIsAdmin } from "@/hooks/use-access";
 import { toast } from "sonner";
@@ -12,13 +14,29 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { DEFAULT_FORM, StepBuilder } from "@/components/funnels/step-builder";
 import { ABTestEditor, abTestProblem } from "@/components/funnels/ab-test-editor";
-import { CapsuleTabs, ConfirmDialog, EmptyState, ErrorState, Field, Pager, PageHeader, StatusBadge, ToneBadge, humanize } from "@/components/ui-kit";
+import {
+  CapsuleTabs,
+  ConfirmDialog,
+  EmptyState,
+  ErrorState,
+  Field,
+  ListFilterBar,
+  ListSearchInput,
+  ListSelectFilter,
+  ListTable,
+  PageHeader,
+  StatusBadge,
+  ToneBadge,
+  humanize,
+} from "@/components/ui-kit";
 import { useFunnelAction, useFunnelAnalytics, useFunnels, useSaveFunnel } from "@/hooks/use-funnels";
 import { useTenantProfile } from "@/hooks/use-tenant-profile";
-import { FUNNEL_STATUSES, FUNNEL_TYPES, slugify, type Funnel, type FunnelAnalytics, type FunnelInput } from "@/lib/api/funnels";
+import { FUNNEL_STATUSES, FUNNEL_TYPES, slugify, type Funnel, type FunnelAnalytics, type FunnelFilters, type FunnelInput } from "@/lib/api/funnels";
+import { LIST_PAGE_SIZE } from "@/lib/api/types";
 import { funnelUrl } from "@/lib/urls";
 
 type Tab = "page" | "blocks" | "ab" | "html";
+const dateFmt = new Intl.DateTimeFormat("en-KE", { day: "numeric", month: "short", year: "numeric" });
 const empty: FunnelInput = { name: "", slug: "", funnel_type: "generic", steps: [DEFAULT_FORM], metadata: {} };
 
 function FunnelEditor({ initial, id, isFLP, onDone }: { initial: FunnelInput; id?: string; isFLP: boolean; onDone: () => void }) {
@@ -201,15 +219,98 @@ export default function FunnelsPage() {
   const profile = useTenantProfile();
   const isFLP = profile.data?.business_type === "flp";
   const [status, setStatus] = useState("all");
+  const [funnelType, setFunnelType] = useState("");
   const [page, setPage] = useState(1);
   const [editing, setEditing] = useState<{ id?: string; data: FunnelInput } | null>(null);
   const [stats, setStats] = useState<Funnel | null>(null);
   const [archiving, setArchiving] = useState<Funnel | null>(null);
   const [purging, setPurging] = useState<Funnel | null>(null);
   const admin = useIsAdmin();
-  const list = useFunnels(status, page);
+  const search = useDebouncedSearch({ onTermChange: () => setPage(1) });
+  const filters: FunnelFilters = useMemo(() => ({ q: search.term, status, funnel_type: funnelType }), [search.term, status, funnelType]);
+  const list = useFunnels(filters, page);
   const action = useFunnelAction();
   const rows = list.data?.data ?? [];
+  const total = list.data?.total ?? 0;
+  const hasFilters = !!(search.term || status !== "all" || funnelType);
+  const reset = () => {
+    setStatus("all");
+    setFunnelType("");
+    search.clear();
+    setPage(1);
+  };
+  const typeLabel = (t: string) => (t === "c9_challenge" ? "C9 challenge" : humanize(t));
+  const typeOptions = FUNNEL_TYPES.filter((t) => isFLP || t === "generic" || t === "product_inquiry").map((t) => ({ value: t, label: typeLabel(t) }));
+  const edit = (fn: Funnel) =>
+    setEditing({ id: fn.id, data: { name: fn.name, slug: fn.slug, funnel_type: fn.funnel_type, steps: fn.steps ?? [], landing_page_html: fn.landing_page_html ?? "", metadata: fn.metadata ?? {} } });
+
+  const columns: DataTableColumn<Funnel>[] = [
+    {
+      key: "name",
+      header: "Funnel",
+      primary: true,
+      accessor: (fn) => fn.name,
+      render: (fn) => (
+        <span className="min-w-0">
+          <span className="block truncate font-medium">{fn.name}</span>
+          <span className="block truncate text-xs text-muted-foreground">/f/{fn.slug}</span>
+        </span>
+      ),
+    },
+    { key: "status", header: "Status", accessor: (fn) => fn.status, render: (fn) => <StatusBadge status={fn.status} /> },
+    { key: "funnel_type", header: "Type", accessor: (fn) => fn.funnel_type, render: (fn) => <ToneBadge>{typeLabel(fn.funnel_type)}</ToneBadge> },
+    {
+      key: "content",
+      header: "Page",
+      hideBelow: "lg",
+      accessor: (fn) => (fn.landing_page_html ? "Custom HTML" : `${fn.steps?.length ?? 0} blocks`),
+      render: (fn) => (fn.landing_page_html ? <ToneBadge tone="info">Custom HTML</ToneBadge> : <span className="text-muted-foreground">{fn.steps?.length ?? 0} blocks</span>),
+    },
+    {
+      key: "created_at",
+      header: "Created",
+      hideBelow: "md",
+      accessor: (fn) => fn.created_at,
+      render: (fn) => <span className="text-muted-foreground tabular">{dateFmt.format(new Date(fn.created_at))}</span>,
+    },
+    {
+      key: "actions",
+      header: <span className="sr-only">Actions</span>,
+      align: "right",
+      mobileAction: true,
+      exportable: false,
+      render: (fn) => (
+        <span className="inline-flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
+          {fn.status === "draft" && (
+            <Button size="sm" className="hidden sm:inline-flex" disabled={action.isPending} onClick={() => action.mutate({ id: fn.id, action: "publish" })}>
+              <Rocket /> Publish
+            </Button>
+          )}
+          <DropdownMenu>
+            <DropdownMenuTrigger aria-label={`Actions for ${fn.name}`} className="inline-flex h-10 w-10 items-center justify-center rounded-xl hover:bg-accent">
+              <MoreHorizontal className="h-4 w-4" />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem onClick={() => edit(fn)}>
+                <Pencil className="mr-2 h-4 w-4" /> Edit
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => setStats(fn)}><BarChart3 className="mr-2 h-4 w-4" /> Results</DropdownMenuItem>
+              {fn.status === "draft" && <DropdownMenuItem onClick={() => action.mutate({ id: fn.id, action: "publish" })}><Rocket className="mr-2 h-4 w-4" /> Publish</DropdownMenuItem>}
+              {fn.status === "published" && (
+                <>
+                  <DropdownMenuItem onClick={() => window.open(funnelUrl(fn.slug), "_blank")}><ExternalLink className="mr-2 h-4 w-4" /> Open page</DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => void copy(fn.slug)}><Copy className="mr-2 h-4 w-4" /> Copy link</DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => action.mutate({ id: fn.id, action: "unpublish" })}><Undo2 className="mr-2 h-4 w-4" /> Take offline</DropdownMenuItem>
+                </>
+              )}
+              {fn.status !== "archived" && <DropdownMenuItem className="text-destructive" onClick={() => setArchiving(fn)}><Archive className="mr-2 h-4 w-4" /> Archive</DropdownMenuItem>}
+              {fn.status === "archived" && admin && <DropdownMenuItem className="text-destructive" onClick={() => setPurging(fn)}><Trash2 className="mr-2 h-4 w-4" /> Delete permanently</DropdownMenuItem>}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </span>
+      ),
+    },
+  ];
 
   const copy = async (slug: string) => {
     try {
@@ -224,59 +325,32 @@ export default function FunnelsPage() {
   return (
     <div className="space-y-6">
       <PageHeader icon={<Globe />} title="Funnels" description="Landing pages that turn ad clicks and shared links into leads." actions={hasFunnels ? newBtn : <FeatureLock feature="funnel_builder" mode="block">{newBtn}</FeatureLock>} />
-      <CapsuleTabs label="Filter by status" value={status} onChange={(v) => { setStatus(v); setPage(1); }} options={[{ value: "all", label: "All" }, ...FUNNEL_STATUSES.map((s) => ({ value: s, label: humanize(s) }))]} />
-
-      <div className="glass overflow-hidden rounded-[1.25rem]">
-        {list.isError && <ErrorState message="Could not load funnels." onRetry={() => void list.refetch()} />}
-        {list.isLoading && <div className="space-y-2 p-4" aria-busy>{Array.from({ length: 4 }).map((_, i) => <div key={i} className="h-16 animate-pulse rounded-xl bg-muted" />)}</div>}
-        {!list.isLoading && !list.isError && rows.length === 0 && (
-          <EmptyState icon={<Globe />} title="No funnels yet" description="Create a page with a lead form, a WhatsApp button or a booking calendar, then share its link." action={hasFunnels ? newBtn : undefined} />
-        )}
-        {rows.length > 0 && (
-          <ul className="divide-y divide-border">
-            {rows.map((fn) => (
-              <li key={fn.id} className="flex items-center gap-3 p-4">
-                <div className="min-w-0 flex-1">
-                  <p className="truncate font-medium">{fn.name}</p>
-                  <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                    <StatusBadge status={fn.status} />
-                    <ToneBadge>{humanize(fn.funnel_type)}</ToneBadge>
-                    {fn.landing_page_html ? <ToneBadge tone="info">Custom HTML</ToneBadge> : <span className="text-xs text-muted-foreground">{fn.steps?.length ?? 0} blocks</span>}
-                    <span className="truncate text-xs text-muted-foreground">/f/{fn.slug}</span>
-                  </div>
-                </div>
-                {fn.status === "draft" && (
-                  <Button size="sm" className="hidden sm:inline-flex" disabled={action.isPending} onClick={() => action.mutate({ id: fn.id, action: "publish" })}>
-                    <Rocket /> Publish
-                  </Button>
-                )}
-                <DropdownMenu>
-                  <DropdownMenuTrigger aria-label={`Actions for ${fn.name}`} className="inline-flex h-10 w-10 items-center justify-center rounded-xl hover:bg-accent">
-                    <MoreHorizontal className="h-4 w-4" />
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end">
-                    <DropdownMenuItem onClick={() => setEditing({ id: fn.id, data: { name: fn.name, slug: fn.slug, funnel_type: fn.funnel_type, steps: fn.steps ?? [], landing_page_html: fn.landing_page_html ?? "", metadata: fn.metadata ?? {} } })}>
-                      <Pencil className="mr-2 h-4 w-4" /> Edit
-                    </DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => setStats(fn)}><BarChart3 className="mr-2 h-4 w-4" /> Results</DropdownMenuItem>
-                    {fn.status === "draft" && <DropdownMenuItem onClick={() => action.mutate({ id: fn.id, action: "publish" })}><Rocket className="mr-2 h-4 w-4" /> Publish</DropdownMenuItem>}
-                    {fn.status === "published" && (
-                      <>
-                        <DropdownMenuItem onClick={() => window.open(funnelUrl(fn.slug), "_blank")}><ExternalLink className="mr-2 h-4 w-4" /> Open page</DropdownMenuItem>
-                        <DropdownMenuItem onClick={() => void copy(fn.slug)}><Copy className="mr-2 h-4 w-4" /> Copy link</DropdownMenuItem>
-                        <DropdownMenuItem onClick={() => action.mutate({ id: fn.id, action: "unpublish" })}><Undo2 className="mr-2 h-4 w-4" /> Take offline</DropdownMenuItem>
-                      </>
-                    )}
-                    {fn.status !== "archived" && <DropdownMenuItem className="text-destructive" onClick={() => setArchiving(fn)}><Archive className="mr-2 h-4 w-4" /> Archive</DropdownMenuItem>}
-                    {fn.status === "archived" && admin && <DropdownMenuItem className="text-destructive" onClick={() => setPurging(fn)}><Trash2 className="mr-2 h-4 w-4" /> Delete permanently</DropdownMenuItem>}
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              </li>
-            ))}
-          </ul>
-        )}
-        {list.data && <div className="px-4 pb-4"><Pager page={page} limit={list.data.limit || 20} total={list.data.total} onPage={setPage} /></div>}
+      <div className="space-y-3">
+        <CapsuleTabs label="Filter by status" value={status} onChange={(v) => { setStatus(v); setPage(1); }} options={[{ value: "all", label: "All" }, ...FUNNEL_STATUSES.map((s) => ({ value: s, label: humanize(s) }))]} />
+        <ListFilterBar active={hasFilters} onClear={reset}>
+          <ListSearchInput search={search} label="Search funnels" placeholder="Search name or link" />
+          <ListSelectFilter options={typeOptions} value={funnelType} onChange={(v) => { setFunnelType(v); setPage(1); }} placeholder="Any type" />
+        </ListFilterBar>
       </div>
+
+      <ListTable<Funnel>
+        columns={columns}
+        rows={rows}
+        rowKey={(fn) => fn.id}
+        loading={list.isLoading}
+        error={list.isError}
+        onRetry={() => void list.refetch()}
+        storageKey="mf-funnels-columns"
+        onRowClick={edit}
+        paging={{ page, limit: list.data?.limit || LIST_PAGE_SIZE, total, onPage: setPage }}
+        emptyState={
+          hasFilters ? (
+            <EmptyState icon={<Globe />} title="No funnels match these filters" description="Change or clear the filters." action={<Button variant="outline" onClick={reset}>Clear filters</Button>} />
+          ) : (
+            <EmptyState icon={<Globe />} title="No funnels yet" description="Create a page with a lead form, a WhatsApp button or a booking calendar, then share its link." action={hasFunnels ? newBtn : undefined} />
+          )
+        }
+      />
 
       <Dialog open={!!editing} onOpenChange={(o) => !o && setEditing(null)}>
         <DialogContent size="lg">

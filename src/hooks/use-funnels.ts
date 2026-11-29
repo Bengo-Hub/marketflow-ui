@@ -4,13 +4,13 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tansta
 import { useParams } from "next/navigation";
 import { toast } from "sonner";
 import { apiErrorMessage } from "@/lib/api/errors";
-import { funnelsApi, type FunnelInput } from "@/lib/api/funnels";
+import { funnelsApi, type FunnelFilters, type FunnelInput } from "@/lib/api/funnels";
 
-export function useFunnels(status: string, page: number) {
+export function useFunnels(filters: FunnelFilters, page: number) {
   const { orgSlug } = useParams<{ orgSlug: string }>();
   return useQuery({
-    queryKey: ["funnels", orgSlug, status, page],
-    queryFn: () => funnelsApi.list(status, page),
+    queryKey: ["funnels", orgSlug, filters, page],
+    queryFn: () => funnelsApi.list(filters, page),
     placeholderData: keepPreviousData,
     staleTime: 30_000,
   });

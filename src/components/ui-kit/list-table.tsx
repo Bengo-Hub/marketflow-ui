@@ -26,7 +26,7 @@ export function ListTable<T>({ paging, className, ...props }: DataTableProps<T> 
       maxBodyHeight={false}
       {...props}
       className={cn("glass rounded-[1.25rem] p-2", className)}
-      {...(paging ? { page: paging.page, totalPages: pages, total: paging.total, onPageChange: paging.onPage } : {})}
+      {...(paging ? { page: paging.page, totalPages: pages, total: paging.total, pageSize: paging.limit, onPageChange: paging.onPage } : {})}
     />
   );
 }

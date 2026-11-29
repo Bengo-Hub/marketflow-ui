@@ -1,7 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
+import type { DataTableColumn } from "@bengo-hub/shared-ui-lib/data-table";
+import { useDebouncedSearch } from "@bengo-hub/shared-ui-lib/search";
 import { useParams } from "next/navigation";
 import { Check, CheckSquare, Pencil, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -9,9 +11,10 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { RecordPicker, type RecordRef } from "@/components/crm/record-picker";
-import { CapsuleTabs, ConfirmDialog, EmptyState, ErrorState, Field, Pager, PageHeader, ToneBadge, humanize, type Tone } from "@/components/ui-kit";
+import { CapsuleTabs, ConfirmDialog, EmptyState, Field, ListFilterBar, ListSearchInput, ListSelectFilter, ListTable, PageHeader, ToneBadge, humanize, type Tone } from "@/components/ui-kit";
 import { useCompleteTask, useDeleteTask, useSaveTask, useTasks, type TaskFilter } from "@/hooks/use-tasks";
 import { TASK_PRIORITIES, type Task } from "@/lib/api/tasks";
+import { LIST_PAGE_SIZE } from "@/lib/api/types";
 
 const PRIORITY_TONE: Record<string, Tone> = { low: "neutral", normal: "info", high: "warning", urgent: "danger" };
 const dueFmt = new Intl.DateTimeFormat("en-KE", { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
@@ -70,14 +73,94 @@ export default function TasksPage() {
   const [page, setPage] = useState(1);
   const [editing, setEditing] = useState<{ task?: Task } | null>(null);
   const [deleting, setDeleting] = useState<Task | null>(null);
-  const list = useTasks(filter, page);
+  const [entityType, setEntityType] = useState("");
+  const search = useDebouncedSearch({ onTermChange: () => setPage(1) });
+  const extra = useMemo(() => ({ q: search.term, entity_type: entityType }), [search.term, entityType]);
+  const list = useTasks(filter, page, extra);
   const complete = useCompleteTask();
   const del = useDeleteTask();
   const rows = list.data?.data ?? [];
+  const hasFilters = !!(search.term || entityType);
+  const reset = () => {
+    setEntityType("");
+    search.clear();
+    setPage(1);
+  };
   // Compared against each row's due time; render-time "now" is fine for a label.
   const [now] = useState(() => Date.now());
 
   const recordHref = (t: Task) => (t.entity_type === "contact" ? `/${orgSlug}/contacts/${t.entity_id}` : t.entity_type === "lead" ? `/${orgSlug}/leads/${t.entity_id}` : `/${orgSlug}/crm/deals?deal=${t.entity_id}`);
+
+  const columns: DataTableColumn<Task>[] = [
+    {
+      key: "done",
+      header: <span className="sr-only">Done</span>,
+      exportable: false,
+      mobileHidden: true,
+      render: (t) =>
+        t.status !== "done" ? (
+          <button
+            type="button"
+            aria-label={`Mark "${t.title}" done`}
+            onClick={(e) => { e.stopPropagation(); complete.mutate(t.id); }}
+            className="group flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border-2 border-primary/40 text-primary hover:bg-primary/10"
+          >
+            <Check className="h-4 w-4 opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100" />
+          </button>
+        ) : (
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-success text-success-foreground"><Check className="h-4 w-4" /></span>
+        ),
+    },
+    {
+      key: "title",
+      header: "Task",
+      primary: true,
+      accessor: (t) => t.title,
+      render: (t) => (
+        <span className="block min-w-0 max-w-lg">
+          <span className={t.status === "done" ? "block font-medium text-muted-foreground line-through" : "block font-medium"}>{t.title}</span>
+          {t.description && <span className="mt-0.5 line-clamp-2 block text-sm text-muted-foreground">{t.description}</span>}
+        </span>
+      ),
+    },
+    { key: "priority", header: "Priority", accessor: (t) => t.priority, render: (t) => <ToneBadge tone={PRIORITY_TONE[t.priority] ?? "neutral"}>{humanize(t.priority)}</ToneBadge> },
+    {
+      key: "due_at",
+      header: "Due",
+      accessor: (t) => t.due_at ?? "",
+      render: (t) => {
+        if (!t.due_at) return <span className="text-muted-foreground">No date</span>;
+        const late = t.status !== "done" && Date.parse(t.due_at) < now;
+        return <span className={late ? "font-semibold text-destructive" : "text-muted-foreground"}>{late ? "Overdue since " : ""}{dueFmt.format(new Date(t.due_at))}</span>;
+      },
+    },
+    {
+      key: "entity_type",
+      header: "For",
+      accessor: (t) => t.entity_type,
+      render: (t) => (
+        <Link href={recordHref(t)} className="text-primary hover:underline" onClick={(e) => e.stopPropagation()}>
+          Open {t.entity_type}
+        </Link>
+      ),
+    },
+    {
+      key: "actions",
+      header: <span className="sr-only">Actions</span>,
+      align: "right",
+      mobileAction: true,
+      exportable: false,
+      render: (t) => (
+        <span className="inline-flex shrink-0 gap-1" onClick={(e) => e.stopPropagation()}>
+          {t.status !== "done" && (
+            <Button variant="ghost" size="icon-sm" className="md:hidden" aria-label={`Mark "${t.title}" done`} onClick={() => complete.mutate(t.id)}><Check /></Button>
+          )}
+          <Button variant="ghost" size="icon-sm" aria-label="Edit task" onClick={() => setEditing({ task: t })}><Pencil /></Button>
+          <Button variant="ghost" size="icon-sm" aria-label="Delete task" onClick={() => setDeleting(t)}><Trash2 className="text-destructive" /></Button>
+        </span>
+      ),
+    },
+  ];
 
   return (
     <div className="space-y-6">
@@ -89,50 +172,35 @@ export default function TasksPage() {
         options={[{ value: "open", label: "To do" }, { value: "in_progress", label: "In progress" }, { value: "overdue", label: "Overdue" }, { value: "done", label: "Done" }]}
       />
 
-      <div className="glass overflow-hidden rounded-[1.25rem]">
-        {list.isError && <ErrorState message="Could not load tasks." onRetry={() => void list.refetch()} />}
-        {list.isLoading && <div className="space-y-2 p-4" aria-busy>{Array.from({ length: 5 }).map((_, i) => <div key={i} className="h-14 animate-pulse rounded-xl bg-muted" />)}</div>}
-        {!list.isLoading && !list.isError && rows.length === 0 && (
-          <EmptyState icon={<CheckSquare />} title={filter === "overdue" ? "Nothing overdue" : filter === "done" ? "Nothing finished yet" : "No tasks here"} description="Add a task to remember a call, a delivery or a follow-up." />
-        )}
-        {rows.length > 0 && (
-          <ul className="divide-y divide-border">
-            {rows.map((t) => {
-              const late = t.status !== "done" && t.due_at && Date.parse(t.due_at) < now;
-              return (
-                <li key={t.id} className="flex items-start gap-3 p-4">
-                  {t.status !== "done" ? (
-                    <button
-                      type="button"
-                      aria-label={`Mark "${t.title}" done`}
-                      onClick={() => complete.mutate(t.id)}
-                      className="group mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border-2 border-primary/40 text-primary hover:bg-primary/10"
-                    >
-                      <Check className="h-4 w-4 opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100" />
-                    </button>
-                  ) : (
-                    <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-success text-success-foreground"><Check className="h-4 w-4" /></span>
-                  )}
-                  <div className="min-w-0 flex-1">
-                    <p className={t.status === "done" ? "font-medium text-muted-foreground line-through" : "font-medium"}>{t.title}</p>
-                    {t.description && <p className="mt-0.5 line-clamp-2 text-sm text-muted-foreground">{t.description}</p>}
-                    <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs">
-                      <ToneBadge tone={PRIORITY_TONE[t.priority] ?? "neutral"}>{humanize(t.priority)}</ToneBadge>
-                      {t.due_at && <span className={late ? "font-semibold text-destructive" : "text-muted-foreground"}>{late ? "Overdue since " : "Due "}{dueFmt.format(new Date(t.due_at))}</span>}
-                      <Link href={recordHref(t)} className="text-primary hover:underline">Open {t.entity_type}</Link>
-                    </div>
-                  </div>
-                  <div className="flex shrink-0 gap-1">
-                    <Button variant="ghost" size="icon-sm" aria-label="Edit task" onClick={() => setEditing({ task: t })}><Pencil /></Button>
-                    <Button variant="ghost" size="icon-sm" aria-label="Delete task" onClick={() => setDeleting(t)}><Trash2 className="text-destructive" /></Button>
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-        {list.data && <div className="px-4 pb-4"><Pager page={page} limit={list.data.limit || 30} total={list.data.total} onPage={setPage} /></div>}
-      </div>
+      <ListFilterBar active={hasFilters} onClear={reset}>
+        <ListSearchInput search={search} label="Search tasks" placeholder="Search task or notes" />
+        <ListSelectFilter
+          options={[{ value: "lead", label: "Leads" }, { value: "contact", label: "Contacts" }, { value: "deal", label: "Deals" }]}
+          value={entityType}
+          onChange={(v) => { setEntityType(v); setPage(1); }}
+          placeholder="Any record"
+        />
+      </ListFilterBar>
+
+      <ListTable<Task>
+        columns={columns}
+        rows={rows}
+        rowKey={(t) => t.id}
+        loading={list.isLoading}
+        error={list.isError}
+        onRetry={() => void list.refetch()}
+        storageKey="mf-tasks-columns"
+        onRowClick={(t) => setEditing({ task: t })}
+        paging={{ page, limit: list.data?.limit || LIST_PAGE_SIZE, total: list.data?.total ?? 0, onPage: setPage }}
+        emptyState={
+          <EmptyState
+            icon={<CheckSquare />}
+            title={hasFilters ? "No tasks match these filters" : filter === "overdue" ? "Nothing overdue" : filter === "done" ? "Nothing finished yet" : "No tasks here"}
+            description={hasFilters ? "Change or clear the filters." : "Add a task to remember a call, a delivery or a follow-up."}
+            action={hasFilters ? <Button variant="outline" onClick={reset}>Clear filters</Button> : undefined}
+          />
+        }
+      />
 
       <Dialog open={!!editing} onOpenChange={(o) => !o && setEditing(null)}>
         <DialogContent>

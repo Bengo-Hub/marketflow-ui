@@ -1,3 +1,13 @@
+/** Rows per page on the app's list pages (marketflow-api's own default page size). */
+export const LIST_PAGE_SIZE = 20;
+
+/** List filters as query params: empty values and "all" are left out. */
+export function cleanFilters(f: object): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(f).filter(([, v]) => v !== undefined && v !== null && v !== "" && v !== "all"),
+  ) as Record<string, string>;
+}
+
 /** The list envelope every paginated marketflow-api endpoint returns (shared pagination module). */
 export interface Paginated<T> {
   data: T[];

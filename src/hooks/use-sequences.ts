@@ -1,14 +1,19 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useParams } from "next/navigation";
 import { toast } from "sonner";
 import { apiErrorMessage } from "@/lib/api/errors";
-import { sequencesApi, type SequenceInput } from "@/lib/api/sequences";
+import { sequencesApi, type SequenceFilters, type SequenceInput } from "@/lib/api/sequences";
 
-export function useSequences() {
+export function useSequences(filters: SequenceFilters, page: number) {
   const { orgSlug } = useParams<{ orgSlug: string }>();
-  return useQuery({ queryKey: ["sequences", orgSlug], queryFn: () => sequencesApi.list(1), staleTime: 30_000 });
+  return useQuery({
+    queryKey: ["sequences", orgSlug, filters, page],
+    queryFn: () => sequencesApi.list(filters, page),
+    staleTime: 30_000,
+    placeholderData: keepPreviousData,
+  });
 }
 
 /** Enrolment outcomes and delivery events for one sequence, loaded when its panel opens. */

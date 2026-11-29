@@ -1,6 +1,11 @@
 import { apiClient } from "./client";
 import type { EntityType } from "./activities";
-import type { Paginated } from "./types";
+import { LIST_PAGE_SIZE, cleanFilters, type Paginated } from "./types";
+
+export interface TaskSearch {
+  q?: string;
+  entity_type?: string;
+}
 
 export const TASK_PRIORITIES = ["low", "normal", "high", "urgent"] as const;
 export const TASK_STATUSES = ["open", "in_progress", "done"] as const;
@@ -31,9 +36,12 @@ export interface TaskInput {
 
 export const tasksApi = {
   list: (params: Record<string, string>) => apiClient.get<Paginated<Task>>("/api/v1/tasks", { params }),
-  page: (filter: "open" | "in_progress" | "overdue" | "done", page: number, limit = 30) =>
+  /** One page of tasks: the tab (status or overdue) plus search (title or notes) and record type. */
+  page: (filter: "open" | "in_progress" | "overdue" | "done", page: number, extra: TaskSearch = {}, limit = LIST_PAGE_SIZE) =>
     apiClient
-      .get<Paginated<Task>>("/api/v1/tasks", { params: { ...(filter === "overdue" ? { overdue: "true" } : { status: filter }), page, limit } })
+      .get<Paginated<Task>>("/api/v1/tasks", {
+        params: { ...(filter === "overdue" ? { overdue: "true" } : { status: filter }), ...cleanFilters(extra), page, limit },
+      })
       .then((r) => r.data),
   create: (data: TaskInput) => apiClient.post<Task>("/api/v1/tasks", data).then((r) => r.data),
   update: (id: string, data: Partial<TaskInput> & { status?: string }) => apiClient.put<Task>(`/api/v1/tasks/${id}`, data).then((r) => r.data),

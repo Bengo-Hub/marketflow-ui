@@ -1,5 +1,12 @@
 import { apiClient } from "./client";
-import type { Paginated } from "./types";
+import { LIST_PAGE_SIZE, cleanFilters, type Paginated } from "./types";
+
+/** Server-side funnel list filters (q matches the name or link). */
+export interface FunnelFilters {
+  q?: string;
+  status?: string;
+  funnel_type?: string;
+}
 
 export const FUNNEL_TYPES = ["product_inquiry", "recruitment", "c9_challenge", "generic"] as const;
 export const FUNNEL_STATUSES = ["draft", "published", "archived"] as const;
@@ -91,10 +98,8 @@ export interface FunnelAnalytics {
 }
 
 export const funnelsApi = {
-  list: (status: string, page: number, limit = 20) =>
-    apiClient
-      .get<Paginated<Funnel>>("/api/v1/funnels", { params: { ...(status !== "all" ? { status } : {}), page, limit } })
-      .then((r) => r.data),
+  list: (filters: FunnelFilters, page: number, limit = LIST_PAGE_SIZE) =>
+    apiClient.get<Paginated<Funnel>>("/api/v1/funnels", { params: { ...cleanFilters(filters), page, limit } }).then((r) => r.data),
   create: (data: FunnelInput) => apiClient.post<Funnel>("/api/v1/funnels", data).then((r) => r.data),
   update: (id: string, data: Partial<FunnelInput> & { status?: string }) => apiClient.put<Funnel>(`/api/v1/funnels/${id}`, data).then((r) => r.data),
   publish: (id: string) => apiClient.post<Funnel>(`/api/v1/funnels/${id}/publish`).then((r) => r.data),

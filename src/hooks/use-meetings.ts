@@ -4,16 +4,16 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tansta
 import { useParams } from "next/navigation";
 import { toast } from "sonner";
 import { apiErrorMessage } from "@/lib/api/errors";
-import { meetingsApi, type MeetingInput } from "@/lib/api/meetings";
+import { meetingListParams, meetingsApi, type MeetingFilters, type MeetingInput, type MeetingView } from "@/lib/api/meetings";
 
-export function useMeetings(view: "upcoming" | "past", page: number) {
+export function useMeetings(view: MeetingView, filters: MeetingFilters, page: number, order?: "asc" | "desc") {
   const { orgSlug } = useParams<{ orgSlug: string }>();
-  // The boundary is fixed per render of the view so the query key stays stable.
+  // The boundary is rounded to the minute so the query key stays stable between renders.
   const now = new Date();
   now.setSeconds(0, 0);
-  const params = view === "upcoming" ? { date_from: now.toISOString() } : { date_to: now.toISOString() };
+  const params = meetingListParams(view, filters, now, order);
   return useQuery({
-    queryKey: ["meetings", orgSlug, view, page, now.toISOString().slice(0, 16)],
+    queryKey: ["meetings", orgSlug, params, page],
     queryFn: () => meetingsApi.list(params, page),
     placeholderData: keepPreviousData,
     staleTime: 60_000,

@@ -8,10 +8,13 @@ import { toast } from "sonner";
 import { AlertTriangle, ExternalLink, Eye, Megaphone, MoreHorizontal, Pause, Play, RefreshCw, Settings2, Square, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { CapsuleTabs, ConfirmDialog, EmptyState, ErrorState, StatusBadge, ToneBadge, humanize } from "@/components/ui-kit";
+import type { DataTableColumn, SortState } from "@bengo-hub/shared-ui-lib/data-table";
+import { useDebouncedSearch } from "@bengo-hub/shared-ui-lib/search";
+import { CapsuleTabs, ConfirmDialog, EmptyState, ListFilterBar, ListSearchInput, ListSelectFilter, ListTable, StatusBadge, ToneBadge, humanize } from "@/components/ui-kit";
 import { apiErrorMessage } from "@/lib/api/errors";
 import { campaignsApi, formatMoney } from "@/lib/api/campaigns";
-import { AD_DAYS, AD_STATUSES, PLATFORM_LABEL, adCampaignsApi, rowHref, type AdCampaignRow } from "@/lib/api/ad-campaigns";
+import { LIST_PAGE_SIZE } from "@/lib/api/types";
+import { AD_DAYS, AD_STATUSES, PLATFORM_LABEL, adCampaignsApi, pageAdCampaigns, rowHref, type AdCampaignRow } from "@/lib/api/ad-campaigns";
 
 const timeFmt = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
 const num = new Intl.NumberFormat();
@@ -27,6 +30,10 @@ export function UnifiedCampaigns({ orgSlug, isAdmin, restricted }: { orgSlug: st
   const [days, setDays] = useState<number>(30);
   const [platform, setPlatform] = useState("all");
   const [status, setStatus] = useState("all");
+  const [made, setMade] = useState("");
+  const [sort, setSort] = useState<SortState | null>(null);
+  const [page, setPage] = useState(1);
+  const search = useDebouncedSearch({ onTermChange: () => setPage(1) });
   const [toggling, setToggling] = useState<AdCampaignRow | null>(null);
   const [ending, setEnding] = useState<AdCampaignRow | null>(null);
   const [purging, setPurging] = useState<AdCampaignRow | null>(null);
@@ -73,7 +80,114 @@ export function UnifiedCampaigns({ orgSlug, isAdmin, restricted }: { orgSlug: st
     for (const r of data?.data ?? []) set.add(r.platform);
     return [...set];
   }, [data]);
-  const rows = (data?.data ?? []).filter((r) => (platform === "all" || r.platform === platform) && (status === "all" || r.status === status));
+  // The merged list comes whole (read from the platforms and cached), so it is paged here.
+  const paged = pageAdCampaigns(data?.data ?? [], { platform, status, q: search.term, made }, sort, page, LIST_PAGE_SIZE);
+  const rows = paged.data;
+  const hasFilters = !!(search.term || platform !== "all" || status !== "all" || made);
+  const reset = () => {
+    setPlatform("all");
+    setStatus("all");
+    setMade("");
+    search.clear();
+    setPage(1);
+  };
+  const set = (fn: (v: string) => void) => (v: string) => {
+    fn(v);
+    setPage(1);
+  };
+
+  const columns: DataTableColumn<AdCampaignRow>[] = [
+    {
+      key: "name",
+      header: "Campaign",
+      primary: true,
+      sortable: true,
+      accessor: (r) => r.name,
+      render: (r) => {
+        const href = rowHref(orgSlug, r);
+        return (
+          <span className="block min-w-0 max-w-md">
+            {href ? (
+              <Link href={href} className="block truncate font-medium hover:text-primary" onClick={(e) => e.stopPropagation()}>{r.name}</Link>
+            ) : (
+              <span className="block truncate font-medium">{r.name}</span>
+            )}
+            <span className="mt-1 flex flex-wrap items-center gap-1.5">
+              {r.made_in_marketflow && <ToneBadge tone="primary">Made in MarketFlow</ToneBadge>}
+              {r.objective && <ToneBadge tone="info">{r.objective}</ToneBadge>}
+              {r.daily_budget ? <span className="text-xs text-muted-foreground">{formatMoney(r.daily_budget, r.currency)} a day</span> : null}
+              {r.account_name && <span className="text-xs text-muted-foreground">{r.account_name}</span>}
+            </span>
+            {r.status_reasons && r.status_reasons.length > 0 && <span className="mt-1 block text-xs text-warning">{r.status_reasons.join("; ")}</span>}
+          </span>
+        );
+      },
+    },
+    { key: "platform", header: "Platform", sortable: true, accessor: (r) => PLATFORM_LABEL[r.platform] ?? r.platform, render: (r) => <ToneBadge>{PLATFORM_LABEL[r.platform] ?? humanize(r.platform)}</ToneBadge> },
+    { key: "status", header: "Status", sortable: true, accessor: (r) => r.status, render: (r) => <StatusBadge status={r.status} /> },
+    { key: "impressions", header: "Impressions", align: "right", sortable: true, hideBelow: "xl", accessor: (r) => r.impressions, render: (r) => <span className="tabular">{num.format(r.impressions)}</span> },
+    { key: "clicks", header: "Clicks", align: "right", sortable: true, hideBelow: "lg", accessor: (r) => r.clicks, render: (r) => <span className="tabular">{num.format(r.clicks)}</span> },
+    { key: "conversions", header: "Results", align: "right", sortable: true, hideBelow: "lg", accessor: (r) => r.conversions, render: (r) => <span className="tabular">{num.format(Math.round(r.conversions))}</span> },
+    { key: "spend", header: "Spend", align: "right", sortable: true, accessor: (r) => r.spend, render: (r) => <span className="tabular">{formatMoney(r.spend, r.currency)}</span> },
+    { key: "leads", header: "Leads", align: "right", sortable: true, accessor: (r) => r.leads, render: (r) => <span className="font-semibold tabular">{num.format(r.leads)}</span> },
+    {
+      key: "actions",
+      header: <span className="sr-only">Actions</span>,
+      align: "right",
+      mobileAction: true,
+      exportable: false,
+      render: (r) => {
+        const href = rowHref(orgSlug, r);
+        const isLive = r.platform !== "marketflow" && !!r.account_id && !r.key.startsWith("marketflow:");
+        return (
+          <span className="inline-flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
+            {r.view_url && (
+              <a href={r.view_url} target="_blank" rel="noreferrer" title="Public page (safe to share)" className="inline-flex h-10 w-10 items-center justify-center rounded-xl hover:bg-accent">
+                <Eye className="h-4 w-4" />
+                <span className="sr-only">View on {PLATFORM_LABEL[r.platform]}</span>
+              </a>
+            )}
+            {r.manage_url && (
+              <a href={r.manage_url} target="_blank" rel="noreferrer" title={`Manage in ${PLATFORM_LABEL[r.platform]}`} className="inline-flex h-10 w-10 items-center justify-center rounded-xl hover:bg-accent">
+                <ExternalLink className="h-4 w-4" />
+                <span className="sr-only">Manage in {PLATFORM_LABEL[r.platform]}</span>
+              </a>
+            )}
+            {!restricted && (
+              <DropdownMenu>
+                <DropdownMenuTrigger aria-label={`Actions for ${r.name}`} className="inline-flex h-10 w-10 items-center justify-center rounded-xl hover:bg-accent">
+                  <MoreHorizontal className="h-4 w-4" />
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  {href && (
+                    <DropdownMenuItem onClick={() => router.push(href)}>
+                      <Settings2 className="mr-2 h-4 w-4" /> Details
+                    </DropdownMenuItem>
+                  )}
+                  {isLive && isAdmin && r.can_toggle && (r.status === "active" || r.status === "paused" || r.status === "not_delivering") && (
+                    <DropdownMenuItem onClick={() => setToggling(r)}>
+                      {r.status === "paused" ? <Play className="mr-2 h-4 w-4" /> : <Pause className="mr-2 h-4 w-4" />}
+                      {r.status === "paused" ? "Resume" : "Pause"} on {PLATFORM_LABEL[r.platform]}
+                    </DropdownMenuItem>
+                  )}
+                  {r.campaign_id && !isLive && r.status !== "completed" && (
+                    <DropdownMenuItem className="text-destructive" onClick={() => setEnding(r)}>
+                      <Square className="mr-2 h-4 w-4" /> End campaign
+                    </DropdownMenuItem>
+                  )}
+                  {r.campaign_id && isAdmin && (
+                    <DropdownMenuItem className="text-destructive" onClick={() => setPurging(r)}>
+                      <Trash2 className="mr-2 h-4 w-4" /> Delete MarketFlow record
+                    </DropdownMenuItem>
+                  )}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
+          </span>
+        );
+      },
+    },
+  ];
   const oldest = (data?.sources ?? []).map((s) => s.read_at).filter((t) => t && !t.startsWith("0001")).sort()[0];
   const failed = (data?.sources ?? []).filter((s) => s.error);
 
@@ -83,17 +197,26 @@ export function UnifiedCampaigns({ orgSlug, isAdmin, restricted }: { orgSlug: st
         <CapsuleTabs
           label="Platform"
           value={platform}
-          onChange={setPlatform}
+          onChange={set(setPlatform)}
           options={[{ value: "all", label: "All platforms" }, ...platforms.map((p) => ({ value: p, label: PLATFORM_LABEL[p] ?? humanize(p) }))]}
         />
-        <CapsuleTabs label="Period" value={String(days)} onChange={(v) => setDays(Number(v))} options={AD_DAYS.map((d) => ({ value: String(d), label: `${d} days` }))} />
+        <CapsuleTabs label="Period" value={String(days)} onChange={(v) => { setDays(Number(v)); setPage(1); }} options={AD_DAYS.map((d) => ({ value: String(d), label: `${d} days` }))} />
       </div>
       <CapsuleTabs
         label="Status"
         value={status}
-        onChange={setStatus}
+        onChange={set(setStatus)}
         options={[{ value: "all", label: "All" }, ...AD_STATUSES.map((s) => ({ value: s, label: humanize(s) }))]}
       />
+      <ListFilterBar active={hasFilters} onClear={reset}>
+        <ListSearchInput search={search} label="Search campaigns" placeholder="Search name, account or goal" />
+        <ListSelectFilter
+          options={[{ value: "yes", label: "Made in MarketFlow" }, { value: "no", label: "Made on the platform" }]}
+          value={made}
+          onChange={set(setMade)}
+          placeholder="Made anywhere"
+        />
+      </ListFilterBar>
 
       {data && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-border bg-background/60 px-4 py-2.5 text-sm text-muted-foreground" role="status">
@@ -116,94 +239,30 @@ export function UnifiedCampaigns({ orgSlug, isAdmin, restricted }: { orgSlug: st
         </p>
       ))}
 
-      <div className="glass overflow-hidden rounded-[1.25rem]">
-        {list.isError && <ErrorState message="Could not load campaigns." onRetry={() => void list.refetch()} />}
-        {list.isLoading && <div className="space-y-2 p-4" aria-busy>{Array.from({ length: 4 }).map((_, i) => <div key={i} className="h-16 animate-pulse rounded-xl bg-muted" />)}</div>}
-        {!list.isLoading && !list.isError && rows.length === 0 && (
-          <EmptyState icon={<Megaphone />} title="No campaigns here" description="No campaign matches these filters. Campaigns from your connected ad accounts and the ones you create in MarketFlow show here." />
-        )}
-        {rows.length > 0 && (
-          <ul className="divide-y divide-border">
-            {rows.map((r) => {
-              const href = rowHref(orgSlug, r);
-              const isLive = r.platform !== "marketflow" && !!r.account_id && !r.key.startsWith("marketflow:");
-              return (
-                <li key={r.key} className="flex flex-col gap-3 p-4 hover:bg-accent/30 lg:flex-row lg:items-center">
-                  <div className="min-w-0 flex-1">
-                    {href ? (
-                      <Link href={href} className="block truncate font-medium hover:text-primary">{r.name}</Link>
-                    ) : (
-                      <p className="truncate font-medium">{r.name}</p>
-                    )}
-                    <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                      <StatusBadge status={r.status} />
-                      <ToneBadge>{PLATFORM_LABEL[r.platform] ?? humanize(r.platform)}</ToneBadge>
-                      {r.made_in_marketflow && <ToneBadge tone="primary">Made in MarketFlow</ToneBadge>}
-                      {r.objective && <ToneBadge tone="info">{r.objective}</ToneBadge>}
-                      {r.daily_budget ? <span className="text-xs text-muted-foreground">{formatMoney(r.daily_budget, r.currency)} a day</span> : null}
-                      {r.account_name && <span className="text-xs text-muted-foreground">{r.account_name}</span>}
-                    </div>
-                    {r.status_reasons && r.status_reasons.length > 0 && (
-                      <p className="mt-1 text-xs text-warning">{r.status_reasons.join("; ")}</p>
-                    )}
-                  </div>
-                  <dl className="grid grid-cols-5 gap-3 text-right text-sm lg:w-120">
-                    <Stat label="Impressions" value={num.format(r.impressions)} />
-                    <Stat label="Clicks" value={num.format(r.clicks)} />
-                    <Stat label="Results" value={num.format(Math.round(r.conversions))} />
-                    <Stat label="Spend" value={formatMoney(r.spend, r.currency)} />
-                    <Stat label="Leads" value={num.format(r.leads)} />
-                  </dl>
-                  <div className="flex items-center gap-1">
-                    {r.view_url && (
-                      <a href={r.view_url} target="_blank" rel="noreferrer" title="Public page (safe to share)" className="inline-flex h-10 w-10 items-center justify-center rounded-xl hover:bg-accent">
-                        <Eye className="h-4 w-4" />
-                        <span className="sr-only">View on {PLATFORM_LABEL[r.platform]}</span>
-                      </a>
-                    )}
-                    {r.manage_url && (
-                      <a href={r.manage_url} target="_blank" rel="noreferrer" title={`Manage in ${PLATFORM_LABEL[r.platform]}`} className="inline-flex h-10 w-10 items-center justify-center rounded-xl hover:bg-accent">
-                        <ExternalLink className="h-4 w-4" />
-                        <span className="sr-only">Manage in {PLATFORM_LABEL[r.platform]}</span>
-                      </a>
-                    )}
-                    {!restricted && (
-                      <DropdownMenu>
-                        <DropdownMenuTrigger aria-label={`Actions for ${r.name}`} className="inline-flex h-10 w-10 items-center justify-center rounded-xl hover:bg-accent">
-                          <MoreHorizontal className="h-4 w-4" />
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end">
-                          {href && (
-                            <DropdownMenuItem onClick={() => router.push(href)}>
-                              <Settings2 className="mr-2 h-4 w-4" /> Details
-                            </DropdownMenuItem>
-                          )}
-                          {isLive && isAdmin && r.can_toggle && (r.status === "active" || r.status === "paused" || r.status === "not_delivering") && (
-                            <DropdownMenuItem onClick={() => setToggling(r)}>
-                              {r.status === "paused" ? <Play className="mr-2 h-4 w-4" /> : <Pause className="mr-2 h-4 w-4" />}
-                              {r.status === "paused" ? "Resume" : "Pause"} on {PLATFORM_LABEL[r.platform]}
-                            </DropdownMenuItem>
-                          )}
-                          {r.campaign_id && !isLive && r.status !== "completed" && (
-                            <DropdownMenuItem className="text-destructive" onClick={() => setEnding(r)}>
-                              <Square className="mr-2 h-4 w-4" /> End campaign
-                            </DropdownMenuItem>
-                          )}
-                          {r.campaign_id && isAdmin && (
-                            <DropdownMenuItem className="text-destructive" onClick={() => setPurging(r)}>
-                              <Trash2 className="mr-2 h-4 w-4" /> Delete MarketFlow record
-                            </DropdownMenuItem>
-                          )}
-                        </DropdownMenuContent>
-                      </DropdownMenu>
-                    )}
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </div>
+      <ListTable<AdCampaignRow>
+        columns={columns}
+        rows={rows}
+        rowKey={(r) => r.key}
+        loading={list.isLoading}
+        error={list.isError}
+        onRetry={() => void list.refetch()}
+        storageKey="mf-campaigns-columns"
+        sort={sort}
+        onSortChange={(s) => { setSort(s); setPage(1); }}
+        onRowClick={(r) => {
+          const href = rowHref(orgSlug, r);
+          if (href) router.push(href);
+        }}
+        paging={{ page: paged.page, limit: LIST_PAGE_SIZE, total: paged.total, onPage: setPage }}
+        emptyState={
+          <EmptyState
+            icon={<Megaphone />}
+            title="No campaigns here"
+            description="No campaign matches these filters. Campaigns from your connected ad accounts and the ones you create in MarketFlow show here."
+            action={hasFilters ? <Button variant="outline" onClick={reset}>Clear filters</Button> : undefined}
+          />
+        }
+      />
 
       <ConfirmDialog
         open={!!toggling}
@@ -237,15 +296,6 @@ export function UnifiedCampaigns({ orgSlug, isAdmin, restricted }: { orgSlug: st
         pending={purge.isPending}
         onConfirm={() => purging?.campaign_id && purge.mutate(purging.campaign_id)}
       />
-    </div>
-  );
-}
-
-function Stat({ label, value }: { label: string; value: string }) {
-  return (
-    <div>
-      <dd className="font-display font-semibold tabular">{value}</dd>
-      <dt className="text-[11px] text-muted-foreground">{label}</dt>
     </div>
   );
 }

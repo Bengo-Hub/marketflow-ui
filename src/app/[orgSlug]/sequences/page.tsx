@@ -1,6 +1,8 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
+import type { DataTableColumn } from "@bengo-hub/shared-ui-lib/data-table";
+import { useDebouncedSearch } from "@bengo-hub/shared-ui-lib/search";
 import { ArrowDown, ArrowUp, BarChart3, Clock, Mail, MessageSquare, Pencil, Plus, Repeat, Trash2 } from "lucide-react";
 import { FeatureLock, useFeature } from "@bengo-hub/shared-ui-lib/subscription";
 import { Button } from "@/components/ui/button";
@@ -9,9 +11,10 @@ import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { WhatsAppIcon } from "@/components/public-profile/whatsapp-icon";
-import { CapsuleTabs, EmptyState, ErrorState, Field, PageHeader, ToneBadge, humanize } from "@/components/ui-kit";
+import { CapsuleTabs, EmptyState, ErrorState, Field, ListFilterBar, ListSearchInput, ListSelectFilter, ListTable, PageHeader, ToneBadge, humanize } from "@/components/ui-kit";
 import { useSaveSequence, useSequenceStats, useSequences } from "@/hooks/use-sequences";
-import { SEQUENCE_TRIGGERS, STEP_CHANNELS, TEMPLATE_VARS, type Sequence, type SequenceInput, type SequenceStep } from "@/lib/api/sequences";
+import { SEQUENCE_TRIGGERS, STEP_CHANNELS, TEMPLATE_VARS, type Sequence, type SequenceFilters, type SequenceInput, type SequenceStep } from "@/lib/api/sequences";
+import { LIST_PAGE_SIZE } from "@/lib/api/types";
 
 const CHANNEL_ICON = { whatsapp: <WhatsAppIcon className="h-4 w-4" />, sms: <MessageSquare className="h-4 w-4" />, email: <Mail className="h-4 w-4" /> };
 const VAR_LABEL: Record<string, string> = {
@@ -155,56 +158,135 @@ function Stats({ s }: { s: Sequence }) {
 
 export default function SequencesPage() {
   const has = useFeature("email_sequences");
-  const list = useSequences();
   const save = useSaveSequence();
   const [editing, setEditing] = useState<{ id?: string; data: SequenceInput } | null>(null);
   const [stats, setStats] = useState<Sequence | null>(null);
+  const [active, setActive] = useState("all");
+  const [trigger, setTrigger] = useState("");
+  const [page, setPage] = useState(1);
+  const search = useDebouncedSearch({ onTermChange: () => setPage(1) });
+  const filters: SequenceFilters = useMemo(() => ({ q: search.term, active, trigger_event: trigger }), [search.term, active, trigger]);
+  const list = useSequences(filters, page);
   const rows = list.data?.data ?? [];
+  const total = list.data?.total ?? 0;
+  const hasFilters = !!(search.term || active !== "all" || trigger);
+  const reset = () => {
+    setActive("all");
+    setTrigger("");
+    search.clear();
+    setPage(1);
+  };
   const blank: SequenceInput = { name: "", trigger_event: "lead.created", active: true, steps: [{ delay_hours: 0, channel: "whatsapp", body: "Hi {{first_name}}, thanks for getting in touch with {{fbo_name}}. " }] };
   const newBtn = <Button onClick={() => setEditing({ data: blank })}><Plus /> New sequence</Button>;
+  const edit = (s: Sequence) =>
+    setEditing({ id: s.id, data: { name: s.name, trigger_event: s.trigger_event, lead_type_filter: s.lead_type_filter ?? undefined, active: s.active, steps: s.steps } });
+
+  const columns: DataTableColumn<Sequence>[] = [
+    {
+      key: "name",
+      header: "Sequence",
+      primary: true,
+      accessor: (s) => s.name,
+      render: (s) => (
+        <span className="min-w-0">
+          <span className="block truncate font-medium">{s.name}</span>
+          <span className="block truncate text-xs text-muted-foreground">{triggerLabel(s.trigger_event)}</span>
+        </span>
+      ),
+    },
+    {
+      key: "steps",
+      header: "Messages",
+      accessor: (s) => s.steps.length,
+      render: (s) => (
+        <span className="inline-flex items-center gap-2">
+          <span className="flex -space-x-1">
+            {s.steps.slice(0, 4).map((st, i) => (
+              <span key={i} title={`${humanize(st.channel)}, ${waitLabel(st.delay_hours).toLowerCase()}`} className="flex h-7 w-7 items-center justify-center rounded-lg border border-background bg-primary/10 text-primary">
+                {CHANNEL_ICON[st.channel] ?? <Mail className="h-4 w-4" />}
+              </span>
+            ))}
+          </span>
+          <span className="text-muted-foreground tabular">{s.steps.length}</span>
+          {s.steps[0] && <span className="hidden items-center gap-1 text-xs text-muted-foreground xl:inline-flex"><Clock className="h-3 w-3" />{waitLabel(s.steps[0].delay_hours)}</span>}
+        </span>
+      ),
+    },
+    {
+      key: "wording",
+      header: "Wording",
+      hideBelow: "lg",
+      accessor: (s) => (s.metadata?.default_follow_up ? (s.metadata.inherit ? "Shared wording" : "Your wording") : ""),
+      render: (s) =>
+        s.metadata?.default_follow_up ? <ToneBadge tone={s.metadata.inherit ? "info" : "neutral"}>{s.metadata.inherit ? "Shared wording" : "Your wording"}</ToneBadge> : <span className="text-muted-foreground">Your own</span>,
+    },
+    {
+      key: "enrolled",
+      header: "Enrolled",
+      align: "right",
+      accessor: (s) => s.total_enrolled,
+      render: (s) => <span className="tabular">{s.total_enrolled.toLocaleString()} <span className="text-xs text-muted-foreground">({s.total_completed.toLocaleString()} finished)</span></span>,
+    },
+    {
+      key: "active",
+      header: "On",
+      mobileAction: true,
+      accessor: (s) => (s.active ? "On" : "Off"),
+      render: (s) => (
+        <span onClick={(e) => e.stopPropagation()}>
+          <Switch checked={s.active} aria-label={s.active ? `Turn off ${s.name}` : `Turn on ${s.name}`} onCheckedChange={(v) => save.mutate({ id: s.id, data: { active: v } })} />
+        </span>
+      ),
+    },
+    {
+      key: "actions",
+      header: <span className="sr-only">Actions</span>,
+      align: "right",
+      exportable: false,
+      render: (s) => (
+        <span className="inline-flex gap-1" onClick={(e) => e.stopPropagation()}>
+          <Button variant="ghost" size="sm" onClick={() => setStats(s)}><BarChart3 /> Results</Button>
+          <Button variant="ghost" size="sm" onClick={() => edit(s)}><Pencil /> Edit</Button>
+        </span>
+      ),
+    },
+  ];
 
   return (
     <div className="space-y-6">
       <PageHeader icon={<Repeat />} title="Follow-up sequences" description="Messages that go out on a schedule after someone becomes a lead." actions={has ? newBtn : <FeatureLock feature="email_sequences" mode="block">{newBtn}</FeatureLock>} />
 
-      {list.isError && <ErrorState message="Could not load sequences." onRetry={() => void list.refetch()} />}
-      {list.isLoading && <div className="grid gap-4 md:grid-cols-2">{[0, 1].map((i) => <div key={i} className="glass h-44 animate-pulse rounded-[1.25rem]" />)}</div>}
-      {!list.isLoading && !list.isError && rows.length === 0 && (
-        <div className="glass rounded-[1.25rem]"><EmptyState icon={<Repeat />} title="No sequences yet" description="Welcome new leads on WhatsApp straight away, then follow up over the next days." action={has ? newBtn : undefined} /></div>
-      )}
-
-      <div className="grid gap-4 md:grid-cols-2">
-        {rows.map((s) => (
-          <article key={s.id} className="glass flex flex-col rounded-[1.25rem] p-5">
-            <div className="flex items-start justify-between gap-3">
-              <div className="min-w-0">
-                <h2 className="truncate font-display text-lg font-semibold">{s.name}</h2>
-                <p className="text-sm text-muted-foreground">{triggerLabel(s.trigger_event)}</p>
-              </div>
-              <Switch checked={s.active} aria-label={s.active ? "Turn off" : "Turn on"} onCheckedChange={(v) => save.mutate({ id: s.id, data: { active: v } })} />
-            </div>
-            <ol className="mt-4 space-y-2">
-              {s.steps.slice(0, 4).map((st, i) => (
-                <li key={i} className="flex items-center gap-3 text-sm">
-                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">{CHANNEL_ICON[st.channel] ?? <Mail className="h-4 w-4" />}</span>
-                  <span className="min-w-0 flex-1 truncate">{st.subject || st.body || st.template || "Message"}</span>
-                  <span className="flex shrink-0 items-center gap-1 text-xs text-muted-foreground"><Clock className="h-3 w-3" />{waitLabel(st.delay_hours)}</span>
-                </li>
-              ))}
-              {s.steps.length > 4 && <li className="text-xs text-muted-foreground">and {s.steps.length - 4} more</li>}
-            </ol>
-            <div className="mt-auto flex flex-wrap items-center gap-2 pt-4">
-              <ToneBadge tone={s.active ? "success" : "neutral"}>{s.active ? "On" : "Off"}</ToneBadge>
-              {s.metadata?.default_follow_up && <ToneBadge tone={s.metadata.inherit ? "info" : "neutral"}>{s.metadata.inherit ? "Shared wording" : "Your wording"}</ToneBadge>}
-              <span className="text-xs text-muted-foreground tabular">{s.total_enrolled} enrolled, {s.total_completed} finished</span>
-              <div className="ml-auto flex gap-1">
-                <Button variant="ghost" size="sm" onClick={() => setStats(s)}><BarChart3 /> Results</Button>
-                <Button variant="ghost" size="sm" onClick={() => setEditing({ id: s.id, data: { name: s.name, trigger_event: s.trigger_event, lead_type_filter: s.lead_type_filter ?? undefined, active: s.active, steps: s.steps } })}><Pencil /> Edit</Button>
-              </div>
-            </div>
-          </article>
-        ))}
+      <div className="space-y-3">
+        <CapsuleTabs
+          label="Filter by on or off"
+          value={active}
+          onChange={(v) => { setActive(v); setPage(1); }}
+          options={[{ value: "all", label: "All" }, { value: "true", label: "On" }, { value: "false", label: "Off" }]}
+        />
+        <ListFilterBar active={hasFilters} onClear={reset}>
+          <ListSearchInput search={search} label="Search sequences" placeholder="Search by name" />
+          <ListSelectFilter options={SEQUENCE_TRIGGERS.map((t) => ({ value: t.value, label: t.label }))} value={trigger} onChange={(v) => { setTrigger(v); setPage(1); }} placeholder="Any start" />
+        </ListFilterBar>
       </div>
+
+      <ListTable<Sequence>
+        columns={columns}
+        rows={rows}
+        rowKey={(s) => s.id}
+        loading={list.isLoading}
+        error={list.isError}
+        onRetry={() => void list.refetch()}
+        storageKey="mf-sequences-columns"
+        onRowClick={edit}
+        paging={{ page, limit: list.data?.limit || LIST_PAGE_SIZE, total, onPage: setPage }}
+        emptyState={
+          hasFilters ? (
+            <EmptyState icon={<Repeat />} title="No sequences match these filters" description="Change or clear the filters." action={<Button variant="outline" onClick={reset}>Clear filters</Button>} />
+          ) : (
+            <EmptyState icon={<Repeat />} title="No sequences yet" description="Welcome new leads on WhatsApp straight away, then follow up over the next days." action={has ? newBtn : undefined} />
+          )
+        }
+      />
 
       <Dialog open={!!editing} onOpenChange={(o) => !o && setEditing(null)}>
         <DialogContent size="lg">
