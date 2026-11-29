@@ -11,13 +11,14 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sh
 import { ActivityTimeline } from "@/components/crm/activity-timeline";
 import { CustomFieldsPanel } from "@/components/crm/custom-fields-panel";
 import { RecordPicker, type RecordRef } from "@/components/crm/record-picker";
-import { CapsuleTabs, EmptyState, ErrorState, Field, PageHeader, StatusBadge } from "@/components/ui-kit";
-import { useBoard, useCreateDeal, useDeal, useDealAction, usePipelines, useSetupPipeline } from "@/hooks/use-deals";
+import { CapsuleTabs, EmptyState, ErrorState, Field, PageHeader, StatusBadge, ToneBadge } from "@/components/ui-kit";
+import { DealPricingEditor, type DealPricingState } from "@/components/crm/deal-pricing-editor";
+import { useBoard, useCreateDeal, useDeal, useDealAction, usePipelines, useSetupPipeline, useStageTotals } from "@/hooks/use-deals";
 import { formatMoney } from "@/lib/money";
 import { useTenantCurrency } from "@/hooks/use-tenant-profile";
-import { MoneyInput } from "@bengo-hub/shared-ui-lib/payments";
 import { CurrencySelect } from "@/components/money/currency-select";
-import type { Deal } from "@/lib/api/deals";
+import type { Deal, StageTotal } from "@/lib/api/deals";
+import { dealAmount, dealNeedsQuote, pricingOf } from "@/lib/deal-pricing";
 import { sortedStages, type PipelineStage } from "@/lib/api/pipelines";
 
 const dateFmt = new Intl.DateTimeFormat("en-KE", { day: "numeric", month: "short" });
@@ -26,12 +27,18 @@ function NewDeal({ pipelineId, stages, onDone }: { pipelineId: string; stages: P
   const create = useCreateDeal();
   const [title, setTitle] = useState("");
   const [stageId, setStageId] = useState(stages[0]?.id ?? "");
-  const [value, setValue] = useState<number | null>(null);
+  const [pricing, setPricing] = useState<DealPricingState>({ mode: "linked", lines: [], custom: null });
   const tenantCurrency = useTenantCurrency();
-  const [picked, setCurrency] = useState("");
+  const [picked, setPicked] = useState("");
   const currency = picked || tenantCurrency;
+  // Line prices were converted to the old currency, so they are cleared for a new one.
+  const setCurrency = (c: string) => {
+    if (c !== currency) setPricing((p) => ({ ...p, lines: p.lines.map((l) => ({ ...l, unit_price: l.catalog_currency === c ? (l.catalog_price ?? null) : null })) }));
+    setPicked(c);
+  };
   const [close, setClose] = useState("");
   const [record, setRecord] = useState<RecordRef | null>(null);
+  const value = dealAmount(pricing.mode, pricing.lines, pricing.custom);
   return (
     <>
       <div className="space-y-4">
@@ -41,11 +48,11 @@ function NewDeal({ pipelineId, stages, onDone }: { pipelineId: string; stages: P
           <p className="mb-1.5 text-sm font-medium">Stage</p>
           <CapsuleTabs label="Stage" value={stageId} onChange={setStageId} options={stages.map((s) => ({ value: s.id, label: s.name }))} />
         </div>
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+        <div className="grid grid-cols-2 gap-3">
           <Field label="Currency" htmlFor="dl-c"><CurrencySelect id="dl-c" value={currency} onChange={setCurrency} /></Field>
-          <Field label="Value" htmlFor="dl-v"><MoneyInput id="dl-v" currency={currency} min={0} value={value} onChange={setValue} /></Field>
-          <Field label="Expected close" className="col-span-2 sm:col-span-1" htmlFor="dl-d"><Input id="dl-d" type="date" value={close} onChange={(e) => setClose(e.target.value)} /></Field>
+          <Field label="Expected close" htmlFor="dl-d"><Input id="dl-d" type="date" value={close} onChange={(e) => setClose(e.target.value)} /></Field>
         </div>
+        <DealPricingEditor value={pricing} onChange={setPricing} currency={currency} />
       </div>
       <DialogFooter>
         <Button variant="outline" onClick={onDone}>Cancel</Button>
@@ -59,6 +66,7 @@ function NewDeal({ pipelineId, stages, onDone }: { pipelineId: string; stages: P
                 stage_id: stageId,
                 value: value ?? undefined,
                 currency,
+                metadata: { line_items: pricing.lines, pricing: pricing.lines.length === 0 ? "custom" : pricing.mode },
                 expected_close_date: close || undefined,
                 ...(record?.type === "contact" ? { contact_id: record.id } : record?.type === "lead" ? { lead_id: record.id } : {}),
               },
@@ -70,6 +78,38 @@ function NewDeal({ pipelineId, stages, onDone }: { pipelineId: string; stages: P
         </Button>
       </DialogFooter>
     </>
+  );
+}
+
+/** The deal's amount, editable at any time: negotiations land on custom figures. */
+function DealPricing({ deal }: { deal: Deal }) {
+  const act = useDealAction();
+  const [pricing, setPricing] = useState<DealPricingState>(() => pricingOf(deal));
+  const saved = pricingOf(deal);
+  const dirty = JSON.stringify(pricing) !== JSON.stringify(saved);
+  const value = dealAmount(pricing.mode, pricing.lines, pricing.custom);
+  return (
+    <section className="space-y-3 rounded-2xl border border-border p-3" aria-label="Deal amount">
+      <h3 className="text-sm font-semibold">Amount</h3>
+      <DealPricingEditor value={pricing} onChange={setPricing} currency={deal.currency} />
+      {dirty && (
+        <div className="flex justify-end gap-2">
+          <Button variant="outline" onClick={() => setPricing(saved)}>Undo</Button>
+          <Button
+            disabled={act.isPending}
+            onClick={() =>
+              act.mutate({
+                id: deal.id,
+                kind: "update",
+                data: { ...(value != null ? { value } : {}), metadata: { line_items: pricing.lines, pricing: pricing.lines.length === 0 ? "custom" : pricing.mode } },
+              })
+            }
+          >
+            {act.isPending ? "Saving..." : "Save amount"}
+          </Button>
+        </div>
+      )}
+    </section>
   );
 }
 
@@ -89,8 +129,10 @@ function DealSheet({ id, stages, onClose }: { id: string; stages: PipelineStage[
             <div className="flex flex-wrap items-center gap-2">
               <StatusBadge status={d.status} />
               <span className="font-display text-2xl font-semibold tabular">{formatMoney(d.value, d.currency)}</span>
+              {dealNeedsQuote(d) && <ToneBadge tone="warning">Needs a quote</ToneBadge>}
               {d.expected_close_date && <span className="text-sm text-muted-foreground">Expected {dateFmt.format(new Date(d.expected_close_date))}</span>}
             </div>
+            <DealPricing key={`${d.id}:${d.updated_at ?? ""}`} deal={d} />
             {d.status === "open" && (
               <>
                 <div>
@@ -114,18 +156,25 @@ function DealSheet({ id, stages, onClose }: { id: string; stages: PipelineStage[
   );
 }
 
-function Column({ stage, deals, loading, onOpen }: { stage: PipelineStage; deals: Deal[]; loading: boolean; onOpen: (id: string) => void }) {
-  const total = deals.reduce((s, d) => s + (d.value ?? 0), 0);
+function Column({ stage, deals, loading, total, onOpen }: { stage: PipelineStage; deals: Deal[]; loading: boolean; total?: StageTotal; onOpen: (id: string) => void }) {
   const tenantCurrency = useTenantCurrency();
-  const currency = deals[0]?.currency || tenantCurrency;
+  // The API sums every open deal of the stage in the tenant's currency (deals in another currency
+  // converted with treasury's rate); the loaded cards are only the fallback while it answers.
+  const sameCurrency = deals.filter((d) => (d.currency || tenantCurrency) === tenantCurrency);
+  const amount = total?.total ?? sameCurrency.reduce((s, d) => s + (d.value ?? 0), 0);
+  const currency = total?.currency || tenantCurrency;
+  const count = total?.count ?? deals.length;
+  const quotes = total?.needs_quote ?? deals.filter(dealNeedsQuote).length;
   return (
     <section className="glass flex w-72 shrink-0 snap-start flex-col rounded-[1.25rem] p-3 sm:w-80" aria-label={stage.name}>
       <header className="mb-3 px-1">
         <div className="flex items-center justify-between gap-2">
           <h2 className="font-display text-sm font-semibold">{stage.name}</h2>
-          <span className="rounded-full bg-foreground/10 px-2 text-xs font-semibold tabular">{deals.length}</span>
+          <span className="rounded-full bg-foreground/10 px-2 text-xs font-semibold tabular">{count}</span>
         </div>
-        <p className="text-xs text-muted-foreground tabular">{formatMoney(total, currency)}{stage.win_probability != null ? `, ${stage.win_probability}% likely` : ""}</p>
+        <p className="text-xs text-muted-foreground tabular">{formatMoney(amount, currency)}{stage.win_probability != null ? `, ${stage.win_probability}% likely` : ""}</p>
+        {quotes > 0 && <p className="text-xs text-warning">{quotes === 1 ? "1 deal needs a quote" : `${quotes} deals need a quote`}</p>}
+        {!!total?.unconverted && <p className="text-xs text-muted-foreground">{total.unconverted} in another currency not counted (no exchange rate yet)</p>}
       </header>
       <div className="space-y-2">
         {loading && Array.from({ length: 2 }).map((_, i) => <div key={i} className="h-20 animate-pulse rounded-xl bg-muted" />)}
@@ -134,7 +183,11 @@ function Column({ stage, deals, loading, onOpen }: { stage: PipelineStage; deals
           <button key={d.id} type="button" onClick={() => onOpen(d.id)} className="w-full rounded-xl border border-border bg-card/80 p-3 text-left shadow-soft transition-colors hover:border-primary/50">
             <p className="line-clamp-2 text-sm font-medium">{d.title}</p>
             <div className="mt-2 flex items-center justify-between text-xs text-muted-foreground">
-              <span className="font-semibold text-foreground tabular">{formatMoney(d.value, d.currency)}</span>
+              {dealNeedsQuote(d) && !d.value ? (
+                <ToneBadge tone="warning">Needs a quote</ToneBadge>
+              ) : (
+                <span className="font-semibold text-foreground tabular">{formatMoney(d.value, d.currency)}</span>
+              )}
               {d.expected_close_date && <span>{dateFmt.format(new Date(d.expected_close_date))}</span>}
             </div>
           </button>
@@ -157,6 +210,8 @@ export default function DealsPage() {
   const stages = sortedStages(active);
   const boardStages = stages.filter((s) => !s.is_won_stage && !s.is_lost_stage);
   const board = useBoard(active?.id ?? null, boardStages);
+  const totals = useStageTotals(active?.id ?? null);
+  const totalOf = (stageId: string) => totals.data?.data.find((t) => t.stage_id === stageId) ?? (totals.data ? { stage_id: stageId, count: 0, total: 0, currency: totals.data.currency, needs_quote: 0 } : undefined);
 
   const addBtn = <Button disabled={!active || boardStages.length === 0} onClick={() => setAdding(true)}><Plus /> Add deal</Button>;
 
@@ -181,7 +236,7 @@ export default function DealsPage() {
       {active && (
         <div className="-mx-4 flex snap-x gap-4 overflow-x-auto px-4 pb-2 sm:mx-0 sm:px-0">
           {boardStages.map((s, i) => (
-            <Column key={s.id} stage={s} deals={board[i]?.data?.data ?? []} loading={!!board[i]?.isLoading} onOpen={setOpenId} />
+            <Column key={s.id} stage={s} deals={board[i]?.data?.data ?? []} loading={!!board[i]?.isLoading} total={totalOf(s.id)} onOpen={setOpenId} />
           ))}
         </div>
       )}

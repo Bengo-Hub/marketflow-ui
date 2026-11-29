@@ -27,6 +27,26 @@ export function useBoard(pipelineId: string | null, stages: PipelineStage[]) {
   });
 }
 
+/** Each open stage's count, value and deals still to quote, summed by the API in the tenant's currency. */
+export function useStageTotals(pipelineId: string | null) {
+  return useQuery({
+    queryKey: ["deals", "totals", pipelineId],
+    queryFn: () => dealsApi.totals(pipelineId!),
+    enabled: !!pipelineId,
+    staleTime: 30_000,
+  });
+}
+
+/** What the business already prices (inventory, website services and courses, plans, credit bundles), in the deal currency. */
+export function usePriceOptions(currency: string) {
+  return useQuery({
+    queryKey: ["deal-price-options", currency],
+    queryFn: ({ signal }) => dealsApi.priceOptions("", currency, signal),
+    enabled: currency.length === 3,
+    staleTime: 5 * 60_000,
+  });
+}
+
 export function useDeal(id: string | null) {
   return useQuery({ queryKey: ["deal", id], queryFn: () => dealsApi.get(id!), enabled: !!id });
 }
