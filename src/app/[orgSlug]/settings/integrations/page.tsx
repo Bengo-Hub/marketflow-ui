@@ -2,6 +2,7 @@
 
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
+import { toast } from "sonner";
 import { useParams, useSearchParams } from "next/navigation";
 import { apiClient } from "@/lib/api/client";
 import { Button } from "@/components/ui/button";
@@ -57,8 +58,15 @@ export default function IntegrationsPage() {
 
   const disconnect = useMutation({
     mutationFn: async (providerType: string) =>
-      apiClient.delete(`/api/v1/integrations/${providerType}`),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["integrations"] }),
+      (await apiClient.delete<{ google_access_removed?: boolean }>(`/api/v1/integrations/${providerType}`)).data,
+    onSuccess: (r) => {
+      // Calendar, YouTube and Google Ads share one Google grant: it is handed back to Google only
+      // with the last of them, so the others keep working.
+      if (r?.google_access_removed === true) toast.success("Disconnected. MarketFlow no longer has access to this Google account.");
+      else if (r?.google_access_removed === false)
+        toast.info("Disconnected. Your other Google integrations still use this Google account, so MarketFlow keeps its access until you disconnect them too.");
+      void qc.invalidateQueries({ queryKey: ["integrations"] });
+    },
   });
 
   function rowFor(providerType: string) {

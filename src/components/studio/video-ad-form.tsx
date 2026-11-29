@@ -37,8 +37,9 @@ export function VideoAdForm({ brief }: { brief: CreativeBrief }) {
   const [approach, setApproach] = useState("");
   const offerPhotos = (brief.offering?.photo_urls ?? []).filter((u) => /^https?:\/\//.test(u));
   const [kind, setKind] = useState<VideoKind>("template");
-  // Landscape is the platform default; the tenant's own default applies when the owner leaves the size alone.
-  const [format, setFormat] = useState<PosterFormat>("1920x1080");
+  // Vertical 9:16 is the platform default (owner 2026-11-29: Shorts, Reels and TikTok play it
+  // natively); the tenant's own default applies when the owner leaves the size alone.
+  const [format, setFormat] = useState<PosterFormat>("1080x1920");
   const [formatChosen, setFormatChosen] = useState(false);
   const [seconds, setSeconds] = useState<number>(30);
   const [language, setLanguage] = useState<"en" | "sw">(brief.language === "sw" ? "sw" : "en");
