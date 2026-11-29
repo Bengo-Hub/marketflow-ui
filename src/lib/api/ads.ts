@@ -32,6 +32,74 @@ export interface AdQuote {
   blockers?: string[];
   account_name: string;
   ad_account_id: string;
+  /** The smallest total this account takes for these days (Meta's own minimum or MarketFlow's floor). */
+  min_budget?: number;
+  /** The budget to use when the one typed is under min_budget. */
+  recommended_budget?: number;
+}
+
+/** POST /ads/budget-check (marketflow-api adbudget.Input). Amounts are in currency. */
+export interface BudgetCheckInput {
+  platforms: string[];
+  days: number;
+  /** Each platform's daily budget; daily_budget applies to a platform missing here. */
+  daily?: Record<string, number>;
+  daily_budget?: number;
+  /** 0 is no cap. */
+  total_cap: number;
+  currency: string;
+}
+
+export interface BudgetCheckPlatform {
+  platform: string;
+  min_daily: number;
+  min_daily_usd: number;
+  daily: number;
+  daily_ok: boolean;
+  recommended_daily: number;
+}
+
+/** The shared budget check: the action button follows fits. */
+export interface BudgetCheck {
+  currency: string;
+  days: number;
+  total: number;
+  total_cap: number;
+  fits: boolean;
+  cap_ok: boolean;
+  daily_ok: boolean;
+  platforms: BudgetCheckPlatform[];
+  /** The smallest cap that holds every platform's minimum for every day. */
+  min_cap: number;
+  /** The cap that holds the recommended daily budgets for every day. */
+  recommended_cap: number;
+  /** How many days the cap holds at the minimums. */
+  max_days_at_cap?: number;
+  problems: string[];
+  notes: string[];
+  rate_missing?: boolean;
+}
+
+export function checkAdBudget(input: BudgetCheckInput) {
+  return apiClient.post<BudgetCheck>(`${base}/budget-check`, input).then((r) => r.data);
+}
+
+/** One pre-launch checklist line (marketflow-api adsmanager.Optimisation). */
+export interface Optimisation {
+  id: string;
+  platform: string;
+  title: string;
+  detail: string;
+  /** applied (on by default), needs_budget (include or skip), action (something to do) or info. */
+  status: "applied" | "needs_budget" | "action" | "info" | string;
+  source?: string;
+  recommended_daily?: number;
+  recommended_total?: number;
+  /** True when the plan's daily budget already reaches recommended_daily. */
+  included: boolean;
+  /** The total cap the whole plan needs with this included (absent when the cap holds it). */
+  cap_needed?: number;
+  path?: string;
 }
 
 /** What the Boost dialog starts with (marketflow-api adsmanager.BoostPreset). */
@@ -254,6 +322,8 @@ export interface PlatformPlan {
   blockers: string[];
   notes: string[];
   launch_credits?: number;
+  /** Every optimisation applied by default, and the ones that need more budget. */
+  checklist?: Optimisation[];
 }
 
 export interface DaysHint {
@@ -279,6 +349,8 @@ export interface RunPlan {
   ready: boolean;
   otp_required: boolean;
   fingerprint: string;
+  /** The shared budget check over the platforms switched on. */
+  budget?: BudgetCheck;
 }
 
 export interface PlatformChoice {
@@ -366,7 +438,8 @@ export function planRunAds(versionId: string, choice: RunChoice = {}) {
 
 /**
  * POST /ads/run: confirms the plan the owner saw (its fingerprint). 201 ran it, 200 with replayed
- * means it had already run; 409 plan_changed or not_ready carry details.plan, 428 otp_required
+ * means it had already run; 409 plan_changed or not_ready and 400 budget_does_not_fit carry
+ * details.plan, 428 otp_required
  * needs a WhatsApp code (runAdsOTP), 422 otp_invalid is a wrong code.
  */
 export function runAds(input: RunAdsInput) {

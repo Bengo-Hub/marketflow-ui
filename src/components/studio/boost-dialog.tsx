@@ -373,6 +373,16 @@ export function BoostDialog({
                 {q.blockers?.map((b) => (
                   <p key={b} className="text-destructive">{b}</p>
                 ))}
+                {!!q.min_budget && q.budget < q.min_budget && (
+                  <div className="flex flex-wrap items-center gap-2 pt-1">
+                    <span>
+                      Recommended for {q.days} {q.days === 1 ? "day" : "days"}: <strong>{money(q.recommended_budget ?? q.min_budget, q.currency)}</strong>
+                    </span>
+                    <Button size="sm" variant="outline" onClick={() => setBudget(q.recommended_budget ?? q.min_budget ?? 0)}>
+                      Use {money(q.recommended_budget ?? q.min_budget, q.currency)}
+                    </Button>
+                  </div>
+                )}
               </div>
             )}
             {error && <p role="alert" className="text-sm text-destructive">{error}</p>}

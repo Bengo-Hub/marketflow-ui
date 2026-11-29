@@ -63,7 +63,27 @@ export default function LiveCampaignPage() {
                   {r.account_name && <span className="text-xs text-muted-foreground">{r.account_name}</span>}
                   {r.daily_budget ? <span className="text-xs text-muted-foreground">{formatMoney(r.daily_budget, r.currency)} a day</span> : null}
                 </div>
-                {r.status_reasons && r.status_reasons.length > 0 && (
+                {r.fixes && r.fixes.length > 0 ? (
+                  <div className="mt-3 space-y-2" aria-label="Why it is not running fully">
+                    <p className="text-sm font-medium">Why it is not running fully, and what to do</p>
+                    <ul className="space-y-2">
+                      {r.fixes.map((f) => (
+                        <li
+                          key={f.code}
+                          className={`flex items-start gap-2 rounded-xl border px-3 py-2 text-sm ${
+                            f.severity === "blocking" ? "border-destructive/30 bg-destructive/10" : f.severity === "limiting" ? "border-warning/30 bg-warning/10" : "border-border bg-muted/40"
+                          }`}
+                        >
+                          <AlertTriangle className={`mt-0.5 h-4 w-4 shrink-0 ${f.severity === "blocking" ? "text-destructive" : f.severity === "limiting" ? "text-warning" : "text-muted-foreground"}`} />
+                          <span>
+                            <span className="font-medium">{f.title}.</span>{" "}
+                            <span className="text-muted-foreground">{f.fix}</span>
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ) : r.status_reasons && r.status_reasons.length > 0 && (
                   <p className="mt-3 flex items-start gap-2 rounded-xl border border-warning/30 bg-warning/10 px-3 py-2 text-sm">
                     <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning" />
                     {label} says: {r.status_reasons.join("; ")}

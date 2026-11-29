@@ -2,6 +2,11 @@
 
 import { useState } from "react";
 import { useParams } from "next/navigation";
+import { useQuery } from "@tanstack/react-query";
+import { useDebouncedValue } from "@bengo-hub/shared-ui-lib/search";
+import { checkAdBudget, type BudgetCheckInput } from "@/lib/api/ads";
+import { apiErrorMessage } from "@/lib/api/errors";
+import { campaignBudgetInput, needsChange, recommendationText } from "@/lib/ads/budget-check";
 import { Megaphone, Plus } from "lucide-react";
 import { FeatureLock, useAnyFeature } from "@bengo-hub/shared-ui-lib/subscription";
 import { Button } from "@/components/ui/button";
@@ -27,6 +32,33 @@ function CampaignForm({ initial, id, onDone }: { initial: CampaignInput; id?: st
   const tenantCurrency = useTenantCurrency();
   const cur = f.currency || tenantCurrency;
   const datesBad = !!(f.start_date && f.end_date && f.end_date < f.start_date);
+  // Paid campaigns: the daily budget, days and total must fit the platform's lowest daily budget.
+  // Debounced as text: a new object each render would restart the debounce.
+  const checkKey = useDebouncedValue(
+    JSON.stringify(
+      campaignBudgetInput({ platform: f.platform, budget_daily: f.budget_daily, budget_total: f.budget_total, currency: cur, start_date: f.start_date, end_date: f.end_date }),
+    ),
+    400,
+  );
+  const checkInput = JSON.parse(checkKey) as BudgetCheckInput | null;
+  const check = useQuery({
+    queryKey: ["ad-budget-check", checkKey],
+    queryFn: () => checkAdBudget(checkInput!),
+    enabled: !!checkInput && !datesBad,
+    retry: false,
+  });
+  const budget = checkInput ? check.data : undefined;
+  const budgetBlocked = !!checkInput && (check.isFetching || needsChange(budget));
+  const recommended = budget ? recommendationText(budget) : null;
+  const takeRecommended = () => {
+    if (!budget) return;
+    const daily = budget.platforms[0]?.recommended_daily;
+    setF((x) => ({
+      ...x,
+      budget_daily: x.budget_daily && daily && daily > x.budget_daily ? daily : x.budget_daily,
+      budget_total: budget.total_cap > 0 && budget.recommended_cap > budget.total_cap ? budget.recommended_cap : x.budget_total,
+    }));
+  };
   return (
     <>
       <div className="space-y-4">
@@ -64,11 +96,32 @@ function CampaignForm({ initial, id, onDone }: { initial: CampaignInput; id?: st
             <Input id="cf-ed" type="date" value={f.end_date?.slice(0, 10) ?? ""} onChange={(e) => setF({ ...f, end_date: e.target.value || undefined })} />
           </Field>
         </div>
+        {budget && !budget.fits && (
+          <div role="status" className="space-y-2 rounded-lg border border-warning/40 bg-warning/10 p-3 text-sm">
+            {budget.problems.map((p) => (
+              <p key={p}>{p}</p>
+            ))}
+            {recommended && (
+              <div className="flex flex-wrap items-center gap-2">
+                <span>{recommended}</span>
+                {(!!f.budget_daily || (budget.total_cap > 0 && budget.recommended_cap > budget.total_cap)) && (
+                  <Button size="sm" variant="outline" onClick={takeRecommended}>
+                    Use the recommendation
+                  </Button>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+        {budget?.notes.map((n) => (
+          <p key={n} className="text-xs text-muted-foreground">{n}</p>
+        ))}
+        {check.isError && <p className="text-sm text-destructive">{apiErrorMessage(check.error, "Could not check the budget")}</p>}
       </div>
       <DialogFooter>
         <Button variant="outline" onClick={onDone}>Cancel</Button>
         <Button
-          disabled={!f.name.trim() || datesBad || save.isPending}
+          disabled={!f.name.trim() || datesBad || save.isPending || budgetBlocked || check.isError}
           onClick={() =>
             save.mutate(
               {

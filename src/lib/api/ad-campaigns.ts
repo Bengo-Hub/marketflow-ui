@@ -1,5 +1,14 @@
 import { apiClient } from "./client";
 
+/** Why a campaign is stuck or limited, in plain words (marketflow-api adcampaigns.Fix). */
+export interface CampaignFix {
+  code: string;
+  /** blocking (it does not run), limiting (it runs less) or info. */
+  severity: "blocking" | "limiting" | "info" | string;
+  title: string;
+  fix: string;
+}
+
 /** One campaign on the unified list (marketflow-api adcampaigns.Row). */
 export interface AdCampaignRow {
   key: string;
@@ -13,6 +22,9 @@ export interface AdCampaignRow {
   status: string;
   platform_status?: string;
   status_reasons?: string[];
+  /** The platform's own reason codes, and for each what it means and what to do. */
+  status_codes?: string[];
+  fixes?: CampaignFix[];
   objective?: string;
   currency?: string;
   daily_budget?: number;

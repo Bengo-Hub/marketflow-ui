@@ -22,6 +22,7 @@ import {
   runAds,
   runAdsError,
   runAdsOTP,
+  type Optimisation,
   type PlanStep,
   type PlatformPlan,
   type PlatformResult,
@@ -46,6 +47,7 @@ import {
   type PlatformForm,
   type RunAdsForm,
 } from "@/lib/ads/run-ads";
+import { applyRecommendation, includeOptimisation, needsChange, recommendationText } from "@/lib/ads/budget-check";
 import { cn } from "@/lib/utils";
 
 const RESULT_TONE: Record<string, Tone> = { created: "success", guided: "info", failed: "danger", skipped: "neutral" };
@@ -95,6 +97,28 @@ export function RunAdsDialog({ open, onOpenChange, versionId }: { open: boolean;
   const setPlatform = (platform: string, change: PlatformForm) =>
     setForm((f) => ({ ...f, currency: change.daily ? p?.currency : f.currency, platforms: { ...f.platforms, [platform]: { ...f.platforms[platform], ...change } } }));
 
+  // Optimisations the owner included: what the form held before, so skipping one puts it back.
+  const [included, setIncluded] = useState<Record<string, { platform?: PlatformForm; totalCap?: number }>>({});
+  const toggleOptimisation = (o: Optimisation, on: boolean) => {
+    if (!p) return;
+    if (on) {
+      setIncluded((m) => ({ ...m, [o.id]: { platform: form.platforms[o.platform], totalCap: form.totalCap } }));
+      setForm((f) => includeOptimisation(f, o, p.currency));
+      return;
+    }
+    const prev = included[o.id];
+    setIncluded((m) => {
+      const next = { ...m };
+      delete next[o.id];
+      return next;
+    });
+    setForm((f) => ({
+      ...f,
+      totalCap: prev ? prev.totalCap : f.totalCap,
+      platforms: { ...f.platforms, [o.platform]: prev?.platform ?? { ...f.platforms[o.platform], daily: undefined } },
+    }));
+  };
+
   /** A 409 carries the plan as it is now: show it, so the owner confirms that one. */
   const showFreshPlan = (fresh: RunPlan | undefined) => {
     if (fresh) qc.setQueryData(planKey, fresh);
@@ -107,7 +131,7 @@ export function RunAdsDialog({ open, onOpenChange, versionId }: { open: boolean;
       requestCode(body);
       return true;
     }
-    if (r.status === 409 && (r.code === "plan_changed" || r.code === "not_ready")) {
+    if ((r.status === 409 && (r.code === "plan_changed" || r.code === "not_ready")) || (r.status === 400 && r.code === "budget_does_not_fit")) {
       showFreshPlan(r.plan);
       setOtp(null);
       setError(r.code === "plan_changed" ? "The plan changed since it was shown. Check it again, then confirm." : apiErrorMessage(e, "The plan is not ready yet."));
@@ -282,6 +306,8 @@ export function RunAdsDialog({ open, onOpenChange, versionId }: { open: boolean;
                 localCurrency={p.local_currency}
                 form={form.platforms[pp.platform] ?? {}}
                 onChange={(c) => setPlatform(pp.platform, c)}
+                onToggleOptimisation={toggleOptimisation}
+                disabled={busy}
               />
             ))}
 
@@ -297,6 +323,25 @@ export function RunAdsDialog({ open, onOpenChange, versionId }: { open: boolean;
               {p.blockers.map((b) => (
                 <p key={b} className="text-destructive">{b}</p>
               ))}
+              {needsChange(p.budget) && p.budget && (
+                <div role="status" className="space-y-2 rounded-md border border-warning/40 bg-warning/10 p-2">
+                  <p>
+                    The budget does not fit the days and the platform minimums yet, so the ads cannot run.{" "}
+                    {recommendationText(p.budget) ?? "Lower the days or raise the budget."}
+                  </p>
+                  {recommendationText(p.budget) && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      disabled={busy}
+                      onClick={() => setForm((f) => applyRecommendation(f, p.budget!))}
+                    >
+                      Use the recommendation
+                    </Button>
+                  )}
+                </div>
+              )}
               {plan.isFetching && <p className="text-xs text-muted-foreground">Updating the plan...</p>}
               {plan.isError && <p className="text-destructive">{apiErrorMessage(plan.error, "Could not update the plan")}</p>}
             </div>
@@ -321,7 +366,7 @@ export function RunAdsDialog({ open, onOpenChange, versionId }: { open: boolean;
           <DialogFooter className="sm:items-center">
             <p className="text-xs text-muted-foreground sm:mr-auto">Nothing is spent until you confirm.</p>
             <Button variant="outline" onClick={() => onOpenChange(false)} disabled={busy}>Cancel</Button>
-            <Button onClick={submit} disabled={busy || !current || !p.ready}>
+            <Button onClick={submit} disabled={busy || !current || !p.ready || needsChange(p.budget)}>
               {sendOtp.isPending ? "Sending code..." : run.isPending ? "Starting..." : confirmLabel(p.total, cur)}
             </Button>
           </DialogFooter>
@@ -384,18 +429,23 @@ function PlatformCard({
   localCurrency,
   form,
   onChange,
+  onToggleOptimisation,
+  disabled,
 }: {
   pp: PlatformPlan;
   currency: string;
   localCurrency?: string;
   form: PlatformForm;
   onChange: (c: PlatformForm) => void;
+  onToggleOptimisation: (o: Optimisation, on: boolean) => void;
+  disabled?: boolean;
 }) {
   const label = PLATFORM_LABEL[pp.platform] ?? pp.platform;
   const on = form.enabled ?? pp.enabled;
   const typed = form.daily !== undefined && form.daily > 0;
   // A tier was picked but the business's own daily amount from Settings still applies.
   const ownAmount = !!form.tier && !typed && pp.tier === "custom";
+  const checklist = pp.checklist ?? [];
   return (
     <section className={cn("space-y-3 rounded-xl border border-border p-4", !on && "opacity-70")} aria-label={label}>
       <div className="flex flex-wrap items-center gap-2">
@@ -502,12 +552,77 @@ function PlatformCard({
           {pp.blockers.map((b) => (
             <p key={b} className="text-destructive">{b}</p>
           ))}
+          {checklist.length > 0 && (
+            <Checklist items={checklist} currency={currency} days={pp.days} onToggle={onToggleOptimisation} disabled={disabled} />
+          )}
           {pp.notes.map((n) => (
             <p key={n} className="text-muted-foreground">{n}</p>
           ))}
         </div>
       )}
     </section>
+  );
+}
+
+const OPT_TONE: Record<string, Tone> = { applied: "success", needs_budget: "warning", action: "info", info: "neutral" };
+const OPT_LABEL: Record<string, string> = { applied: "On", needs_budget: "Needs more budget", action: "To do", info: "Good to know" };
+
+/**
+ * The pre-launch checklist: what MarketFlow sets by default, what needs more budget (with the new
+ * recommended budget and a switch to include or skip it) and what the owner still has to do.
+ */
+function Checklist({
+  items,
+  currency,
+  days,
+  onToggle,
+  disabled,
+}: {
+  items: Optimisation[];
+  currency: string;
+  days: number;
+  onToggle: (o: Optimisation, on: boolean) => void;
+  disabled?: boolean;
+}) {
+  const { orgSlug } = useParams<{ orgSlug: string }>();
+  return (
+    <details className="rounded-lg border border-border p-3" open={items.some((o) => o.status === "needs_budget" && !o.included)}>
+      <summary className="cursor-pointer font-medium">Pre-launch checklist</summary>
+      <ul className="mt-2 space-y-2">
+        {items.map((o) => (
+          <li key={o.id} className="space-y-1">
+            <p className="flex flex-wrap items-center gap-2">
+              <ToneBadge tone={OPT_TONE[o.status] ?? "neutral"}>{OPT_LABEL[o.status] ?? o.status}</ToneBadge>
+              <span className="font-medium">{o.title}</span>
+              {o.status === "needs_budget" && o.recommended_daily ? (
+                <Switch
+                  className="ml-auto"
+                  checked={o.included}
+                  disabled={disabled}
+                  onCheckedChange={(c) => onToggle(o, c)}
+                  aria-label={`Include ${o.title}`}
+                />
+              ) : null}
+            </p>
+            <p className="text-muted-foreground">{o.detail}</p>
+            {o.status === "needs_budget" && o.recommended_daily ? (
+              <p>
+                New recommended budget: <strong>{formatBudget(o.recommended_daily, currency)} a day</strong>, {formatBudget(o.recommended_total ?? o.recommended_daily * days, currency)} over {days}{" "}
+                {days === 1 ? "day" : "days"}
+                {o.cap_needed ? `; your total cap would rise to ${formatBudget(o.cap_needed, currency)}` : ""}.{" "}
+                {o.included ? "Included." : "Switch it on to include it, or leave it off to skip it."}
+              </p>
+            ) : null}
+            {o.path && (
+              <Link href={`/${orgSlug}${o.path}`} className="text-primary hover:underline">
+                Open the setting
+              </Link>
+            )}
+            {o.source && <p className="text-xs text-muted-foreground">Source: {o.source}</p>}
+          </li>
+        ))}
+      </ul>
+    </details>
   );
 }
 
