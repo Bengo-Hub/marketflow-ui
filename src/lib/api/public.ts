@@ -134,18 +134,47 @@ export async function getPublicFunnel<T>(slug: string): Promise<T | null> {
   }
 }
 
-export async function getAvailability(slug: string, date: string): Promise<{ connected: boolean; slots: Slot[] }> {
-  const r = await fetch(`${API_URL}/api/v1/public/availability/${enc(slug)}?date=${enc(date)}`);
+export async function getAvailability(slug: string, date: string, reason?: string): Promise<{ connected: boolean; slots: Slot[] }> {
+  const q = `date=${enc(date)}${reason ? `&reason=${enc(reason)}` : ""}`;
+  const r = await fetch(`${API_URL}/api/v1/public/availability/${enc(slug)}?${q}`);
   if (!r.ok) throw new Error(`availability ${r.status}`);
   const body = (await r.json()) as { connected?: boolean; slots?: Slot[] };
   return { connected: body.connected !== false, slots: body.slots ?? [] };
+}
+
+/** One thing a visitor can book a call about, set by the business (Settings > Booking). */
+export interface BookingReason {
+  key: string;
+  label: string;
+  description?: string;
+  duration_minutes: number;
+}
+
+export interface BookingOptions {
+  reasons: BookingReason[];
+  timezone: string;
+  duration_minutes: number;
+  max_days_ahead: number;
+}
+
+export async function getBookingOptions(slug: string): Promise<BookingOptions | null> {
+  const r = await fetch(`${API_URL}/api/v1/public/book/${enc(slug)}/options`);
+  return r.ok ? ((await r.json()) as BookingOptions) : null;
+}
+
+/** The dates in [from, to] (at most 62 days) with at least one free slot for the reason. */
+export async function getBookingDays(slug: string, from: string, to: string, reason?: string): Promise<string[]> {
+  const q = `from=${enc(from)}&to=${enc(to)}${reason ? `&reason=${enc(reason)}` : ""}`;
+  const r = await fetch(`${API_URL}/api/v1/public/book/${enc(slug)}/days?${q}`);
+  if (!r.ok) throw new Error(`days ${r.status}`);
+  return ((await r.json()) as { days?: string[] }).days ?? [];
 }
 
 export class SlotTakenError extends Error {}
 
 export async function createBooking(
   slug: string,
-  input: { slot_start: string; name: string; email: string; phone?: string },
+  input: { slot_start: string; name: string; email: string; phone?: string; reason?: string; notes?: string },
 ): Promise<{ meeting_url?: string }> {
   const r = await fetch(`${API_URL}/api/v1/public/book/${enc(slug)}`, {
     method: "POST",

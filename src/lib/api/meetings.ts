@@ -20,6 +20,8 @@ export interface Meeting {
   organizer_email?: string | null;
   notes?: string | null;
   created_at: string;
+  /** booking_reason is the business's reason the visitor chose; booking_notes their own note. */
+  metadata?: { booking_reason?: { key?: string; label?: string }; booking_notes?: string } | null;
   /** Set when a cancel or restore could not reach the meeting's Google Calendar event. */
   calendar_warning?: string;
 }

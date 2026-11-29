@@ -119,12 +119,13 @@ export default function MeetingsPage() {
                     <p className="text-xs text-muted-foreground">{m.duration_minutes} min</p>
                   </div>
                   <div className="min-w-0 flex-1">
-                    <p className="font-medium">{humanize(m.meeting_type)}{m.attendee_name ? ` with ${m.attendee_name}` : ""}</p>
+                    <p className="font-medium">{m.metadata?.booking_reason?.label || humanize(m.meeting_type)}{m.attendee_name ? ` with ${m.attendee_name}` : ""}</p>
                     <div className="mt-1 flex flex-wrap items-center gap-1.5">
                       <StatusBadge status={m.status} />
                       {m.attendee_email && <span className="truncate text-xs text-muted-foreground">{m.attendee_email}</span>}
                     </div>
                     {m.notes && <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">{m.notes}</p>}
+                    {m.metadata?.booking_notes && <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">&ldquo;{m.metadata.booking_notes}&rdquo;</p>}
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
                     {/* Join only while the meeting is on; a cancelled event's link is dead in Google too. */}
