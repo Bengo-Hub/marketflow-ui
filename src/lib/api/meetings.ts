@@ -20,6 +20,8 @@ export interface Meeting {
   organizer_email?: string | null;
   notes?: string | null;
   created_at: string;
+  /** Set when a cancel or restore could not reach the meeting's Google Calendar event. */
+  calendar_warning?: string;
 }
 
 export interface MeetingInput {
@@ -42,4 +44,7 @@ export const meetingsApi = {
   create: (data: MeetingInput) => apiClient.post<Meeting>("/api/v1/meetings", data).then((r) => r.data),
   update: (id: string, data: Partial<MeetingInput> & { status?: string }) =>
     apiClient.put<Meeting>(`/api/v1/meetings/${id}`, data).then((r) => r.data),
+  /** Admins only. Also removes the Google Calendar event. */
+  remove: (id: string) =>
+    apiClient.delete<{ deleted: boolean; calendar_warning?: string }>(`/api/v1/meetings/${id}`).then((r) => r.data),
 };

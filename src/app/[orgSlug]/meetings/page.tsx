@@ -1,13 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import { CalendarDays, Check, ExternalLink, Plus, UserX, Video, X } from "lucide-react";
+import { CalendarDays, Check, ExternalLink, Plus, RotateCcw, Trash2, UserX, Video, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { CapsuleTabs, EmptyState, ErrorState, Field, Pager, PageHeader, StatusBadge, ToneBadge, humanize } from "@/components/ui-kit";
-import { useMeetings, useSaveMeeting } from "@/hooks/use-meetings";
+import { CapsuleTabs, ConfirmDialog, EmptyState, ErrorState, Field, Pager, PageHeader, StatusBadge, humanize } from "@/components/ui-kit";
+import { useAdminLocked } from "@/hooks/use-access";
+import { useDeleteMeeting, useMeetings, useSaveMeeting } from "@/hooks/use-meetings";
 import { MEETING_TYPES, type Meeting, type MeetingInput } from "@/lib/api/meetings";
 
 const dayFmt = new Intl.DateTimeFormat("en-KE", { weekday: "long", day: "numeric", month: "long" });
@@ -86,7 +87,12 @@ export default function MeetingsPage() {
   const [booking, setBooking] = useState(false);
   const list = useMeetings(view, page);
   const save = useSaveMeeting();
+  const del = useDeleteMeeting();
+  // Deleting is an admin's (marketflow-api rbac recordDelete); cancel and restore are anyone's.
+  const locked = useAdminLocked();
+  const [confirm, setConfirm] = useState<{ kind: "cancel" | "delete"; m: Meeting } | null>(null);
   const groups = groupByDay(list.data?.data ?? [], view === "upcoming");
+  const who = (m: Meeting) => m.attendee_name || m.attendee_email || "the guest";
 
   return (
     <div className="space-y-6">
@@ -120,9 +126,10 @@ export default function MeetingsPage() {
                     </div>
                     {m.notes && <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">{m.notes}</p>}
                   </div>
-                  <div className="flex flex-wrap gap-2">
-                    {m.meeting_url && <a href={m.meeting_url} target="_blank" rel="noreferrer" className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-primary px-3 text-sm font-semibold text-primary-foreground"><Video className="h-4 w-4" /> Join</a>}
-                    {m.google_event_link && <a href={m.google_event_link} target="_blank" rel="noreferrer" className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-border px-3 text-sm hover:bg-muted"><ExternalLink className="h-4 w-4" /> Calendar</a>}
+                  <div className="flex flex-wrap items-center gap-2">
+                    {/* Join only while the meeting is on; a cancelled event's link is dead in Google too. */}
+                    {m.status === "scheduled" && m.meeting_url && <a href={m.meeting_url} target="_blank" rel="noreferrer" className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-primary px-3 text-sm font-semibold text-primary-foreground"><Video className="h-4 w-4" /> Join</a>}
+                    {m.status !== "cancelled" && m.google_event_link && <a href={m.google_event_link} target="_blank" rel="noreferrer" className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-border px-3 text-sm hover:bg-muted"><ExternalLink className="h-4 w-4" /> Calendar</a>}
                     {m.status === "scheduled" && view === "past" && (
                       <>
                         <Button size="sm" variant="outline" onClick={() => save.mutate({ id: m.id, data: { status: "completed" } })}><Check /> Held</Button>
@@ -130,9 +137,14 @@ export default function MeetingsPage() {
                       </>
                     )}
                     {m.status === "scheduled" && view === "upcoming" && (
-                      <Button size="sm" variant="ghost" onClick={() => save.mutate({ id: m.id, data: { status: "cancelled" } })}><X /> Cancel</Button>
+                      <Button size="sm" variant="ghost" onClick={() => setConfirm({ kind: "cancel", m })}><X /> Cancel</Button>
                     )}
-                    {m.status !== "scheduled" && <ToneBadge>{humanize(m.status)}</ToneBadge>}
+                    {m.status === "cancelled" && view === "upcoming" && (
+                      <Button size="sm" variant="outline" disabled={save.isPending} onClick={() => save.mutate({ id: m.id, data: { status: "scheduled" } })}><RotateCcw /> Restore</Button>
+                    )}
+                    {!locked && (
+                      <Button size="sm" variant="ghost" aria-label="Delete meeting" title="Delete meeting" onClick={() => setConfirm({ kind: "delete", m })}><Trash2 /></Button>
+                    )}
                   </div>
                 </li>
               ))}
@@ -142,6 +154,28 @@ export default function MeetingsPage() {
       </div>
       {list.data && <Pager page={page} limit={list.data.limit || 50} total={list.data.total} onPage={setPage} />}
       {booking && <BookDialog open onOpenChange={setBooking} />}
+      {confirm && (
+        <ConfirmDialog
+          open
+          onOpenChange={(o) => !o && setConfirm(null)}
+          title={confirm.kind === "cancel" ? "Cancel this meeting?" : "Delete this meeting?"}
+          description={
+            confirm.kind === "cancel"
+              ? `The event is cancelled in Google Calendar and ${who(confirm.m)} gets a cancellation email. You can restore it later.`
+              : confirm.m.status === "scheduled" && view === "upcoming"
+                ? `The meeting and its Google Calendar event are removed for good, and ${who(confirm.m)} gets a cancellation email. This cannot be undone.`
+                : "The meeting and its Google Calendar event are removed for good. This cannot be undone."
+          }
+          confirmLabel={confirm.kind === "cancel" ? "Cancel meeting" : "Delete meeting"}
+          pending={save.isPending || del.isPending}
+          onConfirm={() => {
+            const { kind, m } = confirm;
+            const done = { onSettled: () => setConfirm(null) };
+            if (kind === "cancel") save.mutate({ id: m.id, data: { status: "cancelled" } }, done);
+            else del.mutate(m.id, done);
+          }}
+        />
+      )}
     </div>
   );
 }
