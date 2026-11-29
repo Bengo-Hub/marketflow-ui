@@ -106,7 +106,7 @@ export default function ShortLinksPage() {
                   </div>
                 </div>
                 <div className="text-right">
-                  <p className="flex items-center justify-end gap-1 font-display text-lg font-semibold tabular"><MousePointerClick className="h-4 w-4 text-primary" />{l.click_count.toLocaleString()}</p>
+                  <p className="flex items-center justify-end gap-1 font-display text-lg font-semibold tabular"><MousePointerClick className="h-4 w-4 text-primary" />{(l.click_count ?? 0).toLocaleString()}</p>
                   <p className="text-xs text-muted-foreground">{l.last_clicked_at ? `last ${when.format(new Date(l.last_clicked_at))}` : "no taps yet"}</p>
                 </div>
                 <div className="flex gap-1">

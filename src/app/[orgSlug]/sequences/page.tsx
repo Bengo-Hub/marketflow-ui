@@ -225,7 +225,7 @@ export default function SequencesPage() {
       header: "Enrolled",
       align: "right",
       accessor: (s) => s.total_enrolled,
-      render: (s) => <span className="tabular">{s.total_enrolled.toLocaleString()} <span className="text-xs text-muted-foreground">({s.total_completed.toLocaleString()} finished)</span></span>,
+      render: (s) => <span className="tabular">{(s.total_enrolled ?? 0).toLocaleString()} <span className="text-xs text-muted-foreground">({(s.total_completed ?? 0).toLocaleString()} finished)</span></span>,
     },
     {
       key: "active",
