@@ -2,12 +2,15 @@
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 import { Compass, ExternalLink, Sparkles } from "lucide-react";
-import { buttonVariants } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState, ErrorState, GlassPanel, PageHeader, ToneBadge } from "@/components/ui-kit";
-import { apiError, marketingOsApi, type ResearchWinner } from "@/lib/api/marketing-os";
+import { apiError, marketingOsApi, type ResearchCompetitor, type ResearchWinner } from "@/lib/api/marketing-os";
 import { isRelevant, quotaLine, tagLabels, tagsForBrief } from "@/lib/research-tags";
 
 /** Drafts describe a winner by its shape and tags only, so no competitor's words reach a new ad. */
@@ -30,6 +33,57 @@ function UseInAd({ orgSlug, brief }: { orgSlug: string; brief: string }) {
     <Link href={`/${orgSlug}/team?brief=${encodeURIComponent(brief)}`} className={buttonVariants({ variant: "ghost", size: "sm", className: "shrink-0" })}>
       <Sparkles /> Use in a new ad
     </Link>
+  );
+}
+
+/** The website searched for a competitor, which the owner can confirm or correct. */
+function CompetitorWebsite({ competitor, orgSlug }: { competitor: ResearchCompetitor; orgSlug: string }) {
+  const qc = useQueryClient();
+  const [editing, setEditing] = useState(false);
+  const [value, setValue] = useState(competitor.domain ?? "");
+  const save = useMutation({
+    mutationFn: (domain: string) => marketingOsApi.setCompetitorDomain(competitor.query, domain),
+    onSuccess: (r) => {
+      toast.success(r.domain ? `Next week's scan searches ${r.domain}` : "The name will be looked up again");
+      setEditing(false);
+      void qc.invalidateQueries({ queryKey: ["market-research", orgSlug] });
+    },
+    onError: (e) => toast.error(apiError(e, "Could not save the website")),
+  });
+  if (editing) {
+    return (
+      <form
+        className="flex flex-wrap items-center gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          save.mutate(value.trim());
+        }}
+      >
+        <Input value={value} onChange={(e) => setValue(e.target.value)} placeholder="example.com" className="h-8 max-w-xs" aria-label={`Website of ${competitor.query}`} />
+        <Button type="submit" size="sm" disabled={save.isPending}>
+          Save
+        </Button>
+        <Button type="button" size="sm" variant="ghost" onClick={() => setEditing(false)}>
+          Cancel
+        </Button>
+      </form>
+    );
+  }
+  return (
+    <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+      {competitor.domain ? (
+        <span>
+          Searched as <span className="font-medium text-foreground">{competitor.domain}</span>
+          {competitor.domain_set ? " (you set this)" : " (found automatically)"}
+          {competitor.region === "anywhere" ? ", ads found outside Kenya" : ""}
+        </span>
+      ) : (
+        <span>Searched by name</span>
+      )}
+      <Button type="button" size="sm" variant="ghost" className="h-6 px-2 text-xs" onClick={() => setEditing(true)}>
+        {competitor.domain ? "Change website" : "Add website"}
+      </Button>
+    </div>
   );
 }
 
@@ -112,8 +166,13 @@ export default function ResearchPage() {
                       <h3 className="text-sm font-semibold">{c.query}</h3>
                       {c.read_at && <p className="text-xs text-muted-foreground">Read {new Date(c.read_at).toLocaleDateString()}</p>}
                     </div>
+                    <CompetitorWebsite competitor={c} orgSlug={orgSlug} />
+                    {c.error && <p className="text-sm text-destructive">This week&apos;s search failed: {c.error}</p>}
+                    {c.pending && <p className="text-sm text-muted-foreground">Not searched yet. It runs with next week&apos;s scan.</p>}
                     {c.winners.length === 0 ? (
-                      <p className="text-sm text-muted-foreground">No ads found for this name. Try their website or Google advertiser id.</p>
+                      !c.error && !c.pending && (
+                        <p className="text-sm text-muted-foreground">No ads found{c.domain ? ` for ${c.domain}` : " for this name"}. Check the website above, or enter their Google advertiser id in your lists.</p>
+                      )
                     ) : (
                       <ul className="divide-y divide-border">
                         {c.winners.map((w, i) => (

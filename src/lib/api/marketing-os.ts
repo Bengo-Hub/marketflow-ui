@@ -151,6 +151,14 @@ export interface ResearchCompetitor {
   query: string;
   read_at?: string;
   winners: ResearchWinner[];
+  /** The website searched for the name; domain_set marks one the owner confirmed. */
+  domain?: string;
+  domain_set?: boolean;
+  /** "anywhere" when Kenya had no ads and the search went worldwide. */
+  region?: string;
+  /** Why this week's search failed; pending means it was not searched yet. */
+  error?: string;
+  pending?: boolean;
 }
 
 /** The complaint search run once at onboarding (1 credit). Suggestions only, until the owner adds them. */
@@ -487,6 +495,9 @@ export const marketingOsApi = {
       summary: r.data.summary ?? "",
       quota: r.data.quota ?? null,
     })),
+  /** Confirm or correct the website the weekly scan searches for a competitor; "" clears it. */
+  setCompetitorDomain: (name: string, domain: string) =>
+    apiClient.put<{ name: string; domain: string }>("/api/v1/tenant/market-research/domain", { name, domain }).then((r) => r.data),
   /** Complaint themes from public reviews of similar businesses. A fresh search costs 1 credit. */
   findComplaints: (query: string) =>
     apiClient.post<ComplaintReport>("/api/v1/tenant/market-research/complaints", { query }, { timeout: 60_000 }).then((r) => r.data),
