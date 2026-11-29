@@ -1,0 +1,158 @@
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
+import { useParams } from "next/navigation";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { AlertTriangle, ArrowLeft, ExternalLink, Eye, Pause, Play } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { CapsuleTabs, ConfirmDialog, ErrorState, GlassPanel, StatusBadge, ToneBadge } from "@/components/ui-kit";
+import { useAdminLocked, useIsRestricted } from "@/hooks/use-access";
+import { apiErrorMessage } from "@/lib/api/errors";
+import { formatMoney } from "@/lib/api/campaigns";
+import { AD_DAYS, PLATFORM_LABEL, adCampaignsApi } from "@/lib/api/ad-campaigns";
+
+const num = new Intl.NumberFormat();
+const dayFmt = new Intl.DateTimeFormat(undefined, { weekday: "short", day: "numeric", month: "short" });
+
+/**
+ * One campaign running on Google Ads, Meta or TikTok: status and the platform's own reasons,
+ * totals and results per day, the Manage and public View links, and pause or resume for admins.
+ */
+export default function LiveCampaignPage() {
+  const { orgSlug, platform, account, external } = useParams<{ orgSlug: string; platform: string; account: string; external: string }>();
+  const ext = decodeURIComponent(external);
+  const [days, setDays] = useState(30);
+  const [confirm, setConfirm] = useState(false);
+  const qc = useQueryClient();
+  const locked = useAdminLocked();
+  const restricted = useIsRestricted();
+  const q = useQuery({ queryKey: ["ad-campaign", platform, account, ext, days], queryFn: () => adCampaignsApi.get(platform, account, ext, days) });
+  const r = q.data?.row;
+  const toggle = useMutation({
+    mutationFn: () => adCampaignsApi.setActive(platform, account, ext, r?.status !== "active"),
+    onSuccess: () => {
+      setConfirm(false);
+      toast.success(r?.status === "paused" ? "Campaign resumed" : "Campaign paused");
+      void qc.invalidateQueries({ queryKey: ["ad-campaign"] });
+      void qc.invalidateQueries({ queryKey: ["ad-campaigns"] });
+    },
+    onError: (e) => toast.error(apiErrorMessage(e, "The platform did not accept the change")),
+  });
+  const label = PLATFORM_LABEL[platform] ?? platform;
+
+  return (
+    <div className="space-y-6">
+      <Link href={`/${orgSlug}/campaigns`} className="inline-flex min-h-10 items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-foreground">
+        <ArrowLeft className="h-4 w-4" /> All campaigns
+      </Link>
+      {q.isError && <ErrorState message="Could not load this campaign." onRetry={() => void q.refetch()} />}
+      {q.isLoading && <div className="glass h-40 animate-pulse rounded-[1.25rem]" />}
+      {r && q.data && (
+        <>
+          <div className="glass rounded-[1.25rem] p-5 sm:p-6">
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+              <div className="min-w-0">
+                <h1 className="font-display text-2xl font-semibold tracking-tight">{r.name}</h1>
+                <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                  <StatusBadge status={r.status} />
+                  <ToneBadge>{label}</ToneBadge>
+                  {r.made_in_marketflow && <ToneBadge tone="primary">Made in MarketFlow</ToneBadge>}
+                  {r.objective && <ToneBadge tone="info">{r.objective}</ToneBadge>}
+                  {r.account_name && <span className="text-xs text-muted-foreground">{r.account_name}</span>}
+                  {r.daily_budget ? <span className="text-xs text-muted-foreground">{formatMoney(r.daily_budget, r.currency)} a day</span> : null}
+                </div>
+                {r.status_reasons && r.status_reasons.length > 0 && (
+                  <p className="mt-3 flex items-start gap-2 rounded-xl border border-warning/30 bg-warning/10 px-3 py-2 text-sm">
+                    <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning" />
+                    {label} says: {r.status_reasons.join("; ")}
+                  </p>
+                )}
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {r.view_url && (
+                  <a href={r.view_url} target="_blank" rel="noreferrer" className="inline-flex h-10 items-center gap-2 rounded-xl border border-border px-4 text-sm font-medium hover:bg-muted">
+                    <Eye className="h-4 w-4" /> Public page
+                  </a>
+                )}
+                {r.manage_url && (
+                  <a href={r.manage_url} target="_blank" rel="noreferrer" className="inline-flex h-10 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground">
+                    <ExternalLink className="h-4 w-4" /> Manage in {label}
+                  </a>
+                )}
+                {!locked && !restricted && r.can_toggle && (r.status === "active" || r.status === "paused" || r.status === "not_delivering") && (
+                  <Button variant="outline" onClick={() => setConfirm(true)}>
+                    {r.status === "paused" ? <Play /> : <Pause />} {r.status === "paused" ? "Resume" : "Pause"}
+                  </Button>
+                )}
+                {r.campaign_id && (
+                  <Link href={`/${orgSlug}/campaigns/${r.campaign_id}`} className="inline-flex h-10 items-center rounded-xl border border-border px-4 text-sm font-medium hover:bg-muted">
+                    MarketFlow record
+                  </Link>
+                )}
+              </div>
+            </div>
+            <p className="mt-3 text-xs text-muted-foreground">The public page is what anyone can see of your ads, safe to share. Manage opens the campaign in {label}, signed in as you.</p>
+          </div>
+
+          <CapsuleTabs label="Period" value={String(days)} onChange={(v) => setDays(Number(v))} options={AD_DAYS.map((d) => ({ value: String(d), label: `${d} days` }))} />
+          {q.data.source.error && (
+            <p role="alert" className="rounded-2xl border border-warning/30 bg-warning/10 px-4 py-2.5 text-sm">{q.data.source.error}</p>
+          )}
+
+          <div className="grid gap-3 sm:grid-cols-5">
+            {[
+              ["Impressions", num.format(r.impressions)],
+              ["Clicks", num.format(r.clicks)],
+              ["Results", num.format(Math.round(r.conversions))],
+              ["Spend", formatMoney(r.spend, r.currency)],
+              ["MarketFlow leads", num.format(r.leads)],
+            ].map(([k, v]) => (
+              <div key={k} className="glass rounded-2xl p-4">
+                <p className="text-xs text-muted-foreground">{k}</p>
+                <p className="mt-1 font-display text-xl font-semibold tabular">{v}</p>
+              </div>
+            ))}
+          </div>
+
+          <GlassPanel title="Day by day">
+            {q.data.days.length === 0 ? (
+              <p className="text-sm text-muted-foreground">No results in this period. A campaign that has not served shows nothing here; check the reasons above or open it in {label}.</p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead className="text-left text-xs text-muted-foreground">
+                    <tr><th className="py-2">Day</th><th className="text-right">Impressions</th><th className="text-right">Clicks</th><th className="text-right">Results</th><th className="text-right">Spend</th></tr>
+                  </thead>
+                  <tbody className="divide-y divide-border">
+                    {q.data.days.map((d) => (
+                      <tr key={d.date}>
+                        <td className="py-2">{dayFmt.format(new Date(`${d.date}T12:00:00`))}</td>
+                        <td className="text-right tabular">{num.format(d.impressions)}</td>
+                        <td className="text-right tabular">{num.format(d.clicks)}</td>
+                        <td className="text-right tabular">{num.format(Math.round(d.conversions))}</td>
+                        <td className="text-right tabular">{formatMoney(d.spend, r.currency)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </GlassPanel>
+
+          <ConfirmDialog
+            open={confirm}
+            onOpenChange={setConfirm}
+            title={`${r.status === "paused" ? "Resume" : "Pause"} "${r.name}"?`}
+            description={r.status === "paused" ? `It starts serving again on ${label} and spends its budget.` : `It stops serving on ${label} until you resume it. Nothing is deleted.`}
+            confirmLabel={r.status === "paused" ? "Resume" : "Pause"}
+            variant="default"
+            pending={toggle.isPending}
+            onConfirm={() => toggle.mutate()}
+          />
+        </>
+      )}
+    </div>
+  );
+}

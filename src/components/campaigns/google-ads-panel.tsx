@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -16,14 +16,12 @@ import { GOOGLE_PERIODS, conversionProblem, googleAdsApi, periodLabel, type Goog
  * Google Ads conversion action each MarketFlow event is sent to. Shown only once an account is
  * connected in Settings, Integrations.
  */
-export function GoogleAdsPanel({ orgSlug, canEdit }: { orgSlug: string; canEdit: boolean }) {
+export function GoogleAdsPanel({ orgSlug, canEdit, results = true }: { orgSlug: string; canEdit: boolean; results?: boolean }) {
   const accounts = useQuery({ queryKey: ["google-ads-accounts"], queryFn: googleAdsApi.accounts, staleTime: 60_000, retry: 1 });
   const [accountID, setAccountID] = useState("");
   const [period, setPeriod] = useState<GooglePeriod>("LAST_30_DAYS");
   const list = accounts.data ?? [];
-  useEffect(() => {
-    if (!accountID && list.length > 0) setAccountID(list[0].connected_account_id);
-  }, [accountID, list]);
+  // No pick yet means the first account (derived, not copied into state by an effect).
 
   if (accounts.isLoading || list.length === 0) return null;
   const current = list.find((a) => a.connected_account_id === accountID) ?? list[0];
@@ -33,8 +31,12 @@ export function GoogleAdsPanel({ orgSlug, canEdit }: { orgSlug: string; canEdit:
     <section className="rounded-xl border bg-card" aria-labelledby="google-ads-heading">
       <div className="flex flex-wrap items-center gap-3 border-b p-4">
         <div className="min-w-0 flex-1">
-          <h2 id="google-ads-heading" className="font-semibold">Google Ads</h2>
-          <p className="text-sm text-muted-foreground">Results from your own Google Ads account. Manage the campaigns themselves in Google Ads.</p>
+          <h2 id="google-ads-heading" className="font-semibold">{results ? "Google Ads" : "Google Ads conversions"}</h2>
+          <p className="text-sm text-muted-foreground">
+            {results
+              ? "Results from your own Google Ads account. Manage the campaigns themselves in Google Ads."
+              : "Which Google Ads conversion each MarketFlow lead, booking and sale is sent to. Campaign results are in the list above."}
+          </p>
         </div>
         {list.length > 1 && (
           <select
@@ -48,7 +50,7 @@ export function GoogleAdsPanel({ orgSlug, canEdit }: { orgSlug: string; canEdit:
             ))}
           </select>
         )}
-        <CapsuleTabs label="Period" value={period} onChange={(v) => setPeriod(v as GooglePeriod)} options={GOOGLE_PERIODS.map((p) => ({ value: p, label: periodLabel(p) }))} />
+        {results && <CapsuleTabs label="Period" value={period} onChange={(v) => setPeriod(v as GooglePeriod)} options={GOOGLE_PERIODS.map((p) => ({ value: p, label: periodLabel(p) }))} />}
       </div>
       {current.status !== "active" ? (
         <p className="p-4 text-sm text-destructive">
@@ -62,7 +64,7 @@ export function GoogleAdsPanel({ orgSlug, canEdit }: { orgSlug: string; canEdit:
               {problem.reconnect && <Link className="underline" href={`/${orgSlug}/settings/integrations`}>Open Integrations</Link>}
             </p>
           )}
-          <Results id={current.connected_account_id} period={period} />
+          {results && <Results id={current.connected_account_id} period={period} />}
           <Mapping id={current.connected_account_id} canEdit={canEdit} />
         </>
       )}
