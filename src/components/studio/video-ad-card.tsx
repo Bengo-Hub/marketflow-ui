@@ -43,7 +43,8 @@ import {
   type VideoScript,
 } from "@/lib/api/video-ads";
 import { adWords } from "@/lib/studio/post-caption";
-import { adLeadUrl } from "@/lib/urls";
+import { adLandingUrl } from "@/lib/urls";
+import { useTenantProfile } from "@/hooks/use-tenant-profile";
 
 const SHOTS: Shot[] = ["presenter", "product_clip", "b_roll", "owner_footage", "end_card"];
 const PRESENTER_LIMIT = 200;
@@ -554,6 +555,8 @@ function Finished({
   const approve = useApprove(briefId);
   const discard = useDiscard(briefId);
   const revise = useReviseVideoAd(briefId);
+  const tenant = useTenantProfile();
+  const flpSlug = tenant.data?.business_type === "flp" ? tenant.data.slug : null;
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [posting, setPosting] = useState(false);
   const [boosting, setBoosting] = useState(false);
@@ -640,7 +643,7 @@ function Finished({
           versionId={version.id}
           defaultText={caption}
           otherVideos={otherVideos}
-          defaultLink={funnelSlug ? adLeadUrl(funnelSlug, briefId, "facebook", "paid") : undefined}
+          defaultLink={adLandingUrl({ flpSlug, funnelSlug, briefId, source: "facebook", medium: "paid" })}
         />
       )}
       {running && <RunAdsDialog open={running} onOpenChange={setRunning} versionId={version.id} />}

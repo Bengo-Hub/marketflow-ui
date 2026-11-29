@@ -98,6 +98,8 @@ export interface AuthTenantPublic {
   /** The tenant's active custom domain for the ordering storefront, e.g. alphachinamarket.co.ke. */
   storefront_domain?: string | null;
   country?: string | null;
+  /** The business phone shown on its public pages (funnel page footer). */
+  contact_phone?: string | null;
 }
 
 /** The tenant's public web presence from SSO, cached for ten minutes on the server. */
@@ -106,7 +108,12 @@ export async function getAuthTenantPublic(slug: string): Promise<AuthTenantPubli
     const r = await fetch(`${AUTH_API_URL}/api/v1/tenants/by-slug/${enc(slug)}`, { next: { revalidate: 600 } });
     if (!r.ok) return null;
     const t = (await r.json()) as AuthTenantPublic;
-    return { website: t.website ?? null, storefront_domain: t.storefront_domain ?? null, country: t.country ?? null };
+    return {
+      website: t.website ?? null,
+      storefront_domain: t.storefront_domain ?? null,
+      country: t.country ?? null,
+      contact_phone: t.contact_phone ?? null,
+    };
   } catch {
     return null;
   }

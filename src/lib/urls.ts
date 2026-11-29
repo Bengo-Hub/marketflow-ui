@@ -63,6 +63,27 @@ export function adLeadUrl(slug: string, briefId: string, source: string, medium:
   return `${funnelUrl(slug)}?${q}`;
 }
 
+/**
+ * Where an ad sends people (owner, 2026-11-29): a Forever distributor's own /p page, which carries
+ * their distributor id, never an extra funnel; any other business's ad lead page. Both get the UTM
+ * tags. Undefined when the ad has no lead page yet.
+ */
+export function adLandingUrl(opts: {
+  /** The tenant's slug when it is a Forever (FLP) tenant. */
+  flpSlug?: string | null;
+  funnelSlug?: string | null;
+  briefId: string;
+  source: string;
+  medium: "paid" | "social";
+}): string | undefined {
+  const { flpSlug, funnelSlug, briefId, source, medium } = opts;
+  if (flpSlug) {
+    const q = new URLSearchParams({ utm_source: source, utm_medium: medium, utm_campaign: `ad-${briefId.slice(0, 8)}` });
+    return `${publicProfileUrl(flpSlug)}?${q}`;
+  }
+  return funnelSlug ? adLeadUrl(funnelSlug, briefId, source, medium) : undefined;
+}
+
 export function shortLinkUrl(code: string): string {
   return `${APP_URL}/s/${encodeURIComponent(code)}`;
 }

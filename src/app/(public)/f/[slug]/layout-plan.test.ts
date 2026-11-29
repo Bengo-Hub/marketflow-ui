@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_LEAD_FIELDS, formFields, needsDefaultForm, primaryStepIndex,splitBenefits, starCount } from "./layout-plan";
+import { DEFAULT_LEAD_FIELDS, formFields, isAdFunnel, needsDefaultForm, primaryStepIndex, splitBenefits, starCount, tidyClipped } from "./layout-plan";
 
 describe("funnel page plan", () => {
   it("puts the first form forward as the main action", () => {
@@ -42,5 +42,17 @@ describe("funnel page plan", () => {
     expect(starCount(0)).toBe(0);
     expect(starCount(4.6)).toBe(5);
     expect(starCount(9)).toBe(5);
+  });
+  it("ends a text clipped mid-word at its last full sentence", () => {
+    const clipped =
+      "Hands-on, project-based tech programmes for ages 6 to 16: digital creativity, coding with Scratch, game design, robotics and safe, age-appropriate AI. CBC-aligned and built around the KICD coding and digital literacy strands. Taught in clas";
+    expect(tidyClipped(clipped)).toBe(clipped.slice(0, clipped.indexOf(" Taught")));
+    expect(tidyClipped("A short offer")).toBe("A short offer");
+    const noStop = "word ".repeat(48).trim() + "s cut";
+    expect(tidyClipped(noStop).endsWith("s…")).toBe(true);
+  });
+  it("knows a lead page made for an ad", () => {
+    expect(isAdFunnel("Ad: Summer offer")).toBe(true);
+    expect(isAdFunnel("C9 challenge")).toBe(false);
   });
 });

@@ -20,7 +20,8 @@ export function StickyCta({ targetId, label }: { targetId: string; label: string
   return (
     <div
       aria-hidden={targetVisible}
-      className={`fixed inset-x-0 bottom-0 z-40 border-t border-border/60 bg-background/90 px-4 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] pt-3 backdrop-blur transition-transform duration-200 motion-reduce:transition-none md:hidden ${
+      // The right padding keeps the button clear of the chat assistant's round button.
+      className={`fixed inset-x-0 bottom-0 z-40 border-t border-border/60 bg-background/90 pl-4 pr-[5.25rem] pb-[calc(env(safe-area-inset-bottom)+0.75rem)] pt-3 backdrop-blur transition-transform duration-200 motion-reduce:transition-none md:hidden ${
         targetVisible ? "pointer-events-none translate-y-full" : "translate-y-0"
       }`}
     >

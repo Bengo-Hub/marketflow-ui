@@ -1,39 +1,69 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { headers } from "next/headers";
-import { ArrowUp, Check, Handshake, ShoppingBag, Star } from "lucide-react";
+import { ArrowUp, CalendarDays, Check, Globe, Handshake, MessageCircle, ShoppingBag, Star } from "lucide-react";
 import { BookingWidget } from "@/components/booking/booking-widget";
-import { PoweredByBadge } from "@/components/powered-by";
-import { AppCanvas } from "@/components/ui-kit";
 import { WhatsAppIcon } from "@/components/public-profile/whatsapp-icon";
+import { assistantName } from "@/components/public-profile/tenant-assistant";
 import { flpJoinUrl, flpShopUrl, safeUrl, whatsAppLink } from "@/components/public-profile/links";
-import { getPublicFunnel, getPublicProfile, getPublicTestimonials, getTenantBrandColor, type PublicProfile } from "@/lib/api/public";
-import { brandCss } from "@/lib/brand";
-import { funnelUrl } from "@/lib/urls";
+import { getPublicTestimonials, type PublicProfile } from "@/lib/api/public";
+import { APP_URL, funnelUrl } from "@/lib/urls";
 import { AB_HEADER, applyVariant, parseBucket, variantFor } from "@/lib/funnel-ab";
 import { DOMAIN_TENANT_HEADER, domainAllows } from "@/lib/tenant-domains";
+import { loadFunnel, type FunnelBusiness } from "./funnel-data";
 import { FunnelForm } from "./funnel-form";
-import { blockType, DEFAULT_LEAD_FIELDS, formFields, needsDefaultForm, primaryStepIndex, splitBenefits, starCount } from "./layout-plan";
+import { blockType, DEFAULT_LEAD_FIELDS, formFields, isAdFunnel, needsDefaultForm, primaryStepIndex, splitBenefits, starCount, tidyClipped } from "./layout-plan";
+import { ReadMore } from "./read-more";
 import { StepView } from "./step-view";
 import { StickyCta } from "./sticky-cta";
 import type { FunnelStep, PublicFunnel } from "./types";
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
-  const f = await getPublicFunnel<PublicFunnel>(slug);
-  if (!f) return { title: "Page not found" };
-  const title = f.headline || f.name;
-  const description = f.subheadline || f.description || undefined;
-  return { title, description, alternates: { canonical: funnelUrl(f.slug) }, openGraph: { title, description, url: funnelUrl(f.slug) } };
+  const data = await loadFunnel(slug);
+  if (!data) return { title: "Page not found" };
+  const { funnel: f, business } = data;
+  const title = f.headline ? `${f.headline} | ${business.name}` : f.name;
+  const description = tidyClipped(f.subheadline || f.description) || undefined;
+  const image = safeUrl(f.hero_image_url) ?? business.logo;
+  return {
+    title,
+    description,
+    alternates: { canonical: funnelUrl(f.slug) },
+    openGraph: {
+      title,
+      description,
+      url: funnelUrl(f.slug),
+      siteName: business.name,
+      images: image ? [image.startsWith("/") ? `${APP_URL}${image}` : image] : undefined,
+    },
+  };
 }
 
-export default async function PublicFunnelPage({ params }: { params: Promise<{ slug: string }> }) {
+export default async function PublicFunnelPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ slug: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const { slug } = await params;
-  const raw = await getPublicFunnel<PublicFunnel>(slug);
-  if (!raw) notFound();
+  const data = await loadFunnel(slug);
+  if (!data) notFound();
+  const { funnel: raw, business } = data;
   const reqHeaders = await headers();
+  const domainTenant = reqHeaders.get(DOMAIN_TENANT_HEADER);
   // On a business's own domain only its own funnels are shown (proxy.ts sets the header).
-  if (!domainAllows(reqHeaders.get(DOMAIN_TENANT_HEADER), raw.tenant_slug)) notFound();
+  if (!domainAllows(domainTenant, raw.tenant_slug)) notFound();
+  // A Forever distributor's lead page is their /p page, which carries their distributor id
+  // (owner, 2026-11-29): an ad page made for them goes there with its UTM tags. Funnels they
+  // built themselves still open here.
+  if (business.isFLP && isAdFunnel(raw.name)) {
+    const q = new URLSearchParams();
+    for (const [k, v] of Object.entries(await searchParams)) if (typeof v === "string") q.set(k, v);
+    const base = domainTenant ? "/" : `/p/${encodeURIComponent(raw.tenant_slug)}`;
+    redirect(q.size ? `${base}?${q}` : base);
+  }
   // The version this visitor sees (Sprint 7 #53); proxy.ts gives each visitor a bucket.
   const variant = variantFor(raw.ab_test, parseBucket(reqHeaders.get(AB_HEADER)));
   const f = applyVariant(raw, variant);
@@ -41,23 +71,15 @@ export default async function PublicFunnelPage({ params }: { params: Promise<{ s
 
   // Custom HTML from the funnel editor (sanitised by the API on save and on read).
   if (f.landing_page_html && f.landing_page_html.trim()) {
-    return (
-      <div className="min-h-dvh bg-background">
-        <div className="mx-auto max-w-5xl px-4 py-10" dangerouslySetInnerHTML={{ __html: f.landing_page_html }} />
-      </div>
-    );
+    return <main id="main" className="mx-auto max-w-5xl px-4 py-10" dangerouslySetInnerHTML={{ __html: f.landing_page_html }} />;
   }
 
-  const [profile, accountColor, testimonials] = await Promise.all([
-    getPublicProfile(f.tenant_slug),
-    getTenantBrandColor(f.tenant_slug),
-    getPublicTestimonials(f.tenant_slug, 3),
-  ]);
+  const testimonials = await getPublicTestimonials(f.tenant_slug, 3);
+  const profile = business.profile;
   const steps = f.steps ?? [];
   const hero = safeUrl(f.hero_image_url);
-  // The business logo next to its name (Sprint 7 #46).
-  const logo = safeUrl(profile?.metadata?.logo_url);
-  const businessName = profile?.name;
+  const businessName = business.name;
+  const subheadline = tidyClipped(f.subheadline);
 
   // One main call to action: the first form (or action block) sits beside the headline and a
   // phone-width bar keeps it in reach; the other steps follow in their saved order.
@@ -70,30 +92,23 @@ export default async function PublicFunnelPage({ params }: { params: Promise<{ s
   const average = rated.length ? rated.reduce((s, t) => s + starCount(t.rating), 0) / rated.length : 0;
 
   return (
-    <div className="fn-scope app-surface relative min-h-dvh">
-      <style>{brandCss(f.brand_color || profile?.metadata?.brand_primary_color || accountColor, ".fn-scope")}</style>
-      <AppCanvas />
-      {(logo || businessName) && (
-        <header className="mx-auto flex max-w-6xl items-center gap-3 px-4 pt-[calc(env(safe-area-inset-top)+1.25rem)] sm:px-6">
-          {logo && (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={logo} alt={businessName ? `${businessName} logo` : ""} className="h-10 w-10 rounded-xl bg-white object-cover shadow-soft" />
-          )}
-          {businessName && <p className="truncate text-sm font-semibold">{businessName}</p>}
-        </header>
-      )}
-
-      <main id="main" className="mx-auto max-w-6xl px-4 pb-28 sm:px-6 md:pb-16">
+    <>
+      <main id="main" className="mx-auto max-w-6xl scroll-mt-20 px-4 pb-12 sm:px-6">
+        {/* F-pattern: the offer reads down the left edge, the form sits on the right (below on a phone). */}
         <section
           aria-labelledby="funnel-title"
-          className="grid gap-8 pt-8 md:pt-14 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] lg:gap-x-14"
+          className="grid gap-8 pt-8 md:pt-12 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] lg:gap-x-14"
         >
-          <div className="space-y-6">
+          <div className="max-w-[40rem] space-y-6">
             <h1 id="funnel-title" className="text-balance font-display text-[2.15rem] font-semibold leading-[1.08] tracking-tight sm:text-5xl lg:text-[3.4rem]">
               {f.headline || f.name}
             </h1>
-            {f.subheadline && <p className="text-pretty text-lg leading-relaxed text-muted-foreground sm:text-xl">{f.subheadline}</p>}
-            {intro && <p className="text-pretty text-[15px] leading-relaxed text-muted-foreground">{intro}</p>}
+            {(subheadline || intro) && (
+              <ReadMore lines={6} className="space-y-3 text-pretty">
+                {subheadline && <p className="text-lg leading-relaxed text-foreground/80 sm:text-xl">{subheadline}</p>}
+                {intro && <p className="text-[15px] leading-relaxed text-muted-foreground">{intro}</p>}
+              </ReadMore>
+            )}
             {benefits.length > 0 && (
               <ul className="space-y-3">
                 {benefits.map((b) => (
@@ -126,6 +141,7 @@ export default async function PublicFunnelPage({ params }: { params: Promise<{ s
                 </span>
               </a>
             )}
+            <SecondaryActions business={business} />
           </div>
 
           <div className="lg:sticky lg:top-6 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:self-start">
@@ -193,25 +209,106 @@ export default async function PublicFunnelPage({ params }: { params: Promise<{ s
           </div>
         )}
 
-        {(rest.length > 0 || testimonials.length > 0) && (
-          <section className="mx-auto mt-16 max-w-3xl rounded-[1.5rem] bg-primary px-6 py-10 text-center text-primary-foreground shadow-soft sm:px-10">
-            <p className="text-balance font-display text-2xl font-semibold tracking-tight sm:text-3xl">{f.headline || f.name}</p>
-            <a
-              href={`#${PRIMARY_ID}`}
-              className="mt-6 inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-background px-7 text-base font-semibold text-foreground transition-opacity hover:opacity-90"
-            >
-              {primaryLabel}
-              <ArrowUp className="h-4 w-4" aria-hidden />
-            </a>
-          </section>
-        )}
+        <HelpBand business={business} headline={f.headline || f.name} primaryLabel={primaryLabel} />
       </main>
-      <footer className="flex justify-center px-4 pb-[calc(env(safe-area-inset-bottom)+6rem)] md:pb-[calc(env(safe-area-inset-bottom)+2rem)]">
-        {/* White label (Business plan) hides the badge. */}
-        {!profile?.white_label && <PoweredByBadge />}
-      </footer>
       <StickyCta targetId={PRIMARY_ID} label={primaryLabel} />
+    </>
+  );
+}
+
+const ghostBtn =
+  "inline-flex min-h-11 items-center gap-2 rounded-xl border border-border bg-background/70 px-4 text-sm font-semibold transition-colors hover:border-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50";
+
+/** Other ways to get an answer, beside the form: a call, the assistant, the website. */
+function SecondaryActions({ business: b }: { business: FunnelBusiness }) {
+  return (
+    <div className="space-y-3 pt-1">
+      <div className="flex flex-wrap gap-2.5">
+        {b.bookHref && (
+          <a href={b.bookHref} className={ghostBtn}>
+            <CalendarDays className="h-4 w-4 text-primary" aria-hidden />
+            Book a call
+          </a>
+        )}
+        <button type="button" data-vera-open className={ghostBtn}>
+          <MessageCircle className="h-4 w-4 text-primary" aria-hidden />
+          Chat with {assistantName(b.name)}
+        </button>
+      </div>
+      <p className="text-sm text-muted-foreground">Free to ask, with no commitment. Questions get an answer straight away in the chat.</p>
     </div>
+  );
+}
+
+/**
+ * The close of the page: one more way to the main action and every other kind of help, so a
+ * visitor who is not ready for the form still has somewhere to go.
+ */
+function HelpBand({ business: b, headline, primaryLabel }: { business: FunnelBusiness; headline: string; primaryLabel: string }) {
+  const tile =
+    "flex min-h-24 flex-col justify-between gap-3 rounded-2xl bg-primary-foreground/10 p-4 text-left text-sm font-semibold transition-colors hover:bg-primary-foreground/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-foreground/70";
+  return (
+    <section aria-labelledby="help-title" className="mt-20 overflow-hidden rounded-[1.75rem] bg-primary px-6 py-10 text-primary-foreground shadow-soft sm:px-10 sm:py-12">
+      <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:items-center">
+        <div>
+          <h2 id="help-title" className="text-balance font-display text-2xl font-semibold tracking-tight sm:text-3xl">
+            {headline}
+          </h2>
+          <p className="mt-2 max-w-md opacity-90">Leave your details, or pick another way to reach {b.name}.</p>
+          <a
+            href={`#${PRIMARY_ID}`}
+            className="mt-6 inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-background px-7 text-base font-semibold text-foreground transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-foreground/70"
+          >
+            {primaryLabel}
+            <ArrowUp className="h-4 w-4" aria-hidden />
+          </a>
+        </div>
+        <ul className="grid grid-cols-2 gap-3">
+          <li>
+            <button type="button" data-vera-open className={`${tile} w-full`}>
+              <MessageCircle className="h-5 w-5" aria-hidden />
+              <span>
+                Ask {assistantName(b.name)}
+                <span className="block text-xs font-normal opacity-80">Answers now, any time</span>
+              </span>
+            </button>
+          </li>
+          {b.bookHref && (
+            <li>
+              <a href={b.bookHref} className={tile}>
+                <CalendarDays className="h-5 w-5" aria-hidden />
+                <span>
+                  Book a call
+                  <span className="block text-xs font-normal opacity-80">Pick a time that suits you</span>
+                </span>
+              </a>
+            </li>
+          )}
+          {b.whatsappHref && (
+            <li>
+              <a href={b.whatsappHref} target="_blank" rel="noreferrer" className={tile}>
+                <WhatsAppIcon className="h-5 w-5" />
+                <span>
+                  WhatsApp
+                  <span className="block text-xs font-normal opacity-80">Message {b.name}</span>
+                </span>
+              </a>
+            </li>
+          )}
+          {b.website && (
+            <li>
+              <a href={b.website.href} target="_blank" rel="noreferrer" className={tile}>
+                <Globe className="h-5 w-5" aria-hidden />
+                <span>
+                  {b.isFLP ? "My page" : "Visit the website"}
+                  <span className="block text-xs font-normal opacity-80">{b.isFLP ? "Products and my story" : "More about the business"}</span>
+                </span>
+              </a>
+            </li>
+          )}
+        </ul>
+      </div>
+    </section>
   );
 }
 

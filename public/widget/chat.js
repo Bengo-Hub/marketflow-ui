@@ -698,6 +698,15 @@
     openPanel();
   });
   shadow.getElementById('vera-close').addEventListener('click', function () { closePanel(); });
+  // A button on the host page opens the chat: <button data-vera-open>Chat with us</button>.
+  document.addEventListener('click', function (e) {
+    var opener = e.target && e.target.closest ? e.target.closest('[data-vera-open]') : null;
+    if (!opener) return;
+    e.preventDefault();
+    greeting.style.display = 'none';
+    clearTimeout(greetingTimer);
+    if (!panelOpen) openPanel();
+  });
 
   // FAQ chip clicks (delegated on the panel, since a cleared chat redraws the welcome block)
   panel.addEventListener('click', function (e) {

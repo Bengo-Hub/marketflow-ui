@@ -54,6 +54,25 @@ export function splitBenefits(description?: string): { intro: string; benefits: 
   return { intro: intro.join(" "), benefits };
 }
 
+/**
+ * Text that an older ad page saved clipped mid-word (marketflow-api CreateForAd kept the first 240
+ * characters of the ad description as the subheadline). A clipped text ends at its last full
+ * sentence when one is left, else at its last whole word with an ellipsis; any other text is kept.
+ */
+export function tidyClipped(text?: string, limit = 240): string {
+  const t = (text ?? "").trim();
+  if (t.length < limit - 5 || /[.!?)"'’”]$/.test(t)) return t;
+  const lastStop = Math.max(t.lastIndexOf(". "), t.lastIndexOf("! "), t.lastIndexOf("? "));
+  if (lastStop >= t.length * 0.5) return t.slice(0, lastStop + 1);
+  const lastSpace = t.lastIndexOf(" ");
+  return `${(lastSpace > 0 ? t.slice(0, lastSpace) : t).replace(/[,;:\s]+$/, "")}…`;
+}
+
+/** A lead page marketflow-api made for an ad (its name starts with "Ad: "). */
+export function isAdFunnel(name?: string): boolean {
+  return (name ?? "").startsWith("Ad: ");
+}
+
 /** Stars only for a real rating (unrated website quotes come back as 0). */
 export function starCount(rating: number): number {
   return Number.isFinite(rating) ? Math.max(0, Math.min(5, Math.round(rating))) : 0;

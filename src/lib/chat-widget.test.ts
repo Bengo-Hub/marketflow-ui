@@ -152,3 +152,16 @@ describe("chat widget", () => {
     expect(bubble.querySelector("strong")?.textContent).toBe("bold");
   });
 });
+
+describe("chat widget opener", () => {
+  it("opens from a button on the page marked data-vera-open", () => {
+    const shadow = loadWidget({ tenant: "acme-shop" });
+    const opener = document.createElement("button");
+    opener.setAttribute("data-vera-open", "");
+    opener.innerHTML = "<span>Chat with Acme AI</span>";
+    document.body.appendChild(opener);
+    expect(shadow.querySelector(".panel")?.classList.contains("open")).toBe(false);
+    (opener.firstElementChild as HTMLElement).click();
+    expect(shadow.querySelector(".panel")?.classList.contains("open")).toBe(true);
+  });
+});

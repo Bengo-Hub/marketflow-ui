@@ -4,7 +4,8 @@ import { useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { Archive, ArchiveRestore, ArrowLeft, ExternalLink, ImageIcon, TriangleAlert } from "lucide-react";
-import { funnelUrl } from "@/lib/urls";
+import { funnelUrl, publicProfileUrl } from "@/lib/urls";
+import { useTenantProfile } from "@/hooks/use-tenant-profile";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { CapsuleTabs, EmptyState, ErrorState, GlassPanel, PageHeader, ToneBadge } from "@/components/ui-kit";
 import { PosterForm } from "@/components/studio/poster-form";
@@ -24,6 +25,8 @@ export default function AdPage() {
   const brief = useBrief(id);
   const update = useUpdateBrief(id);
   const makeLeadPage = useMakeLeadPage(id);
+  const tenant = useTenantProfile();
+  const flpSlug = tenant.data?.business_type === "flp" ? tenant.data.slug : null;
   const canApprove = useCanApprove();
   // The app reviewer posts and boosts approved ads only: nothing to make, change or archive.
   const restricted = useIsRestricted();
@@ -78,7 +81,12 @@ export default function AdPage() {
         }
         actions={
           <>
-            {typeof b.metadata?.funnel_slug === "string" ? (
+            {flpSlug ? (
+              // A Forever distributor's lead page is their /p page (owner, 2026-11-29).
+              <a href={publicProfileUrl(flpSlug)} target="_blank" rel="noopener noreferrer" className={buttonVariants({ variant: "outline" })}>
+                <ExternalLink /> Lead page
+              </a>
+            ) : typeof b.metadata?.funnel_slug === "string" ? (
               <a href={funnelUrl(b.metadata.funnel_slug)} target="_blank" rel="noopener noreferrer" className={buttonVariants({ variant: "outline" })}>
                 <ExternalLink /> Lead page
               </a>

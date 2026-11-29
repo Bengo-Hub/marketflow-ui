@@ -16,7 +16,8 @@ import { getAuthTenantPublic, getPublicProfile, getPublicTestimonials, getTenant
 import { brandCss } from "@/lib/brand";
 import { resolvePublicLink } from "@/lib/public-link";
 import { DOMAIN_TENANT_HEADER, domainAllows } from "@/lib/tenant-domains";
-import { AI_API_URL as AI_URL, APP_URL, publicProfileUrl } from "@/lib/urls";
+import { TenantAssistant } from "@/components/public-profile/tenant-assistant";
+import { APP_URL, publicProfileUrl } from "@/lib/urls";
 const FLP_COVER = "/images/public-profile/aloe-farm.jpg";
 
 function view(p: PublicProfile) {
@@ -268,54 +269,21 @@ export default async function PublicProfilePage({
         {!profile.white_label && <PoweredByBadge />}
       </footer>
 
-      {/* The chat assistant is scoped to this tenant; the persona is fixed per business type on the server side. */}
-      <script
-        async
-        src="/widget/chat.js"
-        data-tenant={profile.slug}
-        data-api-url={AI_URL}
-        data-mode="tenant"
-        data-widget-title={assistantName(v.name)}
-        data-primary-color={/^#[0-9a-f]{6}$/i.test(color ?? "") ? color! : "#9100B0"}
-        // Only Forever Living pages take a niche; other businesses get their own quick actions
-        // (the MarketFlow CRM list and subtitle are for MarketFlow's own site, not a tenant's page).
-        data-business-type={v.isFLP ? "flp" : undefined}
-        data-quick-actions={v.isFLP ? undefined : quickActions(v.booking)}
-        data-persona={v.isFLP ? "flp-fbo" : "marketflow-crm"}
-        data-subtitle={v.name}
-        data-logo-url={v.logo?.startsWith("https://") ? v.logo : undefined}
-        data-whatsapp={v.wa ? (profile.whatsapp_number ?? "").replace(/\D/g, "") : undefined}
-        data-email={v.email ?? undefined}
+      {/* The chat assistant is scoped to this tenant and wears its name and logo. */}
+      <TenantAssistant
+        slug={profile.slug}
+        name={v.name}
+        color={color}
+        logo={v.logo}
+        isFLP={v.isFLP}
+        whatsapp={v.wa ? profile.whatsapp_number : null}
+        email={v.email}
       />
     </div>
   );
 }
 
 /** The support tab: a request that opens a ticket in the business's helpdesk (ticketing). */
-/**
- * Vera's quick actions on a business's page (owner, 2026-11-28): what a visitor does here. The
- * anchors are this page's sections; "Report a problem" opens Vera's support form, which routes it.
- */
-/**
- * The assistant on a business's page wears that business's name (owner, 2026-11-28), for example
- * "Urban Loft AI"; "Vera" stays on Codevertex's own sites. A long name keeps its first words.
- */
-function assistantName(business?: string): string {
-  const name = (business ?? "").replace(/\s+/g, " ").trim();
-  if (!name) return "Vera";
-  const short = name.length > 24 ? name.slice(0, 24).replace(/\s+\S*$/, "") || name.slice(0, 24) : name;
-  return `${short} AI`;
-}
-
-function quickActions(booking: boolean): string {
-  return [
-    "What do you offer?>#offerings",
-    "Prices and how to order",
-    booking ? "Book an appointment>#booking" : "Send us a message",
-    "Report a problem",
-  ].join("|");
-}
-
 function SupportSection({ slug, name }: { slug: string; name: string }) {
   return (
     <section id="support" aria-labelledby="support-title" className="scroll-mt-6">
