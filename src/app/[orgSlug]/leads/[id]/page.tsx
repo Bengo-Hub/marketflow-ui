@@ -1,16 +1,20 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
-import { useParams } from "next/navigation";
-import { ArrowLeft, Mail, Phone, UserRound } from "lucide-react";
+import { useParams, useRouter } from "next/navigation";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { ArrowLeft, Mail, Phone, Trash2, UserRound } from "lucide-react";
 import { WhatsAppIcon } from "@/components/public-profile/whatsapp-icon";
 import { ActivityTimeline } from "@/components/crm/activity-timeline";
 import { CustomFieldsPanel } from "@/components/crm/custom-fields-panel";
-import { CapsuleTabs, ErrorState, GlassPanel, ToneBadge, humanize } from "@/components/ui-kit";
+import { CapsuleTabs, ConfirmDialog, ErrorState, GlassPanel, ToneBadge, humanize } from "@/components/ui-kit";
 import { useLeadDeals } from "@/hooks/use-deals";
 import { useLead, useUpdateLead } from "@/hooks/use-leads";
-import { useIsRestricted } from "@/hooks/use-access";
-import { LEAD_STATUSES, leadName } from "@/lib/api/leads";
+import { useAdminLocked, useIsRestricted } from "@/hooks/use-access";
+import { apiErrorMessage } from "@/lib/api/errors";
+import { LEAD_STATUSES, leadName, leadsApi } from "@/lib/api/leads";
 
 const when = new Intl.DateTimeFormat("en-KE", { dateStyle: "medium", timeStyle: "short" });
 
@@ -32,6 +36,22 @@ export default function LeadDetailPage() {
   const deals = useLeadDeals(id, !restricted);
   const l = lead.data;
   const wa = l?.phone ? `https://wa.me/${l.phone.replace(/\D/g, "")}` : null;
+  // Delete for good is an admin's (marketflow-api rbac recordDelete).
+  const locked = useAdminLocked();
+  const router = useRouter();
+  const qc = useQueryClient();
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const purge = useMutation({
+    mutationFn: () => leadsApi.removePermanently(id),
+    onSuccess: (r) => {
+      if (r.calendar_warning) toast.warning(r.calendar_warning);
+      else toast.success("Lead deleted for good");
+      void qc.invalidateQueries({ queryKey: ["leads"] });
+      void qc.invalidateQueries({ queryKey: ["meetings"] });
+      router.push(`/${orgSlug}/leads`);
+    },
+    onError: (e) => toast.error(apiErrorMessage(e, "Could not delete the lead")),
+  });
 
   return (
     <div className="space-y-6">
@@ -78,6 +98,12 @@ export default function LeadDetailPage() {
                     <Mail className="h-4 w-4" />
                     Email
                   </a>
+                )}
+                {!locked && !restricted && (
+                  <button type="button" onClick={() => setConfirmDelete(true)} className="inline-flex h-10 items-center gap-2 rounded-xl border border-destructive/40 px-4 text-sm font-medium text-destructive hover:bg-destructive/10">
+                    <Trash2 className="h-4 w-4" />
+                    Delete for good
+                  </button>
                 )}
               </div>
             </div>
@@ -143,6 +169,17 @@ export default function LeadDetailPage() {
         </>
       )}
 
+      {confirmDelete && l && (
+        <ConfirmDialog
+          open
+          onOpenChange={(o) => !o && setConfirmDelete(false)}
+          title={`Delete ${leadName(l)} for good?`}
+          description="The lead, its meetings (and their Google Calendar events), activities, tasks, chats and follow-ups are removed. A guest with a meeting still on gets Google's cancellation email. A linked contact and deals are kept. This cannot be undone."
+          confirmLabel="Delete for good"
+          pending={purge.isPending}
+          onConfirm={() => purge.mutate()}
+        />
+      )}
     </div>
   );
 }

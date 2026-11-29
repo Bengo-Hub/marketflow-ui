@@ -53,6 +53,9 @@ export const leadsApi = {
     apiClient.get<Paginated<Lead>>("/api/v1/leads", { params: { ...clean(filters), page, limit } }).then((r) => r.data),
   get: (id: string) => apiClient.get<Lead>(`/api/v1/leads/${id}`).then((r) => r.data),
   update: (id: string, body: LeadUpdate) => apiClient.put<Lead>(`/api/v1/leads/${id}`, body).then((r) => r.data),
+  /** Admins only: the lead, its meetings (and their Google Calendar events) and history, for good. */
+  removePermanently: (id: string) =>
+    apiClient.delete<{ deleted: boolean; calendar_warning?: string }>(`/api/v1/leads/${id}/permanent`).then((r) => r.data),
   /** Every lead matching the filters, streamed by the server as CSV (no row cap). */
   exportCsv: (filters: LeadFilters) =>
     apiClient.get<Blob>("/api/v1/leads/export", { params: clean(filters), responseType: "blob" }).then((r) => r.data),
