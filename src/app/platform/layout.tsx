@@ -3,9 +3,9 @@
 import { useEffect } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import { useAuthStore } from "@/store/auth-store";
-import { SidebarProvider } from "@/components/ui/sidebar";
+import { SidebarStateProvider } from "@/components/layout/sidebar-state";
 import { AppHeader } from "@/components/layout/app-header";
-import { PlatformSidebar } from "./_components/platform-sidebar";
+import { PlatformAppSidebar } from "@/components/layout/app-sidebar";
 import { AppCanvas } from "@/components/ui-kit";
 import { ShieldAlert } from "lucide-react";
 
@@ -45,10 +45,10 @@ export default function PlatformLayout({ children }: { children: React.ReactNode
   }
 
   return (
-    <SidebarProvider>
+    <SidebarStateProvider>
       <div className="app-surface relative flex min-h-dvh w-full">
         <AppCanvas />
-        <PlatformSidebar />
+        <PlatformAppSidebar />
         <div className="flex min-w-0 flex-1 flex-col">
           <AppHeader />
           <main id="main" className="mx-auto w-full max-w-7xl flex-1 space-y-5 px-4 pb-12 pt-5 sm:px-6 lg:px-8">
@@ -60,6 +60,6 @@ export default function PlatformLayout({ children }: { children: React.ReactNode
           </main>
         </div>
       </div>
-    </SidebarProvider>
+    </SidebarStateProvider>
   );
 }

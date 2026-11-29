@@ -1,36 +1,34 @@
 "use client";
 
-import { useState } from "react";
 import { useParams, usePathname } from "next/navigation";
 import Link from "next/link";
-import {
-  Sidebar,
-  SidebarContent,
-  SidebarHeader,
-  SidebarFooter,
-  useSidebar,
-} from "@/components/ui/sidebar";
-import { useAuthStore } from "@/store/auth-store";
-import { useTenantBranding } from "@bengo-hub/shared-ui-lib/tenant";
-import { MediaImage } from "@/components/media-image";
-import { cn } from "@/lib/utils";
+import { useTheme } from "next-themes";
 import {
   LayoutDashboard, Users, UserCheck, BookOpen, Link2, MessageSquare,
-  Settings, Megaphone, Globe, Mail, Calendar, Sun, Moon, Shield, Building2,
-  Briefcase, Activity, CheckSquare, ChevronDown, LogOut, UsersRound, Filter,
+  Settings, Megaphone, Globe, Mail, Calendar, Shield, Building2,
+  Briefcase, Activity, CheckSquare, UsersRound, Filter,
   SlidersHorizontal, Workflow, Palette, UserCircle, CreditCard, PlugZap, Quote,
   ScrollText, Gauge, KeyRound, Cog, Receipt, ImageIcon, Inbox, Plug, Gift, ShieldCheck, Scale,
 } from "lucide-react";
+import { TenantAppSidebar } from "@bengo-hub/shared-ui-lib/tenant";
+import {
+  AppSidebar as SharedAppSidebar,
+  type AppSidebarGroup,
+  type AppSidebarIcon,
+  type AppSidebarItem,
+  type AppSidebarProps,
+} from "@bengo-hub/shared-ui-lib/navigation";
+import { FeatureLock } from "@bengo-hub/shared-ui-lib/subscription";
+import { useAuthStore } from "@/store/auth-store";
 import { useTenantProfile } from "@/hooks/use-tenant-profile";
 import { filterByBusinessType } from "@/lib/access/business-type-nav";
-import { useTheme } from "next-themes";
-import { FeatureLock, useFeature } from "@bengo-hub/shared-ui-lib/subscription";
 import { useMyAccess } from "@/hooks/use-access";
 import { filterNavGroups } from "@/lib/access/role-access";
+import { SIDEBAR_ID, useSidebarState } from "@/components/layout/sidebar-state";
 
 interface NavItem {
   label: string;
-  icon: React.ElementType;
+  icon: AppSidebarIcon;
   href: string;
   /** Subscription feature code required to open this item. */
   feature?: string;
@@ -105,184 +103,87 @@ export const platformItems: NavItem[] = [
   { label: "Security", icon: Shield, href: "/platform/security" },
 ];
 
-function isActive(pathname: string | null, href: string, exact: boolean) {
-  if (!pathname) return false;
-  return exact ? pathname === href : pathname === href || pathname.startsWith(`${href}/`);
+/** Dashboard, All settings and Platform home light up on their own page only. */
+const EXACT = new Set(["/dashboard", "/settings", "/platform"]);
+
+function toItem(item: NavItem, href: string): AppSidebarItem {
+  return { key: href, label: item.label, href, icon: item.icon, feature: item.feature, exact: EXACT.has(item.href) };
 }
 
-export function NavLink({ item, href, exact }: { item: NavItem; href: string; exact?: boolean }) {
+/** The platform console group: the same items in the tenant sidebar and the platform sidebar. */
+export function platformGroup(hidden = false): AppSidebarGroup {
+  return { key: "platform", label: "Platform console", hidden, items: platformItems.map((i) => toItem(i, i.href)) };
+}
+
+/** Props both sidebars share: the drawer and rail state, the account card, dark mode, the lock chip. */
+export function useSharedSidebarProps(): Omit<AppSidebarProps, "groups" | "brand"> {
   const pathname = usePathname();
-  const { isMobile, setOpenMobile } = useSidebar();
-  // useFeature treats exempt tenants (platform owner, demo, service charge) as enabled.
-  const hasFeature = useFeature(item.feature ?? "");
-  const active = isActive(pathname, href, !!exact);
-  const Icon = item.icon;
-
-  const link = (
-    <Link
-      href={href}
-      aria-current={active ? "page" : undefined}
-      onClick={() => isMobile && setOpenMobile(false)}
-      className={cn(
-        "group flex min-h-11 items-center gap-3 rounded-2xl px-2.5 text-sm font-medium transition-colors",
-        active
-          ? "bg-primary text-primary-foreground shadow-soft"
-          : "text-sidebar-foreground/75 hover:bg-primary/8 hover:text-sidebar-foreground",
-      )}
-    >
-      <span
-        className={cn(
-          "flex h-8 w-8 shrink-0 items-center justify-center rounded-xl",
-          active ? "bg-white/15" : "bg-primary/8 text-primary",
-        )}
-      >
-        <Icon className="h-4 w-4" />
-      </span>
-      <span className="truncate">{item.label}</span>
-    </Link>
-  );
-
-  // Show but lock: clicking a locked item opens the upgrade dialog instead of navigating.
-  if (item.feature && !hasFeature) {
-    return (
-      <FeatureLock feature={item.feature} mode="badge">
-        {link}
-      </FeatureLock>
-    );
-  }
-  return link;
-}
-
-function NavGroupSection({ group, orgSlug, initialOpen }: { group: NavGroup; orgSlug: string; initialOpen: boolean }) {
-  const [open, setOpen] = useState(initialOpen);
-  return (
-    <div>
-      <button
-        type="button"
-        onClick={() => setOpen((v) => !v)}
-        className="group/header mb-1 flex min-h-8 w-full items-center justify-between px-2.5"
-        aria-expanded={open}
-      >
-        <span className="text-[11px] font-bold uppercase tracking-[0.14em] text-sidebar-foreground/45 transition-colors group-hover/header:text-sidebar-foreground/70">
-          {group.label}
-        </span>
-        <ChevronDown className={cn("h-3.5 w-3.5 text-sidebar-foreground/40 transition-transform", open && "rotate-180")} />
-      </button>
-      {open && (
-        <div className="space-y-1">
-          {group.items.map((item) => (
-            <NavLink
-              key={item.href}
-              item={item}
-              href={`/${orgSlug}${item.href}`}
-              exact={item.href === "/dashboard" || item.href === "/settings"}
-            />
-          ))}
-        </div>
-      )}
-    </div>
-  );
-}
-
-function BrandBlock({ orgSlug }: { orgSlug: string }) {
-  const { tenant } = useTenantBranding();
-  const name = tenant?.orgName || tenant?.name || orgSlug;
-  return (
-    <div className="flex items-center gap-3 px-2 pt-2">
-      {tenant?.logoUrl ? (
-        <MediaImage src={tenant.logoUrl} alt={name} className="h-11 w-11 shrink-0 rounded-2xl bg-white object-contain p-1" />
-      ) : (
-        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-primary font-display text-sm font-semibold text-primary-foreground">
-          {(name || "MF").slice(0, 2).toUpperCase()}
-        </div>
-      )}
-      <div className="min-w-0">
-        <p className="truncate font-display text-sm font-semibold text-sidebar-foreground">{name}</p>
-        <p className="text-xs text-sidebar-foreground/60">MarketFlow</p>
-      </div>
-    </div>
-  );
-}
-
-export function AppSidebar() {
-  const params = useParams();
-  const pathname = usePathname();
-  const orgSlug = params?.orgSlug as string;
-  const { user } = useAuthStore();
+  const user = useAuthStore((s) => s.user);
   const logout = useAuthStore((s) => s.logout);
   const { resolvedTheme, setTheme } = useTheme();
-  const dark = resolvedTheme === "dark";
+  const { mobileOpen, setMobileOpen, collapsed, setCollapsed } = useSidebarState();
+  return {
+    id: SIDEBAR_ID,
+    pathname,
+    LinkComponent: Link,
+    // Show but lock: a locked item opens the upgrade dialog instead of navigating; exempt tenants
+    // (platform owner, demo, service charge) pass straight through.
+    renderFeatureLock: (feature, node) => (
+      <FeatureLock feature={feature} mode="badge">
+        {node}
+      </FeatureLock>
+    ),
+    user: user ? { name: user.fullName || user.email?.split("@")[0], email: user.email } : null,
+    onSignOut: () => void logout(),
+    theme: { isDark: resolvedTheme === "dark", onToggle: () => setTheme(resolvedTheme === "dark" ? "light" : "dark") },
+    collapsed,
+    onCollapsedChange: setCollapsed,
+    mobileOpen,
+    onMobileOpenChange: setMobileOpen,
+  };
+}
+
+/** The tenant sidebar: shared TenantAppSidebar with the tenant's logo and name. */
+export function AppSidebar() {
+  const params = useParams();
+  const orgSlug = params?.orgSlug as string;
+  const user = useAuthStore((s) => s.user);
+  const shared = useSharedSidebarProps();
   // A restricted role (the Meta App Review account) sees only the pages it may use.
   const { data: access } = useMyAccess();
   // Pharmacy-only items (PPB approvals) show once the profile says the business is a pharmacy.
   const profile = useTenantProfile();
-  const groups = filterByBusinessType(filterNavGroups(navGroups, access), profile.data?.business_type);
+  const visible = filterByBusinessType(filterNavGroups(navGroups, access), profile.data?.business_type);
 
-  function isGroupInitiallyOpen(group: NavGroup): boolean {
-    if (!group.defaultCollapsed) return true;
-    return group.items.some((item) => isActive(pathname, `/${orgSlug}${item.href}`, item.href === "/settings"));
-  }
-
-  const displayName = user?.fullName || user?.email?.split("@")[0] || orgSlug;
-  const displayInitial = displayName?.[0]?.toUpperCase() ?? "M";
+  const groups: AppSidebarGroup[] = [
+    ...visible.map((g) => ({
+      key: g.label,
+      label: g.label,
+      defaultOpen: !g.defaultCollapsed,
+      items: g.items.map((i) => toItem(i, `/${orgSlug}${i.href}`)),
+    })),
+    platformGroup(!user?.isPlatformOwner),
+  ];
 
   return (
-    <Sidebar variant="floating">
-      <SidebarHeader className="p-3">
-        <BrandBlock orgSlug={orgSlug} />
-      </SidebarHeader>
+    <TenantAppSidebar
+      {...shared}
+      appName="MarketFlow"
+      serviceKey="marketflow"
+      brand={{ href: `/${orgSlug}/dashboard`, badge: user?.isPlatformOwner ? "Platform" : undefined }}
+      groups={groups}
+    />
+  );
+}
 
-      <SidebarContent>
-        <nav aria-label="Main" className="flex-1 space-y-5 overflow-y-auto px-3 py-3 scrollbar-hide">
-          {groups.map((group) => (
-            <NavGroupSection key={group.label} group={group} orgSlug={orgSlug} initialOpen={isGroupInitiallyOpen(group)} />
-          ))}
-
-          {user?.isPlatformOwner && (
-            <div>
-              <p className="mb-1 px-2.5 text-[11px] font-bold uppercase tracking-[0.14em] text-sidebar-foreground/45">
-                Platform console
-              </p>
-              <div className="space-y-1">
-                {platformItems.map((item) => (
-                  <NavLink key={item.href} item={item} href={item.href} exact={item.href === "/platform"} />
-                ))}
-              </div>
-            </div>
-          )}
-        </nav>
-      </SidebarContent>
-
-      <SidebarFooter className="space-y-2 p-3">
-        <button
-          type="button"
-          onClick={() => setTheme(dark ? "light" : "dark")}
-          className="flex min-h-11 w-full items-center gap-3 rounded-2xl px-2.5 text-sm font-medium text-sidebar-foreground/75 transition-colors hover:bg-primary/8 hover:text-sidebar-foreground"
-        >
-          <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-primary/8 text-primary">
-            {dark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-          </span>
-          {dark ? "Light mode" : "Dark mode"}
-        </button>
-
-        <div className="flex items-center gap-3 rounded-2xl border border-white/60 bg-white/40 p-2.5 dark:border-white/10 dark:bg-white/5">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/12 text-sm font-semibold text-primary">
-            {displayInitial}
-          </div>
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-semibold text-sidebar-foreground">{displayName}</p>
-            <p className="truncate text-xs text-sidebar-foreground/60">{user?.email}</p>
-          </div>
-          <button
-            type="button"
-            onClick={() => logout()}
-            aria-label="Sign out"
-            className="flex h-9 w-9 items-center justify-center rounded-xl text-sidebar-foreground/60 transition-colors hover:bg-destructive/10 hover:text-destructive"
-          >
-            <LogOut className="h-4 w-4" />
-          </button>
-        </div>
-      </SidebarFooter>
-    </Sidebar>
+/** The platform console sidebar (no tenant in the URL): MarketFlow's own brand. */
+export function PlatformAppSidebar() {
+  const shared = useSharedSidebarProps();
+  return (
+    <SharedAppSidebar
+      {...shared}
+      brand={{ name: "MarketFlow", href: "/platform", badge: "Platform", logoVariant: "mark" }}
+      groups={[{ ...platformGroup(), collapsible: false }]}
+    />
   );
 }

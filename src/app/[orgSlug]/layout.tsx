@@ -5,7 +5,7 @@ import { usePathname, useParams } from "next/navigation";
 import { PWAUpdateBanner } from "@/components/pwa-update-banner";
 import { PlatformScopeGuard } from "@/components/layout/platform-scope-guard";
 import { useAuthStore } from "@/store/auth-store";
-import { SidebarProvider } from "@/components/ui/sidebar";
+import { SidebarStateProvider } from "@/components/layout/sidebar-state";
 import { AppSidebar } from "@/components/layout/app-sidebar";
 import { AppHeader } from "@/components/layout/app-header";
 import { SubscriptionBanner } from "@/components/subscription/subscription-banner";
@@ -62,7 +62,7 @@ export default function OrgLayout({ children }: { children: React.ReactNode }) {
 
   return (
     <SubscriptionEntitlementsProvider>
-      <SidebarProvider>
+      <SidebarStateProvider>
         <PWAUpdateBanner />
         <PlatformScopeGuard />
         <div className="app-surface relative flex min-h-dvh w-full">
@@ -82,7 +82,7 @@ export default function OrgLayout({ children }: { children: React.ReactNode }) {
           </div>
           <MobileNav />
         </div>
-      </SidebarProvider>
+      </SidebarStateProvider>
     </SubscriptionEntitlementsProvider>
   );
 }

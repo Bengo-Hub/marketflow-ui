@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useParams, usePathname, useRouter } from "next/navigation";
 import { useAuthStore } from "@/store/auth-store";
-import { SidebarTrigger } from "@/components/ui/sidebar";
+import { AppSidebarMenuButton } from "@bengo-hub/shared-ui-lib/navigation";
+import { SIDEBAR_ID, useSidebarState } from "@/components/layout/sidebar-state";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem,
   DropdownMenuSeparator, DropdownMenuTrigger,
@@ -145,6 +146,7 @@ export function AppHeader() {
   const router = useRouter();
   const pathname = usePathname();
   const { orgSlug } = useParams<{ orgSlug: string }>();
+  const { mobileOpen, setMobileOpen } = useSidebarState();
   const onPlatformRoute = pathname?.startsWith("/platform") ?? false;
 
   const initials = user?.fullName
@@ -170,7 +172,7 @@ export function AppHeader() {
   return (
     <header className="sticky top-0 z-30 px-3 pt-[calc(env(safe-area-inset-top)+0.5rem)] sm:px-4 lg:px-6">
       <div className="glass-strong flex h-14 items-center gap-2 rounded-2xl px-2 sm:gap-3 sm:px-3">
-        <SidebarTrigger className="h-10 w-10 rounded-xl" />
+        <AppSidebarMenuButton open={mobileOpen} onOpenChange={setMobileOpen} controls={SIDEBAR_ID} />
 
         {/* Cross-tenant selector, confined to /platform routes (self-gated). */}
         {user?.isPlatformOwner && <TenantSwitcher />}

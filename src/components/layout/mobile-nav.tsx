@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useParams, usePathname } from "next/navigation";
 import { LayoutDashboard, Megaphone, MessageSquare, Users } from "lucide-react";
 import { MobileBottomNav, type MobileNavTab } from "@bengo-hub/shared-ui-lib/navigation";
-import { useSidebar } from "@/components/ui/sidebar";
+import { useSidebarState } from "@/components/layout/sidebar-state";
 import { useMyAccess } from "@/hooks/use-access";
 import { pageAllowed } from "@/lib/access/role-access";
 
@@ -12,7 +12,7 @@ import { pageAllowed } from "@/lib/access/role-access";
 export function MobileNav() {
   const { orgSlug } = useParams<{ orgSlug: string }>();
   const pathname = usePathname() ?? "";
-  const { setOpenMobile } = useSidebar();
+  const { setMobileOpen } = useSidebarState();
   const base = `/${orgSlug}`;
   const tab = (key: string, label: string, path: string, icon: MobileNavTab["icon"]): MobileNavTab => ({
     key,
@@ -31,7 +31,7 @@ export function MobileNav() {
   return (
     <MobileBottomNav
       tabs={tabs}
-      onOpenMore={() => setOpenMobile(true)}
+      onOpenMore={() => setMobileOpen(true)}
       LinkComponent={Link}
       className="!bg-background/80"
     />
