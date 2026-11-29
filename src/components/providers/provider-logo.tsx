@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { logoUrl } from "@/lib/providers/catalog";
+import { cn } from "@/lib/utils";
 
 export function ProviderLogo({
   slug,
@@ -24,7 +25,7 @@ export function ProviderLogo({
     return (
       <div
         aria-hidden
-        className={`flex shrink-0 items-center justify-center rounded-md text-xs font-bold text-white ${className ?? ""}`}
+        className={cn("flex shrink-0 items-center justify-center rounded-md text-xs font-bold text-white", className)}
         style={{
           width: size,
           height: size,
@@ -49,7 +50,7 @@ export function ProviderLogo({
       }}
       onError={() => setFailed(true)}
       style={{ width: size, height: size }}
-      className={`shrink-0 overflow-hidden rounded-md object-contain p-1 bg-white ring-1 ring-inset ring-gray-100 ${className ?? ""}`}
+      className={cn("shrink-0 overflow-hidden rounded-md object-contain p-1 bg-white ring-1 ring-inset ring-gray-100", className)}
     />
   );
 }

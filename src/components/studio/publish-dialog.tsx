@@ -17,6 +17,8 @@ import { useTenantProfile } from "@/hooks/use-tenant-profile";
 import { aiLabelOn } from "@/lib/ai-label";
 import { apiErrorMessage } from "@/lib/api/errors";
 import { CAPTION_LIMIT, PLATFORM_LABEL, presetAccounts, publishingApi, windowLabel, type PublishAccount } from "@/lib/api/publishing";
+import { DestinationAvatar, PlatformTag } from "@/components/studio/destination-avatar";
+import { cn } from "@/lib/utils";
 
 const bestFmt = new Intl.DateTimeFormat(undefined, { weekday: "short", hour: "2-digit", minute: "2-digit" });
 import { reconnectToDeleteHint } from "@/lib/studio/delete-from-platform";
@@ -67,6 +69,8 @@ export function PublishDialog({
   const [openedAt] = useState(() => Date.now());
   const [when, setWhen] = useState(() => toLocalInput(new Date(openedAt + 60 * 60_000)));
   const [kids, setKids] = useState(false);
+  // Comments are on by default on every platform (owner, 2026-11-29); the person can untick them.
+  const [comments, setComments] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   const list = useMemo(() => accounts.data ?? [], [accounts.data]);
@@ -116,6 +120,7 @@ export function PublishDialog({
         scheduled_at: later ? whenDate.toISOString() : undefined,
         best_time: bestTime || undefined,
         made_for_kids: youtube && kids,
+        allow_comments: comments,
         ai_generated: ai,
         ...(tiktokAccount && creator.data
           ? { tiktok: tiktokOptions(tiktokDraft, creator.data), tiktok_consent: tiktokConsent }
@@ -133,7 +138,8 @@ export function PublishDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
+      {/* Wide on a desktop so the destinations sit two to a row; full width (less the gutter) on a phone. */}
+      <DialogContent className="sm:max-w-2xl lg:max-w-3xl">
         <DialogHeader>
           <DialogTitle>Post this video</DialogTitle>
           <DialogDescription>It goes to your own pages and channels.</DialogDescription>
@@ -155,12 +161,17 @@ export function PublishDialog({
             {preset.data?.skipped.map((s) => (
               <p key={s.display_name} className="text-xs text-muted-foreground">{s.display_name} cannot take it: {s.reason}.</p>
             ))}
+            <div className="grid gap-2 sm:grid-cols-2">
             {list.map((a) => {
               const blocked = !a.enabled || a.needs_reconnect;
               return (
                 <label
                   key={a.id}
-                  className="flex min-h-11 items-center gap-3 rounded-lg border border-border px-3 py-2 has-[:disabled]:opacity-60"
+                  className={cn(
+                    "flex min-h-14 items-center gap-3 rounded-lg border px-3 py-2 transition-colors",
+                    blocked ? "cursor-not-allowed border-border opacity-60" : "cursor-pointer hover:border-primary/50",
+                    picked.includes(a.id) ? "border-primary bg-primary/5" : "border-border",
+                  )}
                 >
                   <Checkbox
                     checked={picked.includes(a.id)}
@@ -168,9 +179,10 @@ export function PublishDialog({
                     onCheckedChange={(on) => toggle(a, on === true)}
                     aria-label={`${PLATFORM_LABEL[a.platform]}: ${a.display_name}`}
                   />
+                  <DestinationAvatar account={a} />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-medium">{a.display_name || PLATFORM_LABEL[a.platform]}</span>
-                    <span className="block text-xs text-muted-foreground">{PLATFORM_LABEL[a.platform]}</span>
+                    <PlatformTag platform={a.platform} />
                   </span>
                   {!a.enabled ? (
                     <ToneBadge tone="neutral">Coming soon</ToneBadge>
@@ -182,6 +194,7 @@ export function PublishDialog({
                 </label>
               );
             })}
+            </div>
           </fieldset>
 
           <Field
@@ -240,25 +253,41 @@ export function PublishDialog({
             )}
           </div>
 
-          <label className="flex items-start gap-2 text-sm">
-            <Checkbox className="mt-0.5" checked={ai} onCheckedChange={(on) => setAITick(on === true)} />
-            <span>
-              Made with AI
-              <span className="block text-xs text-muted-foreground">
-                Turns on each platform&apos;s own AI label for this post. Meta, TikTok and YouTube ask for it on realistic AI video.
-              </span>
-            </span>
-          </label>
-
-          {youtube && (
+          <div className="grid gap-3 sm:grid-cols-2">
             <label className="flex items-start gap-2 text-sm">
-              <Checkbox className="mt-0.5" checked={kids} onCheckedChange={(on) => setKids(on === true)} />
+              <Checkbox className="mt-0.5" checked={comments} onCheckedChange={(on) => setComments(on === true)} />
               <span>
-                Made for children
-                <span className="block text-xs text-muted-foreground">YouTube asks this of every video. Tick it only if children are the audience.</span>
+                Allow comments
+                <span className="block text-xs text-muted-foreground">
+                  {tiktokAccount
+                    ? "On for Facebook, Instagram and YouTube. TikTok's rules ask you to tick Comment yourself below."
+                    : "People can comment on the post. Untick to turn comments off."}
+                </span>
               </span>
             </label>
-          )}
+
+            <label className="flex items-start gap-2 text-sm">
+              <Checkbox className="mt-0.5" checked={ai} onCheckedChange={(on) => setAITick(on === true)} />
+              <span>
+                Made with AI
+                <span className="block text-xs text-muted-foreground">
+                  Turns on each platform&apos;s own AI label for this post. Meta, TikTok and YouTube ask for it on realistic AI video.
+                </span>
+              </span>
+            </label>
+
+            {youtube && (
+              <label className="flex items-start gap-2 text-sm">
+                <Checkbox className="mt-0.5" checked={kids} onCheckedChange={(on) => setKids(on === true)} />
+                <span>
+                  Made for kids (YouTube)
+                  <span className="block text-xs text-muted-foreground">
+                    Kids videos have comments and notifications turned off by YouTube. Tick it only if children are the audience.
+                  </span>
+                </span>
+              </label>
+            )}
+          </div>
 
           {tiktokAccount && (
             <TikTokPostOptions

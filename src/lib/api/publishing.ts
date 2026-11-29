@@ -24,7 +24,20 @@ export interface PublishAccount {
    * grants it (owner 2026-11-14).
    */
   needs_reconnect_to_delete?: boolean;
+  /** The account's own picture (Page picture, channel thumbnail, avatar), as on Settings > Integrations. */
+  picture_url?: string;
 }
+
+/**
+ * Each platform's official logo (Simple Icons slug and brand colour, read through
+ * ProviderLogo the way Settings > Integrations shows them).
+ */
+export const PLATFORM_LOGO: Record<Platform, { slug: string; color: string; brand: string }> = {
+  facebook: { slug: "facebook", color: "0866FF", brand: "#0866FF" },
+  instagram: { slug: "instagram", color: "FF0069", brand: "#FF0069" },
+  youtube: { slug: "youtube", color: "FF0000", brand: "#FF0000" },
+  tiktok: { slug: "tiktok", color: "000000", brand: "#000000" },
+};
 
 export interface PublishJob {
   id: string;
@@ -60,6 +73,8 @@ export interface ScheduleInput {
   /** Moves each platform's post to its next best-time window at or after scheduled_at (or now). */
   best_time?: boolean;
   made_for_kids: boolean;
+  /** Comments on the post; omitted keeps them on (owner, 2026-11-29). TikTok uses its own choice. */
+  allow_comments?: boolean;
   /** Each platform's own AI label on this post; omitted follows the business's setting. */
   ai_generated?: boolean;
   /** Required when a TikTok account is picked. */

@@ -1,7 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { CalendarCheck, ChevronLeft, ChevronRight, Loader2 } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { CalendarCheck, CalendarClock, ChevronLeft, ChevronRight, Loader2, RefreshCw } from "lucide-react";
 import {
   SlotTakenError, createBooking, getAvailability, getBookingDays, getBookingOptions, type BookingOptions, type Slot,
 } from "@/lib/api/public";
@@ -28,6 +28,47 @@ const dayFmt = new Intl.DateTimeFormat(undefined, { weekday: "short", day: "nume
 const PAGE_DAYS = 28;
 const MAX_NOTE = 300;
 
+const noSubscribe = () => () => {};
+const browserZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || "";
+const serverZone = () => "";
+
+/**
+ * The calendar could not be reached (a 503 while the booking service restarts, a dropped
+ * connection): a calm message with a retry, and WhatsApp when the business has it, in place
+ * of a grid of greyed days that never fills in.
+ */
+function Unavailable({ onRetry, whatsappHref, inline = false }: { onRetry: () => void; whatsappHref?: string | null; inline?: boolean }) {
+  return (
+    <div role="status" className={cn("text-center", inline ? "rounded-xl border border-dashed border-border p-6" : "glass rounded-[1.25rem] p-8")}>
+      <CalendarClock className="mx-auto h-9 w-9 text-primary" aria-hidden />
+      <h3 className="mt-3 font-display text-lg font-semibold">The calendar is taking a short break</h3>
+      <p className="mx-auto mt-1 max-w-sm text-sm text-muted-foreground">
+        We could not load the free times just now. This usually clears in a minute.
+      </p>
+      <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+        <button
+          type="button"
+          onClick={onRetry}
+          className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary-dark"
+        >
+          <RefreshCw className="h-4 w-4" aria-hidden />
+          Try again
+        </button>
+        {whatsappHref && (
+          <a
+            href={whatsappHref}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex min-h-11 items-center rounded-xl border border-border px-5 text-sm font-semibold transition-colors hover:border-primary/50"
+          >
+            Message us on WhatsApp
+          </a>
+        )}
+      </div>
+    </div>
+  );
+}
+
 const field =
   "min-h-11 w-full rounded-xl border border-input bg-background/80 px-3 text-base outline-none transition-colors focus:border-primary focus:ring-2 focus:ring-ring/30";
 
@@ -37,8 +78,12 @@ const field =
  * they would like to cover. The business's hours, closed dates, meetings, calendar and the gap
  * between meetings decide the free times (marketflow-api meetings/availability.go).
  */
-export function BookingWidget({ tenantSlug }: { tenantSlug: string }) {
+export function BookingWidget({ tenantSlug, whatsappHref }: { tenantSlug: string; whatsappHref?: string | null }) {
   const [options, setOptions] = useState<BookingOptions | null>(null);
+  // The booking options failing (a 503 while a service restarts, a dropped connection) shows a
+  // friendly "try again" panel instead of a calendar that never fills in.
+  const [optionsState, setOptionsState] = useState<"loading" | "ready" | "error">("loading");
+  const [attempt, setAttempt] = useState(0);
   const [reason, setReason] = useState("");
   const [page, setPage] = useState(0);
   const [days, setDays] = useState<Set<string>>(new Set());
@@ -56,11 +101,21 @@ export function BookingWidget({ tenantSlug }: { tenantSlug: string }) {
   const [done, setDone] = useState<{ meetingUrl?: string; at: string; label: string } | null>(null);
 
   useEffect(() => {
-    void getBookingOptions(tenantSlug).then((o) => {
-      setOptions(o);
-      if (o?.reasons.length) setReason(o.reasons[0].key);
-    });
-  }, [tenantSlug]);
+    let live = true;
+    getBookingOptions(tenantSlug)
+      .then((o) => {
+        if (!live) return;
+        setOptions(o);
+        setOptionsState(o ? "ready" : "error");
+        if (o?.reasons.length) setReason((r) => (r && o.reasons.some((x) => x.key === r) ? r : o.reasons[0].key));
+      })
+      .catch(() => {
+        if (live) setOptionsState("error");
+      });
+    return () => {
+      live = false;
+    };
+  }, [tenantSlug, attempt]);
 
   const maxDays = options?.max_days_ahead ?? 60;
   const pages = Math.max(1, Math.ceil(maxDays / PAGE_DAYS));
@@ -82,6 +137,16 @@ export function BookingWidget({ tenantSlug }: { tenantSlug: string }) {
   useEffect(() => {
     if (options) void loadDays();
   }, [options, loadDays]);
+
+  const retryAll = () => {
+    if (optionsState === "error") {
+      setOptionsState("loading");
+      setAttempt((n) => n + 1);
+    } else void loadDays();
+  };
+  const unavailable = optionsState === "error" || daysState === "error";
+  // The visitor's own zone, read only in the browser (the server renders without it).
+  const visitorZone = useSyncExternalStore(noSubscribe, browserZone, serverZone);
 
   const loadSlots = useCallback(
     async (d: string) => {
@@ -143,6 +208,8 @@ export function BookingWidget({ tenantSlug }: { tenantSlug: string }) {
     );
   }
 
+  if (unavailable && !options) return <Unavailable onRetry={retryAll} whatsappHref={whatsappHref} />;
+
   return (
     <div className="glass rounded-[1.25rem] p-5 sm:p-6">
       {options && options.reasons.length > 1 && (
@@ -190,12 +257,9 @@ export function BookingWidget({ tenantSlug }: { tenantSlug: string }) {
             </button>
           </div>
         </div>
-        {daysState === "error" && (
-          <p className="text-sm text-destructive">
-            Could not load the calendar.{" "}
-            <button type="button" onClick={() => void loadDays()} className="font-semibold underline">Try again</button>
-          </p>
-        )}
+        {unavailable ? (
+          <Unavailable onRetry={retryAll} whatsappHref={whatsappHref} inline />
+        ) : (
         <div className="grid grid-cols-4 gap-2 sm:grid-cols-7">
           {pageDates.map((d) => {
             const open = days.has(d);
@@ -218,8 +282,12 @@ export function BookingWidget({ tenantSlug }: { tenantSlug: string }) {
             );
           })}
         </div>
+        )}
         {daysState === "ready" && days.size === 0 && (
           <p className="mt-2 text-sm text-muted-foreground">No free days in these weeks. Try the next ones.</p>
+        )}
+        {!unavailable && visitorZone && (
+          <p className="mt-2 text-xs text-muted-foreground">Times are shown in your time zone ({visitorZone}).</p>
         )}
       </fieldset>
 
@@ -234,8 +302,8 @@ export function BookingWidget({ tenantSlug }: { tenantSlug: string }) {
             </div>
           )}
           {state === "error" && (
-            <p className="text-sm text-destructive">
-              Could not load the times.{" "}
+            <p className="text-sm text-muted-foreground">
+              The times for this day did not load. This usually clears in a moment.{" "}
               <button type="button" onClick={() => void loadSlots(date)} className="font-semibold underline">Try again</button>
             </p>
           )}
