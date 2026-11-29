@@ -3,7 +3,10 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { Megaphone, MoreHorizontal, Pause, Pencil, Play, Plus, Square } from "lucide-react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { Megaphone, MoreHorizontal, Pause, Pencil, Play, Plus, Square, Trash2 } from "lucide-react";
+import { apiErrorMessage } from "@/lib/api/errors";
 import { FeatureLock, useAnyFeature } from "@bengo-hub/shared-ui-lib/subscription";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -12,7 +15,7 @@ import { Input } from "@/components/ui/input";
 import { CapsuleTabs, ConfirmDialog, EmptyState, ErrorState, Field, Pager, PageHeader, StatusBadge, ToneBadge, humanize } from "@/components/ui-kit";
 import { useCampaignAction, useCampaigns, useSaveCampaign } from "@/hooks/use-campaigns";
 import {
-  CAMPAIGN_CHANNELS, CAMPAIGN_PLATFORMS, CAMPAIGN_STATUSES, CAMPAIGN_TYPES, formatMoney, runsOnAdPlatform, type Campaign, type CampaignInput,
+  CAMPAIGN_CHANNELS, CAMPAIGN_PLATFORMS, CAMPAIGN_STATUSES, CAMPAIGN_TYPES, campaignsApi, formatMoney, runsOnAdPlatform, type Campaign, type CampaignInput,
 } from "@/lib/api/campaigns";
 import { useAdminLocked, useIsRestricted } from "@/hooks/use-access";
 import { useTenantCurrency } from "@/hooks/use-tenant-profile";
@@ -111,6 +114,18 @@ export default function CampaignsPage() {
   const restricted = useIsRestricted();
   // The Google Ads conversion mapping is an integration setting: an admin's.
   const locked = useAdminLocked();
+  // Delete for good is an admin's (marketflow-api rbac recordDelete).
+  const [purging, setPurging] = useState<Campaign | null>(null);
+  const qc = useQueryClient();
+  const purge = useMutation({
+    mutationFn: (id: string) => campaignsApi.removePermanently(id),
+    onSuccess: () => {
+      toast.success("Campaign deleted for good");
+      setPurging(null);
+      void qc.invalidateQueries({ queryKey: ["campaigns"] });
+    },
+    onError: (e) => toast.error(apiErrorMessage(e, "Could not delete the campaign")),
+  });
   const boostMenu = (c: Campaign) =>
     runsOnAdPlatform(c) && (c.status === "active" || c.status === "paused") ? (
       <Button
@@ -162,6 +177,11 @@ export default function CampaignsPage() {
         {c.status !== "completed" && (
           <DropdownMenuItem className="text-destructive" onClick={() => setEnding(c)}>
             <Square className="mr-2 h-4 w-4" /> End campaign
+          </DropdownMenuItem>
+        )}
+        {!locked && (
+          <DropdownMenuItem className="text-destructive" onClick={() => setPurging(c)}>
+            <Trash2 className="mr-2 h-4 w-4" /> Delete for good
           </DropdownMenuItem>
         )}
       </DropdownMenuContent>
@@ -233,6 +253,15 @@ export default function CampaignsPage() {
         confirmLabel="End campaign"
         pending={action.isPending}
         onConfirm={() => ending && action.mutate({ id: ending.id, action: "end" }, { onSuccess: () => setEnding(null) })}
+      />
+      <ConfirmDialog
+        open={!!purging}
+        onOpenChange={(o) => !o && setPurging(null)}
+        title={`Delete "${purging?.name}" for good?`}
+        description="MarketFlow's record of this campaign and its results are removed; its leads stay. A campaign running on Google, Meta or TikTok is not touched there. This cannot be undone."
+        confirmLabel="Delete for good"
+        pending={purge.isPending}
+        onConfirm={() => purging && purge.mutate(purging.id)}
       />
     </div>
   );

@@ -76,6 +76,8 @@ export const campaignsApi = {
   update: (id: string, data: Partial<CampaignInput>) => apiClient.put<Campaign>(`/api/v1/campaigns/${id}`, data).then((r) => r.data),
   /** Marks the campaign completed (the API keeps it for reporting). */
   remove: (id: string) => apiClient.delete(`/api/v1/campaigns/${id}`).then(() => undefined),
+  /** Admins only: MarketFlow's campaign record for good (its leads stay, unlinked). */
+  removePermanently: (id: string) => apiClient.delete(`/api/v1/campaigns/${id}/permanent`).then(() => undefined),
   pause: (id: string) => apiClient.post<Campaign>(`/api/v1/campaigns/${id}/pause`).then((r) => r.data),
   resume: (id: string) => apiClient.post<Campaign>(`/api/v1/campaigns/${id}/resume`).then((r) => r.data),
   metrics: (id: string, days = 30) =>
