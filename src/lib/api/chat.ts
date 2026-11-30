@@ -1,4 +1,6 @@
-import { AI_API_URL, aiClient, authorizationHeader, tenantHeaders } from "./client";
+import { aiClient } from "./client";
+import { apiErrorMessage } from "./errors";
+import { marketingOsApi } from "./marketing-os";
 
 /** What marketflow-ai says about an answer before the text arrives (the "meta" event). */
 export interface ChatMeta {
@@ -62,34 +64,6 @@ export function phaseFor(intent?: string): string {
 }
 
 /**
- * The headers for a dashboard chat turn. X-Tenant-ID carries the page's slug:
- * marketflow-ai resolves it to the tenant, checks it against the token, and uses
- * the slug itself for tool lookups.
- */
-function chatHeaders(orgSlug: string, auth: string): Record<string, string> {
-  return { ...tenantHeaders(), "Content-Type": "application/json", Accept: "text/event-stream", Authorization: auth, "X-Tenant-ID": orgSlug };
-}
-
-/** The plain JSON request, used when the stream can't start (axios refreshes an expired token). */
-async function chatPlain(orgSlug: string, turn: ChatTurn, h: ChatHandlers, signal: AbortSignal) {
-  try {
-    const { data } = await aiClient.post<{ session_id: string; result: ChatMeta & { response: string } }>(
-      "/api/v1/chat",
-      { question: turn.question, session_id: turn.sessionId, business_type: turn.businessType, stream: false },
-      { headers: { "X-Tenant-ID": orgSlug }, signal },
-    );
-    h.onMeta?.({ ...data.result, session_id: data.session_id });
-    h.onText(data.result.response ?? "");
-    if (data.result.review_notes?.length) h.onReview?.(data.result.review_notes);
-  } catch (e) {
-    const err = e as { name?: string; response?: { status?: number; data?: { message?: string; error?: string } } };
-    if (err.name === "CanceledError") throw new DOMException("Aborted", "AbortError");
-    const s = err.response?.status;
-    throw new ChatError(err.response?.data?.message || err.response?.data?.error || "The assistant could not answer. Try again.", s);
-  }
-}
-
-/**
  * Erases a conversation's stored history (marketflow-ai 84d29f9: empties and closes
  * the session, 204 even for an unknown id). A failure is ignored; the screen is cleared anyway.
  */
@@ -116,50 +90,22 @@ export function rateTurn(orgSlug: string, sessionId: string, turn: number, helpf
     .then(() => undefined);
 }
 
-/** Sends one question and streams the answer into `h`. Resolves when the answer is complete. */
-export async function streamChat(orgSlug: string, turn: ChatTurn, h: ChatHandlers, signal: AbortSignal): Promise<void> {
-  // A fresh page with the cookie session has no token yet; this waits for the first one.
-  const auth = await authorizationHeader();
-  if (!auth) return chatPlain(orgSlug, turn, h, signal);
-
-  const resp = await fetch(`${AI_API_URL}/api/v1/chat`, {
-    method: "POST",
-    headers: chatHeaders(orgSlug, auth),
-    body: JSON.stringify({ question: turn.question, session_id: turn.sessionId, business_type: turn.businessType, stream: true }),
-    signal,
-  });
-  if (resp.status === 401) return chatPlain(orgSlug, turn, h, signal);
-  if (!resp.ok) {
-    const body = (await resp.json().catch(() => ({}))) as { message?: string; error?: string };
-    throw new ChatError(body.message || body.error || `The assistant could not answer (${resp.status}).`, resp.status);
+/**
+ * One signed-in chat turn through the Marketing team (owner 2026-11-30: every signed-in chat
+ * point asks the team). Vera answers herself when she can, inside the free chat allowance;
+ * work that needs a specialist is charged as team work. The conversation is the page's own
+ * session, so its turn numbers match this page's list for ratings and deletes.
+ */
+export async function teamChat(turn: ChatTurn, h: ChatHandlers & { onProgress?: (label: string) => void }, signal: AbortSignal): Promise<void> {
+  let res;
+  try {
+    res = await marketingOsApi.askStream({ text: turn.question, session_id: turn.sessionId }, (p) => h.onProgress?.(p.label));
+  } catch (e) {
+    const status = (e as { response?: { status?: number } }).response?.status;
+    throw new ChatError(apiErrorMessage(e, "The assistant could not answer. Try again."), status);
   }
-  if (!resp.body) throw new ChatError("The assistant sent an empty reply.");
-
-  const reader = resp.body.getReader();
-  const decoder = new TextDecoder();
-  let buffer = "";
-  let text = "";
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    buffer += decoder.decode(value, { stream: true });
-    const lines = buffer.split("\n");
-    buffer = lines.pop() ?? "";
-    for (const line of lines) {
-      if (!line.startsWith("data: ")) continue;
-      const data = line.slice(6).trim();
-      if (data === "[DONE]") return;
-      let ev: { type?: string; content?: string; data?: ChatMeta; error?: string; notes?: unknown };
-      try {
-        ev = JSON.parse(data);
-      } catch {
-        continue;
-      }
-      if (ev.error) throw new ChatError("The assistant could not answer. Try again.");
-      if (ev.type === "meta" && ev.data) h.onMeta?.(ev.data);
-      else if (ev.type === "delta" && ev.content) h.onText((text += ev.content));
-      else if (ev.type === "replace" && ev.content !== undefined) h.onText((text = ev.content));
-      else if (ev.type === "review" && Array.isArray(ev.notes)) h.onReview?.(ev.notes.filter((n): n is string => typeof n === "string"));
-    }
-  }
+  if (signal.aborted) throw Object.assign(new Error("Stopped"), { name: "AbortError" });
+  if (res.session_id) h.onMeta?.({ session_id: res.session_id });
+  h.onText(res.reply || res.answer || "Your marketing team finished. Open the Marketing team page to see it.");
+  if (res.answer_review_notes?.length) h.onReview?.(res.answer_review_notes);
 }

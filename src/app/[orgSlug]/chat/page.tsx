@@ -12,7 +12,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { BrandMark } from "@/components/landing/brand-mark";
 import { ConfirmDialog, PageHeader, ToneBadge } from "@/components/ui-kit";
 import { useTenantProfile } from "@/hooks/use-tenant-profile";
-import { ChatError, INTENT_LABEL, MAX_QUESTION, clearSession, deleteTurn, phaseFor, rateTurn, streamChat, type ChatMeta } from "@/lib/api/chat";
+import { ChatError, INTENT_LABEL, MAX_QUESTION, clearSession, deleteTurn, phaseFor, rateTurn, teamChat, type ChatMeta } from "@/lib/api/chat";
 
 interface Message {
   id: number;
@@ -27,6 +27,8 @@ interface Message {
   turn?: number;
   /** The rating given to this answer, if any. */
   rating?: "up" | "down";
+  /** What the marketing team is doing on this turn ("Reading your request"), while it works. */
+  progress?: string;
 }
 
 const FLP_PROMPTS = [
@@ -73,7 +75,7 @@ function Answer({ m, onRetry, onDelete, onRate }: { m: Message; onRetry: () => v
               {!m.streaming && <ReviewNotes notes={m.reviewNotes} />}
             </div>
           ) : (
-            <p className="text-muted-foreground" aria-live="polite">{phaseFor(m.meta?.intent)}...</p>
+            <p className="text-muted-foreground" aria-live="polite">{m.progress ?? phaseFor(m.meta?.intent)}...</p>
           )}
         </div>
         {!m.streaming && m.content && !m.error && (
@@ -142,14 +144,17 @@ export default function ChatPage() {
     const controller = new AbortController();
     abortRef.current = controller;
     try {
-      await streamChat(
-        orgSlug,
+      // Every signed-in chat goes through the Marketing team (owner 2026-11-30): Vera answers
+      // herself when she can (inside the free chat allowance) and brings in a specialist when
+      // the request needs one. The page's own session keeps this page's turn numbers.
+      await teamChat(
         { question, sessionId: sessionRef.current, businessType },
         {
           onMeta: (meta) => {
             if (meta.session_id) sessionRef.current = meta.session_id;
             patch(aid, { meta });
           },
+          onProgress: (progress) => patch(aid, { progress }),
           onText: (content) => patch(aid, { content }),
           onReview: (reviewNotes) => patch(aid, { reviewNotes }),
         },

@@ -300,6 +300,10 @@ export interface AskResponse {
   /** Marketing-law notes on answer (advice; marketflow-ai f55bd72). */
   answer_review_notes?: string[];
   credits_charged: number;
+  /** The conversation the turn was kept in; send it back to continue (marketflow-ai team memory). */
+  session_id?: string;
+  /** The turn in plain words for a chat view. */
+  reply?: string;
 }
 
 /** What make-media made in Studio from an approved turn (marketflow-ai /os/make-media). */
@@ -376,6 +380,8 @@ type AskBody = {
   playbook?: string;
   /** The "Set up my team" button: the turn is the team setup (free the first time, even with no credits). */
   team_setup?: boolean;
+  /** Continue this conversation; empty continues the user's own conversation with the team. */
+  session_id?: string;
 };
 
 /** What the "Set up my team" button sends; the server routes on team_setup, the text is for the record. */
