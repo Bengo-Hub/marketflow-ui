@@ -1,10 +1,11 @@
 "use client";
 
+import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Check, ExternalLink, RefreshCw, RotateCcw, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { GlassPanel, ToneBadge } from "@/components/ui-kit";
+import { ConfirmDialog, GlassPanel, ToneBadge } from "@/components/ui-kit";
 import type { Tone } from "@/components/ui-kit/status-badge";
 import { apiErrorMessage } from "@/lib/api/errors";
 import { CHANGE_LABEL, mergeChanges, needsOwner, optimiserApi, type OptimiserChange } from "@/lib/api/optimiser";
@@ -27,6 +28,7 @@ const tone = (c: OptimiserChange): Tone =>
  */
 export function OptimiserPanel({ accountId, campaignId }: { accountId: string; campaignId: string }) {
   const qc = useQueryClient();
+  const [replace, setReplace] = useState<OptimiserChange | null>(null);
   const key = ["ads-optimise", accountId, campaignId];
   const q = useQuery({ queryKey: key, queryFn: () => optimiserApi.log({ account_id: accountId, campaign_id: campaignId }) });
   // Account-wide changes (placement exclusions, conversions) carry no campaign; they show here too.
@@ -34,9 +36,8 @@ export function OptimiserPanel({ accountId, campaignId }: { accountId: string; c
   const act = useMutation({
     mutationFn: ({ id, action }: { id: string; action: "undo" | "approve" | "dismiss" }) => optimiserApi.act(id, action),
     onSuccess: (c) => {
-      toast.success(
-        c.status === "undone" ? "Undone" : c.status === "dismissed" ? "Dismissed" : c.status === "manual" ? "This one needs a step in Google Ads" : "Applied",
-      );
+      if (c.status === "manual") toast.warning(c.error || "This one needs a step in Google Ads");
+      else toast.success(c.status === "undone" ? "Undone" : c.status === "dismissed" ? "Dismissed" : "Applied");
       void qc.invalidateQueries({ queryKey: ["ads-optimise", accountId] });
     },
     onError: (e) => toast.error(apiErrorMessage(e, "The platform did not accept it")),
@@ -122,6 +123,11 @@ export function OptimiserPanel({ accountId, campaignId }: { accountId: string; c
               <Check /> Approve
             </Button>
           )}
+          {canManage && c.status === "manual" && c.approve_label && (
+            <Button size="sm" disabled={act.isPending} onClick={() => setReplace(c)}>
+              <Check /> {c.approve_label}
+            </Button>
+          )}
           {canManage && (c.status === "pending" || c.status === "manual" || c.status === "failed") && (
             <Button size="sm" variant="ghost" disabled={act.isPending} onClick={() => act.mutate({ id: c.id, action: "dismiss" })}>
               <X /> Dismiss
@@ -144,7 +150,19 @@ export function OptimiserPanel({ accountId, campaignId }: { accountId: string; c
         ) : undefined
       }
     >
-      {(q.isLoading || account.isLoading) && <div className="h-16 animate-pulse rounded-xl bg-muted/50" />}
+      <ConfirmDialog
+        open={replace !== null}
+        onOpenChange={(open) => !open && setReplace(null)}
+        title="Create a new asset group?"
+        description="MarketFlow makes a new asset group in this campaign that opens your lead page, with the same texts, pictures, videos and signals. Google reviews it first; once Google shows it as Eligible, MarketFlow pauses the old asset group. Undo removes the new group and turns the old one back on."
+        confirmLabel="Create it"
+        variant="default"
+        pending={act.isPending}
+        onConfirm={() => {
+          if (replace) act.mutate({ id: replace.id, action: "approve" }, { onSettled: () => setReplace(null) });
+        }}
+      />
+      {(q.isLoading || account.isLoading) &&<div className="h-16 animate-pulse rounded-xl bg-muted/50" />}
       {q.isError && <p className="text-sm text-destructive">{apiErrorMessage(q.error, "Could not load the improvements")}</p>}
       {q.isSuccess && rows.length === 0 && <p className="text-sm text-muted-foreground">Nothing yet. MarketFlow checks this campaign once a day.</p>}
       {yours.length > 0 && (

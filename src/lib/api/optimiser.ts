@@ -43,6 +43,8 @@ export interface OptimiserChange {
   /** What the owner does in Google Ads, in order (manual steps and refusals only the owner clears). */
   steps?: string[];
   links?: OptimiserLink[];
+  /** What Approve does on a manual step MarketFlow can also do once approved (a new asset group). */
+  approve_label?: string;
 }
 
 export interface OptimiserLog {
