@@ -153,6 +153,13 @@ export const creativeApi = {
   version: (id: string) => apiClient.get<CreativeVersion>(`${base}/versions/${id}`).then((r) => r.data),
   approve: (id: string) => apiClient.post<CreativeVersion>(`${base}/versions/${id}/approve`).then((r) => r.data),
   discard: (id: string) => apiClient.post<CreativeVersion>(`${base}/versions/${id}/discard`).then((r) => r.data),
+  /** Discard and delete forever (owner or admin): the version and its files go now; the ad's last version takes the ad. */
+  discardForever: (id: string) =>
+    apiClient
+      .post<{ status: "deleted"; brief_deleted: boolean; brief_id: string }>(`${base}/versions/${id}/discard`, undefined, { params: { forever: "true" } })
+      .then((r) => r.data),
+  /** Deletes an archived ad for good with every version and file (admins). 409 while a campaign or post still uses it. */
+  deleteBrief: (id: string) => apiClient.delete(`${base}/briefs/${id}`).then(() => undefined),
   /** Deletes a never-approved version for good, files included (admins). */
   deleteVersion: (id: string) => apiClient.delete(`${base}/versions/${id}`).then(() => undefined),
   /** Brings back a discarded version while its files are still stored (admins). */

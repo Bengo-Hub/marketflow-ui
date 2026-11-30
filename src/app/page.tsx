@@ -3,13 +3,13 @@ import { AppCanvas } from "@/components/ui-kit";
 import { AuthRedirect } from "@/components/landing/auth-actions";
 import { SiteNav } from "@/components/landing/site-nav";
 import { Hero } from "@/components/landing/hero";
-import { Audiences, Capabilities, Closing, Connects, HowItWorks, SiteFooter } from "@/components/landing/sections";
+import { Audiences, Capabilities, Closing, Connects, GoogleData, HowItWorks, SiteFooter } from "@/components/landing/sections";
 import { Pricing } from "@/components/landing/pricing";
 
 export const metadata: Metadata = {
   title: "MarketFlow: answer every enquiry, follow up every lead",
   description:
-    "Your public page, lead forms, chat, follow-ups and sales pipeline in one place. MarketFlow is the marketing and CRM workspace by Codevertex.",
+    "Your public page, lead forms, chat, follow-ups, ad videos, posting, paid ads and sales pipeline in one place. MarketFlow is the marketing and CRM workspace by Codevertex Africa.",
 };
 
 export default function LandingPage() {
@@ -24,6 +24,7 @@ export default function LandingPage() {
         <HowItWorks />
         <Audiences />
         <Connects />
+        <GoogleData />
         <Pricing />
         <Closing />
       </main>

@@ -6,13 +6,14 @@ import { Check, Clapperboard, Film, LoaderCircle, Pencil, Play, RefreshCw, Rocke
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { ConfirmDialog, Field, GlassPanel, ToneBadge } from "@/components/ui-kit";
+import { Field, GlassPanel, ToneBadge } from "@/components/ui-kit";
+import { DiscardDialog } from "@/components/studio/discard-dialog";
 import { FacePicker } from "@/components/studio/face-picker";
 import { BoostDialog } from "@/components/studio/boost-dialog";
 import { RunAdsDialog } from "@/components/studio/run-ads-dialog";
 import { BrandImagesRequired } from "@/components/media/brand-images-required";
 import { PublishDialog } from "@/components/studio/publish-dialog";
-import { useApprove, useDiscard } from "@/hooks/use-creative";
+import { useApprove } from "@/hooks/use-creative";
 import { useCanPublish, useIsRestricted } from "@/hooks/use-access";
 import { useSubscription } from "@/hooks/use-subscription";
 import {
@@ -168,7 +169,6 @@ function ScriptReview({ briefId, version }: { briefId: string; version: Creative
   const render = useRenderVideoAd(briefId);
   const shape = aspectClass(version.format);
   const wide = version.format === "1920x1080";
-  const discard = useDiscard(briefId);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const approved = !!parts.storyboard?.approved_at;
   const quote = useVideoAdQuote(version.id, !dirty && (!presenter || approved));
@@ -427,16 +427,7 @@ function ScriptReview({ briefId, version }: { briefId: string; version: Creative
       <Button variant="ghost" size="sm" onClick={() => setConfirmDiscard(true)}>
         <Trash2 /> Discard
       </Button>
-      <ConfirmDialog
-        open={confirmDiscard}
-        onOpenChange={setConfirmDiscard}
-        title="Discard this script?"
-        description="The script and its storyboard are deleted. Credits already spent are not returned."
-        confirmLabel="Discard"
-        variant="danger"
-        pending={discard.isPending}
-        onConfirm={() => discard.mutate(version.id, { onSuccess: () => setConfirmDiscard(false) })}
-      />
+      <DiscardDialog open={confirmDiscard} onOpenChange={setConfirmDiscard} briefId={briefId} versionId={version.id} what="script" />
     </div>
   );
 }
@@ -553,7 +544,6 @@ function Finished({
 }) {
   const video = mainAsset(version);
   const approve = useApprove(briefId);
-  const discard = useDiscard(briefId);
   const revise = useReviseVideoAd(briefId);
   const tenant = useTenantProfile();
   const flpSlug = tenant.data?.business_type === "flp" ? tenant.data.slug : null;
@@ -647,15 +637,13 @@ function Finished({
         />
       )}
       {running && <RunAdsDialog open={running} onOpenChange={setRunning} versionId={version.id} />}
-      <ConfirmDialog
+      <DiscardDialog
         open={confirmDiscard}
         onOpenChange={setConfirmDiscard}
-        title="Discard this video?"
-        description="The video and its scene files are deleted now."
-        confirmLabel="Discard"
-        variant="danger"
-        pending={discard.isPending}
-        onConfirm={() => discard.mutate(version.id, { onSuccess: () => setConfirmDiscard(false) })}
+        briefId={briefId}
+        versionId={version.id}
+        what="video"
+        canDeleteForever={canApprove}
       />
     </div>
   );

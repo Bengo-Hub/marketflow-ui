@@ -9,9 +9,10 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { CapsuleTabs, ConfirmDialog, Field, ToneBadge, humanize, type Tone } from "@/components/ui-kit";
+import { CapsuleTabs, Field, ToneBadge, humanize, type Tone } from "@/components/ui-kit";
+import { DiscardDialog } from "@/components/studio/discard-dialog";
 import { DeleteVersionButton, RestoreVersionButton } from "@/components/studio/delete-version-button";
-import { useApprove, useDiscard, useExtend, useMotion, useRevise, useDownloadAsset } from "@/hooks/use-creative";
+import { useApprove, useExtend, useMotion, useRevise, useDownloadAsset } from "@/hooks/use-creative";
 import { useIsRestricted } from "@/hooks/use-access";
 import { apiErrorMessage } from "@/lib/api/errors";
 import { creativeApi, expiresAt, IN_PROGRESS, mainAsset, STATUS_LABEL, type CreativeVersion, type Tier, type VersionStatus } from "@/lib/api/creative";
@@ -49,7 +50,6 @@ export function VersionCard({
 }) {
   const [open, setOpen] = useState<Open>(null);
   const approve = useApprove(briefId);
-  const discard = useDiscard(briefId);
   const download = useDownloadAsset();
   const extend = useExtend(briefId);
   // The app reviewer only looks at posters: no discard, edits, new posters, share links or extensions.
@@ -187,14 +187,13 @@ export function VersionCard({
         </div>
       </div>
 
-      <ConfirmDialog
+      <DiscardDialog
         open={open === "discard"}
         onOpenChange={(o) => !o && setOpen(null)}
-        title={`Discard version ${v.version_no}?`}
-        description="Its files are deleted within the hour. Credits already used are not returned."
-        confirmLabel="Discard"
-        pending={discard.isPending}
-        onConfirm={() => discard.mutate(v.id, { onSuccess: () => setOpen(null) })}
+        briefId={briefId}
+        versionId={v.id}
+        what={`version ${v.version_no}`}
+        canDeleteForever={canApprove}
       />
 
       <Dialog open={open === "revise"} onOpenChange={(o) => !o && setOpen(null)}>

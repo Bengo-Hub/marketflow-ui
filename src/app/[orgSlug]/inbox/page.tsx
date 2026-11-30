@@ -6,16 +6,29 @@ import { useParams } from "next/navigation";
 import { Check, Eye, EyeOff, Inbox, Mail, MessageCircle, Reply, Trash2, UserPlus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { CapsuleTabs, ConfirmDialog, EmptyState, ErrorState, GlassPanel, PageHeader, ToneBadge, type Tone } from "@/components/ui-kit";
+import type { DataTableColumn } from "@bengo-hub/shared-ui-lib/data-table";
+import {
+  CapsuleTabs,
+  ConfirmDialog,
+  EmptyState,
+  ErrorState,
+  ListDateRange,
+  ListFilterBar,
+  ListSelectFilter,
+  ListTable,
+  PageHeader,
+  ToneBadge,
+  type Tone,
+} from "@/components/ui-kit";
 import { AdminOnly } from "@/components/layout/admin-only";
 import { AutoReplySettings } from "@/components/inbox/auto-reply-settings";
-import { useInbox, useInboxDelete, useInboxHandled, useInboxHide, useInboxPrivateReply, useInboxPromote, useInboxReply } from "@/hooks/use-inbox";
+import { useInboxPage, useInboxDelete, useInboxHandled, useInboxHide, useInboxPrivateReply, useInboxPromote, useInboxReply } from "@/hooks/use-inbox";
 import { useIsRestricted, useMyAccess } from "@/hooks/use-access";
 import { canModerate } from "@/lib/inbox/moderation";
 import { apiErrorMessage } from "@/lib/api/errors";
 import { INTENT_LABEL, MAX_REPLY, type InboxFilter, type InboxItem } from "@/lib/api/inbox";
 
-type View = "buyers" | "open" | "all";
+type Tab = "inbox" | "auto";
 
 const when = new Intl.DateTimeFormat("en-KE", { dateStyle: "medium", timeStyle: "short" });
 
@@ -26,16 +39,41 @@ function tone(it: InboxItem): Tone {
   return "neutral";
 }
 
+const INTENT_OPTIONS = [
+  { value: "buyer", label: "Every buyer question" },
+  ...Object.entries(INTENT_LABEL).map(([value, label]) => ({ value, label })),
+];
+const CHANNEL_OPTIONS = [
+  { value: "facebook", label: "Facebook" },
+  { value: "instagram", label: "Instagram" },
+];
+const KIND_OPTIONS = [
+  { value: "comment", label: "Comments" },
+  { value: "dm", label: "Messages" },
+];
+const HANDLED_OPTIONS = [
+  { value: "false", label: "Not handled" },
+  { value: "true", label: "Handled" },
+];
+
+interface Filters {
+  intent: string;
+  platform: string;
+  kind: string;
+  handled: string;
+  from: string;
+  to: string;
+}
+// Opens on what needs an answer first: buyers not yet handled, as the old first tab did.
+const START: Filters = { intent: "buyer", platform: "", kind: "", handled: "false", from: "", to: "" };
+const EMPTY: Filters = { intent: "", platform: "", kind: "", handled: "", from: "", to: "" };
+
 export default function InboxPage() {
-  const [view, setView] = useState<View>("buyers");
-  const filter = useMemo<InboxFilter>(
-    () => (view === "buyers" ? { intent: "buyer", open: true } : view === "open" ? { open: true } : {}),
-    [view],
-  );
-  const inbox = useInbox(filter);
-  const items = useMemo(() => inbox.data?.pages.flatMap((p) => p.data) ?? [], [inbox.data]);
+  const [tab, setTab] = useState<Tab>("inbox");
   // The app reviewer reads and replies: no automatic-reply settings.
+  // Members see the settings read-only (AdminOnly), as before.
   const restricted = useIsRestricted();
+  const showAuto = !restricted;
 
   return (
     <div className="space-y-6">
@@ -44,43 +82,155 @@ export default function InboxPage() {
         title="Inbox"
         description="Comments and messages on your Facebook Page and Instagram. People asking to buy are marked so you can answer them first."
       />
-      {!restricted && <AdminOnly notice><AutoReplySettings /></AdminOnly>}
-      <CapsuleTabs
-        label="Which messages to show"
-        value={view}
-        onChange={setView}
-        options={[
-          { value: "buyers" as const, label: "Buyers to answer" },
-          { value: "open" as const, label: "Not handled" },
-          { value: "all" as const, label: "Everything" },
-        ]}
-      />
-      {inbox.isError ? (
-        <ErrorState message={apiErrorMessage(inbox.error, "Could not load the inbox.")} onRetry={() => void inbox.refetch()} />
-      ) : inbox.isLoading ? (
-        <p className="text-sm text-muted-foreground">Loading...</p>
-      ) : items.length === 0 ? (
-        <EmptyState
-          icon={<MessageCircle />}
-          title={view === "buyers" ? "No buyers waiting" : "Nothing here yet"}
-          description="New comments and messages show here within a minute of arriving, once your Page and Instagram are connected."
+      {showAuto && (
+        <CapsuleTabs
+          label="Inbox sections"
+          value={tab}
+          onChange={setTab}
+          options={[
+            { value: "inbox" as const, label: "Inbox" },
+            { value: "auto" as const, label: "Automatic replies" },
+          ]}
         />
-      ) : (
-        <GlassPanel bodyClassName="divide-y divide-border p-0">
-          {items.map((it) => (
-            <Row key={it.id} item={it} />
-          ))}
-        </GlassPanel>
       )}
-      {inbox.hasNextPage && (
-        <Button variant="outline" disabled={inbox.isFetchingNextPage} onClick={() => void inbox.fetchNextPage()}>
-          {inbox.isFetchingNextPage ? "Loading..." : "Show more"}
-        </Button>
+      {showAuto && tab === "auto" ? (
+        <AdminOnly notice>
+          <AutoReplySettings />
+        </AdminOnly>
+      ) : (
+        <InboxTable />
       )}
     </div>
   );
 }
 
+function InboxTable() {
+  const [f, setF] = useState<Filters>(START);
+  // Keyset paging: cursors[i] opens page i + 1 (page 1 has none).
+  const [cursors, setCursors] = useState<(string | undefined)[]>([undefined]);
+  const [page, setPage] = useState(1);
+  const set = (patch: Partial<Filters>) => {
+    setF((cur) => ({ ...cur, ...patch }));
+    setCursors([undefined]);
+    setPage(1);
+  };
+  const filter = useMemo<InboxFilter>(
+    () => ({
+      intent: f.intent || undefined,
+      platform: (f.platform || undefined) as InboxFilter["platform"],
+      kind: (f.kind || undefined) as InboxFilter["kind"],
+      handled: f.handled === "" ? undefined : f.handled === "true",
+      from: f.from || undefined,
+      to: f.to || undefined,
+    }),
+    [f],
+  );
+  const inbox = useInboxPage(filter, cursors[page - 1]);
+  const rows = inbox.data?.data ?? [];
+  const known = inbox.data?.has_more ? page + 1 : page;
+  const goTo = (p: number) => {
+    if (p > page && !inbox.data?.next_cursor) return;
+    if (p > page && inbox.data?.next_cursor) {
+      const next = inbox.data.next_cursor;
+      setCursors((c) => {
+        const copy = c.slice(0, page);
+        copy[page] = next;
+        return copy;
+      });
+    }
+    // Forward goes one page at a time: only the next page's cursor is known.
+    if (p > page) setPage(page + 1);
+    else if (p >= 1) setPage(p);
+  };
+  const active = JSON.stringify(f) !== JSON.stringify(EMPTY);
+
+  const columns: DataTableColumn<InboxItem>[] = [
+    {
+      key: "sender",
+      header: "From",
+      primary: true,
+      accessor: (it) => it.sender_name || "Someone",
+      render: (it) => <span className="font-medium">{it.sender_name || "Someone"}</span>,
+    },
+    {
+      key: "text",
+      header: "Message",
+      accessor: (it) => it.text,
+      render: (it) => <span className="line-clamp-2 max-w-md text-sm">{it.text}</span>,
+    },
+    {
+      key: "channel",
+      header: "Channel",
+      hideBelow: "md",
+      accessor: (it) => `${it.platform === "instagram" ? "Instagram" : "Facebook"} ${it.kind === "dm" ? "message" : "comment"}`,
+    },
+    {
+      key: "intent",
+      header: "Intent",
+      accessor: (it) => (it.intent ? (INTENT_LABEL[it.intent] ?? it.intent) : ""),
+      render: (it) => (it.intent ? <ToneBadge tone={tone(it)}>{INTENT_LABEL[it.intent] ?? it.intent}</ToneBadge> : null),
+    },
+    {
+      key: "status",
+      header: "Status",
+      accessor: (it) => (it.deleted_at ? "Deleted" : it.handled_at ? "Handled" : it.replied_at ? "Replied" : "Open"),
+      render: (it) => (
+        <span className="flex flex-wrap gap-1">
+          {it.replied_at && <ToneBadge tone="info">Replied</ToneBadge>}
+          {it.handled_at && <ToneBadge tone="neutral">Handled</ToneBadge>}
+          {it.hidden && !it.deleted_at && <ToneBadge tone="warning">Hidden</ToneBadge>}
+          {it.deleted_at && <ToneBadge tone="danger">Deleted</ToneBadge>}
+          {!it.replied_at && !it.handled_at && !it.deleted_at && <ToneBadge tone="primary">Open</ToneBadge>}
+        </span>
+      ),
+    },
+    {
+      key: "at",
+      header: "Arrived",
+      accessor: (it) => it.at,
+      render: (it) => <span className="tabular text-muted-foreground">{when.format(new Date(it.at))}</span>,
+    },
+  ];
+
+  return (
+    <div className="space-y-4">
+      <ListFilterBar active={active} onClear={() => set(EMPTY)}>
+        <ListSelectFilter options={INTENT_OPTIONS} value={f.intent} onChange={(v) => set({ intent: v })} placeholder="Any intent" />
+        <ListSelectFilter options={CHANNEL_OPTIONS} value={f.platform} onChange={(v) => set({ platform: v })} placeholder="Any channel" />
+        <ListSelectFilter options={KIND_OPTIONS} value={f.kind} onChange={(v) => set({ kind: v })} placeholder="Comments and messages" />
+        <ListSelectFilter options={HANDLED_OPTIONS} value={f.handled} onChange={(v) => set({ handled: v })} placeholder="Handled or not" />
+        <ListDateRange from={f.from} to={f.to} onFrom={(v) => set({ from: v })} onTo={(v) => set({ to: v })} />
+      </ListFilterBar>
+      <ListTable<InboxItem>
+        columns={columns}
+        rows={rows}
+        rowKey={(it) => it.id}
+        loading={inbox.isLoading}
+        error={inbox.isError}
+        onRetry={() => void inbox.refetch()}
+        storageKey="mf.inbox.columns"
+        exportFileName="inbox"
+        renderExpanded={(it) => <Row item={it} />}
+        emptyState={
+          inbox.isError ? (
+            <ErrorState message={apiErrorMessage(inbox.error, "Could not load the inbox.")} onRetry={() => void inbox.refetch()} />
+          ) : (
+            <EmptyState
+              icon={<MessageCircle />}
+              title={f.intent === "buyer" && f.handled === "false" ? "No buyers waiting" : "Nothing here"}
+              description="New comments and messages show here within a minute of arriving, once your Page and Instagram are connected. Clear the filters to see everything."
+            />
+          )
+        }
+        page={page}
+        totalPages={Math.max(known, cursors.length)}
+        onPageChange={goTo}
+      />
+    </div>
+  );
+}
+
+/** The actions under an opened row: reply, private message, add to leads, handled, moderation. */
 function Row({ item: it }: { item: InboxItem }) {
   const { orgSlug } = useParams<{ orgSlug: string }>();
   const reply = useInboxReply();

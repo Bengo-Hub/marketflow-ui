@@ -1,4 +1,4 @@
-import { CalendarDays, Globe, KanbanSquare, MessagesSquare, Repeat, UsersRound, Store, Leaf } from "lucide-react";
+import { CalendarDays, Clapperboard, Globe, KanbanSquare, Megaphone, MessagesSquare, Repeat, ShieldCheck, UsersRound, Store, Leaf } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { SignUpButton } from "./auth-actions";
 import { BrandMark } from "./brand-mark";
@@ -36,6 +36,18 @@ const CAPABILITIES = [
     span: "lg:col-span-4",
   },
   {
+    icon: Clapperboard,
+    title: "Ads and videos made from your brief",
+    body: "The Studio writes the script, makes the pictures, voice-over and short video, and posts what you approve to your Facebook Page, Instagram, YouTube channel and TikTok.",
+    span: "lg:col-span-6",
+  },
+  {
+    icon: Megaphone,
+    title: "Paid ads you stay in charge of",
+    body: "Set up and watch Google, Meta and TikTok campaigns from one page. You see the budget check first, nothing spends money without your approval, and every lead is counted back to the ad.",
+    span: "lg:col-span-6",
+  },
+  {
     icon: UsersRound,
     title: "A marketing team on call",
     body: "Ask for a campaign plan, ad copy or a weekly brief. You see the cost before anything runs, and every draft waits for your approval.",
@@ -50,7 +62,7 @@ export function Capabilities() {
         From the first question to the paid invoice
       </h2>
       <p className="mt-3 max-w-2xl text-lg text-muted-foreground">
-        Six jobs that usually live in six different apps, or in a notebook.
+        Eight jobs that usually live in eight different apps, or in a notebook.
       </p>
       <div className="mt-10 grid gap-4 lg:grid-cols-12">
         {CAPABILITIES.map(({ icon: Icon, title, body, span }) => (
@@ -126,7 +138,74 @@ export function Audiences() {
   );
 }
 
-const CONNECTS = ["Facebook and Instagram", "TikTok", "Google Calendar", "WhatsApp", "Email", "SMS", "Codevertex PowerSuite"];
+const CONNECTS = [
+  "Facebook and Instagram",
+  "TikTok",
+  "YouTube",
+  "Google Calendar",
+  "Google Ads",
+  "WhatsApp",
+  "Email",
+  "SMS",
+  "Codevertex PowerSuite",
+];
+
+export const PRIVACY_URL = "https://accounts.codevertexafrica.com/privacy";
+export const TERMS_URL = "https://accounts.codevertexafrica.com/terms-of-service";
+
+/**
+ * What MarketFlow does with Google user data, on the public homepage, as Google's OAuth
+ * verification asks (homepage explains why the app requests user data and links the privacy
+ * policy, support.google.com/cloud/answer/13807376). Keep it in step with the privacy policy
+ * Section 5F scope table and the scopes in marketflow-api.
+ */
+const GOOGLE_USES = [
+  {
+    name: "Google Calendar",
+    body: "Only when you connect your calendar: we read when you are free or busy (not your event details) so your booking page offers only free times, and we add, change or cancel the meetings customers book with you.",
+  },
+  {
+    name: "YouTube",
+    body: "Only when you connect your channel: we upload the videos you approve, put them in the playlists you pick, and let you update or delete the videos MarketFlow posted.",
+  },
+  {
+    name: "Google Ads",
+    body: "Only when you connect your ad account: we create and manage the campaigns you set up or approve, show their results, and report your leads and sales back to Google as conversions without names, emails or phone numbers.",
+  },
+];
+
+export function GoogleData() {
+  return (
+    <section id="google-data" className="scroll-mt-20 mx-auto max-w-6xl px-4 pb-16 sm:px-6 lg:pb-24">
+      <div className="glass rounded-[1.5rem] p-6 sm:p-8">
+        <div className="flex items-center gap-3">
+          <ShieldCheck className="h-6 w-6 text-primary" />
+          <h2 className="font-display text-2xl font-semibold tracking-tight">How MarketFlow uses your Google data</h2>
+        </div>
+        <p className="mt-3 max-w-3xl text-[15px] leading-relaxed text-muted-foreground">
+          Signing in with Google shares only your name, email address and picture. Each Google service below is
+          connected separately, by you, on Google&apos;s own consent screen, and you can disconnect it in MarketFlow or at
+          myaccount.google.com/permissions at any time.
+        </p>
+        <ul className="mt-6 grid gap-4 md:grid-cols-3">
+          {GOOGLE_USES.map((g) => (
+            <li key={g.name}>
+              <h3 className="font-display text-lg font-semibold">{g.name}</h3>
+              <p className="mt-1.5 text-[15px] leading-relaxed text-muted-foreground">{g.body}</p>
+            </li>
+          ))}
+        </ul>
+        <p className="mt-6 max-w-3xl text-[15px] leading-relaxed text-muted-foreground">
+          We use Google data only for the features you see, never sell it, never use it for advertising to you
+          and never use it to train general AI models. MarketFlow&apos;s use of information received from Google APIs
+          follows the Google API Services User Data Policy, including the Limited Use requirements. Read our{" "}
+          <a href={PRIVACY_URL} className="font-medium text-primary underline underline-offset-4">Privacy Policy</a> and{" "}
+          <a href={TERMS_URL} className="font-medium text-primary underline underline-offset-4">Terms of Service</a>.
+        </p>
+      </div>
+    </section>
+  );
+}
 
 export function Connects() {
   return (
@@ -171,7 +250,11 @@ export function SiteFooter() {
           <span>by</span>
           <a href="https://codevertexafrica.com" className="font-medium text-foreground hover:text-primary">Codevertex Africa</a>
         </div>
-        <p>&copy; {new Date().getFullYear()} Codevertex Africa Ltd.</p>
+        <nav aria-label="Policies" className="flex items-center gap-4">
+          <a href={PRIVACY_URL} className="font-medium text-foreground hover:text-primary">Privacy Policy</a>
+          <a href={TERMS_URL} className="font-medium text-foreground hover:text-primary">Terms of Service</a>
+          <span>&copy; {new Date().getFullYear()} Codevertex Africa Ltd.</span>
+        </nav>
       </div>
       <div className="mx-auto max-w-6xl px-4 pb-8 sm:px-6">
         <FooterLegalLinks />

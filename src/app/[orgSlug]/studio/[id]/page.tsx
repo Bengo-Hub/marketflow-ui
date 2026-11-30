@@ -9,6 +9,7 @@ import { useTenantProfile } from "@/hooks/use-tenant-profile";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { CapsuleTabs, EmptyState, ErrorState, GlassPanel, PageHeader, ToneBadge } from "@/components/ui-kit";
 import { PosterForm } from "@/components/studio/poster-form";
+import { DeleteBriefButton } from "@/components/studio/delete-brief-button";
 import { PPBApprovalCard } from "@/components/studio/ppb-approval-card";
 import { VersionCard } from "@/components/studio/version-card";
 import { VideoAdCard } from "@/components/studio/video-ad-card";
@@ -102,6 +103,7 @@ export default function AdPage() {
                 {archived ? <ArchiveRestore /> : <Archive />} {archived ? "Restore" : "Archive"}
               </Button>
             )}
+            {archived && !restricted && <DeleteBriefButton briefId={b.id} title={b.title} />}
           </>
         }
       />

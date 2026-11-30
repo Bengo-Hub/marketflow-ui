@@ -135,6 +135,33 @@ export const useMakePoster = (briefId: string) =>
   useVersionAction(briefId, (d: VersionInput) => creativeApi.makePoster(briefId, d), "Poster started. It takes about a minute.", "Could not start the poster");
 export const useApprove = (briefId: string) => useVersionAction(briefId, creativeApi.approve, "Approved. The files are kept.", "Could not approve");
 export const useDiscard = (briefId: string) => useVersionAction(briefId, creativeApi.discard, "Discarded", "Could not discard");
+/** Discard and delete forever: when it was the ad's last version the ad is gone too, so the list refreshes. */
+export function useDiscardForever(briefId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: creativeApi.discardForever,
+    onSuccess: (r) => {
+      toast.success(r.brief_deleted ? "Deleted for good, with the ad it belonged to." : "Deleted for good.");
+      void qc.invalidateQueries({ queryKey: ["creative-brief", briefId] });
+      void qc.invalidateQueries({ queryKey: ["creative-briefs"] });
+    },
+    onError: (e) => toast.error(apiErrorMessage(e, "Could not delete it")),
+  });
+}
+
+/** Deletes an archived ad for good (admins). */
+export function useDeleteBrief() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: creativeApi.deleteBrief,
+    onSuccess: () => {
+      toast.success("The ad and all its files are deleted for good.");
+      void qc.invalidateQueries({ queryKey: ["creative-briefs"] });
+    },
+    onError: (e) => toast.error(apiErrorMessage(e, "Could not delete the ad")),
+  });
+}
+
 export const useDeleteVersion = (briefId: string) =>
   useVersionAction(briefId, creativeApi.deleteVersion, "Deleted for good.", "Could not delete it");
 export const useRestoreVersion = (briefId: string) =>

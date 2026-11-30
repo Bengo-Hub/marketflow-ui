@@ -48,14 +48,36 @@ export interface InboxPage {
 
 export interface InboxFilter {
   kind?: InboxKind;
+  /** An intent tag, or "buyer" for every buyer_* tag. */
   intent?: string;
+  /** Only items not yet handled (same as handled: false). */
   open?: boolean;
+  /** true: only handled; false: only not yet handled. */
+  handled?: boolean;
+  platform?: "facebook" | "instagram";
+  /** Arrived on or after / on or before this day (YYYY-MM-DD). */
+  from?: string;
+  to?: string;
 }
+
+export const INBOX_PAGE_SIZE = 25;
 
 export const inboxApi = {
   list: (f: InboxFilter, cursor?: string) =>
     apiClient
-      .get<InboxPage>(base, { params: { kind: f.kind, intent: f.intent, open: f.open ? "true" : undefined, cursor, limit: 30 } })
+      .get<InboxPage>(base, {
+        params: {
+          kind: f.kind,
+          intent: f.intent || undefined,
+          open: f.open ? "true" : undefined,
+          handled: f.handled === undefined ? undefined : String(f.handled),
+          platform: f.platform,
+          from: f.from || undefined,
+          to: f.to || undefined,
+          cursor,
+          limit: INBOX_PAGE_SIZE,
+        },
+      })
       .then((r) => r.data),
   reply: (id: string, text: string) => apiClient.post<InboxItem>(`${base}/${id}/reply`, { text }).then((r) => r.data),
   /** The one private message a comment allows, sent to the commenter's inbox within 7 days. */
