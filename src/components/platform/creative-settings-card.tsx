@@ -181,6 +181,13 @@ export const CREATIVE_SETTINGS: CreativeSetting[] = [
     validate: (v) => (v.trim() && !["true", "false"].includes(v.trim().toLowerCase()) ? "Use true or false." : null),
   },
   {
+    key: "creative.video_intro",
+    label: "Video opening with the brand and theme",
+    hint: "true shows the business name and the ad's theme low on screen for the first 1.8 seconds of every video ad.",
+    fallback: "true",
+    validate: (v) => (v.trim() && !["true", "false"].includes(v.trim().toLowerCase()) ? "Use true or false." : null),
+  },
+  {
     key: "creative.branding",
     label: "Logo in the scenes",
     hint: 'JSON: {"enabled": true, "max_scenes": 3, "kinds": ["establishing", "presenter", "end_card"], "max_width": 0.18}. The real logo is printed on a blank banner or wall panel in up to 3 key scenes, never on product close-ups, and only when the self-review passes it.',
