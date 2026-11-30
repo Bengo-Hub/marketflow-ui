@@ -6,12 +6,12 @@ import { apiClient } from "./client";
  * spend are marked so). The API returns one record per change: its current status, and the
  * earlier tries that failed folded under it as attempts (a later success supersedes them).
  */
-export type ChangeStatus = "applied" | "undone" | "failed" | "pending" | "approved" | "dismissed" | "expired" | "manual";
+export type ChangeStatus = "applied" | "undone" | "failed" | "pending" | "approved" | "dismissed" | "expired" | "manual" | "resolved";
 
-/** An earlier try of the same change, newest first. */
+/** An earlier try of the same change, newest first ("checked" is a re-check that changed nothing). */
 export interface OptimiserAttempt {
   at: string;
-  status: ChangeStatus;
+  status: ChangeStatus | "checked";
   error?: string;
 }
 
@@ -45,11 +45,15 @@ export interface OptimiserChange {
   links?: OptimiserLink[];
   /** What Approve does on a manual step MarketFlow can also do once approved (a new asset group). */
   approve_label?: string;
+  /** The issue the record stands for (variants of one change fold into it). */
+  group?: string;
 }
 
 export interface OptimiserLog {
   changes: OptimiserChange[];
   can_manage: boolean;
+  /** When the account was last checked (the owner's Check now or the daily run). */
+  last_checked_at?: string;
 }
 
 const base = "/api/v1/ads-setup";
@@ -60,8 +64,19 @@ export const optimiserApi = {
   act: (id: string, action: "undo" | "approve" | "dismiss") =>
     apiClient.post<OptimiserChange>(`${base}/optimise/${id}/${action}`).then((r) => r.data),
   runNow: (accountId: string) =>
-    apiClient.post<{ ran: boolean; error?: string }>(`${base}/${accountId}/optimise-now`).then((r) => r.data),
+    apiClient.post<{ ran: boolean; checked_at?: string; error?: string }>(`${base}/${accountId}/optimise-now`).then((r) => r.data),
+  /** Try again on one refused change or manual step, now. */
+  retry: (id: string) => apiClient.post<OptimiserChange>(`${base}/optimise/${id}/retry`).then((r) => r.data),
+  /** Deletes a closed change for good (refused, dismissed, manual, fixed). */
+  remove: (id: string) => apiClient.delete<{ deleted: number }>(`${base}/optimise/${id}`).then((r) => r.data),
 };
+
+/** Statuses Try again applies to. */
+export const canRetry = (c: OptimiserChange) => c.status === "failed" || c.status === "manual";
+
+/** Statuses Delete applies to (never a change that can still be undone). */
+export const canDelete = (c: OptimiserChange) =>
+  !c.can_undo && ["failed", "dismissed", "manual", "resolved", "expired", "undone"].includes(c.status);
 
 /** Status words shown on a change. */
 export const CHANGE_LABEL: Record<ChangeStatus, string> = {
@@ -73,6 +88,7 @@ export const CHANGE_LABEL: Record<ChangeStatus, string> = {
   dismissed: "Dismissed",
   expired: "No longer suggested",
   manual: "Step in Google Ads",
+  resolved: "Fixed",
 };
 
 /** A change that needs the owner: an approval, or a step only they can do in Google Ads. */
@@ -85,7 +101,7 @@ export const needsOwner = (c: OptimiserChange) => c.status === "pending" || c.st
 export function mergeChanges(campaign: OptimiserChange[], account: OptimiserChange[]): OptimiserChange[] {
   const byKey = new Map<string, OptimiserChange>();
   for (const c of [...campaign, ...account.filter((x) => !x.campaign_id)]) {
-    const k = c.key || c.id;
+    const k = c.group || c.key || c.id;
     const have = byKey.get(k);
     if (!have || latest(c) > latest(have)) byKey.set(k, c);
   }

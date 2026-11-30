@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { mergeChanges, needsOwner, type OptimiserChange } from "./optimiser";
+import { canDelete, canRetry, mergeChanges, needsOwner, type OptimiserChange } from "./optimiser";
 
 const change = (over: Partial<OptimiserChange>): OptimiserChange => ({
   id: "x",
@@ -25,6 +25,22 @@ describe("mergeChanges", () => {
     ];
     const got = mergeChanges(campaign, account);
     expect(got.map((c) => c.id)).toEqual(["2", "1"]);
+  });
+
+  it("folds records of one issue by group", () => {
+    const got = mergeChanges(
+      [],
+      [change({ id: "a", key: "google_exclusions:app:all", group: "google_exclusions", last_at: "2026-12-01T09:00:00Z" }), change({ id: "b", key: "google_exclusions:app:69500", group: "google_exclusions" })],
+    );
+    expect(got.map((c) => c.id)).toEqual(["a"]);
+  });
+
+  it("offers Try again and Delete only where they apply", () => {
+    expect(canRetry(change({ status: "failed" }))).toBe(true);
+    expect(canRetry(change({ status: "applied" }))).toBe(false);
+    expect(canDelete(change({ status: "dismissed" }))).toBe(true);
+    expect(canDelete(change({ status: "applied", can_undo: true }))).toBe(false);
+    expect(canDelete(change({ status: "pending" }))).toBe(false);
   });
 
   it("puts approvals and manual steps with the owner", () => {

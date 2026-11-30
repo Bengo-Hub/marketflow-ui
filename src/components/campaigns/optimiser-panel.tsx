@@ -3,17 +3,17 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Check, ExternalLink, RefreshCw, RotateCcw, X } from "lucide-react";
+import { Check, ExternalLink, RefreshCw, RotateCcw, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog, GlassPanel, ToneBadge } from "@/components/ui-kit";
 import type { Tone } from "@/components/ui-kit/status-badge";
 import { apiErrorMessage } from "@/lib/api/errors";
-import { CHANGE_LABEL, mergeChanges, needsOwner, optimiserApi, type OptimiserChange } from "@/lib/api/optimiser";
+import { CHANGE_LABEL, canDelete, canRetry, mergeChanges, needsOwner, optimiserApi, type OptimiserChange } from "@/lib/api/optimiser";
 
 const when = new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
 const tone = (c: OptimiserChange): Tone =>
-  c.status === "applied" || c.status === "approved"
+  c.status === "applied" || c.status === "approved" || c.status === "resolved"
     ? "success"
     : c.status === "pending" || c.status === "manual"
       ? "warning"
@@ -46,11 +46,31 @@ export function OptimiserPanel({ accountId, campaignId }: { accountId: string; c
     mutationFn: () => optimiserApi.runNow(accountId),
     onSuccess: (r) => {
       if (r.error) toast.warning(`Checked, with a problem: ${r.error}`);
-      else toast.success("Checked. Free improvements are applied and listed below.");
+      else toast.success("Checked. Earlier refusals were tried again; each one shows what Google said.");
       void qc.invalidateQueries({ queryKey: ["ads-optimise", accountId] });
     },
     onError: (e) => toast.error(apiErrorMessage(e, "Could not check now")),
   });
+  const retry = useMutation({
+    mutationFn: (id: string) => optimiserApi.retry(id),
+    onSuccess: (c) => {
+      if (c.status === "applied") toast.success("Done. Google accepted it this time.");
+      else if (c.status === "resolved") toast.success("Already fixed in Google Ads.");
+      else toast.warning(c.error ? `Still not accepted: ${c.error}` : "Tried again; nothing changed yet.");
+      void qc.invalidateQueries({ queryKey: ["ads-optimise", accountId] });
+    },
+    onError: (e) => toast.error(apiErrorMessage(e, "Could not try again")),
+  });
+  const [deleting, setDeleting] = useState<OptimiserChange | null>(null);
+  const remove = useMutation({
+    mutationFn: (id: string) => optimiserApi.remove(id),
+    onSuccess: () => {
+      toast.success("Deleted");
+      void qc.invalidateQueries({ queryKey: ["ads-optimise", accountId] });
+    },
+    onError: (e) => toast.error(apiErrorMessage(e, "Could not delete it")),
+  });
+  const lastChecked = account.data?.last_checked_at ?? q.data?.last_checked_at;
   const rows = mergeChanges(q.data?.changes ?? [], account.data?.changes ?? []);
   const yours = rows.filter(needsOwner);
   const done = rows.filter((c) => !needsOwner(c));
@@ -103,7 +123,7 @@ export function OptimiserPanel({ accountId, campaignId }: { accountId: string; c
               <ul className="mt-1 space-y-0.5 pl-4">
                 {c.attempts.map((a, i) => (
                   <li key={`${a.at}-${i}`} className="wrap-break-word">
-                    {when.format(new Date(a.at))}: {a.error || CHANGE_LABEL[a.status] || a.status}
+                    {when.format(new Date(a.at))}: {a.error || (a.status === "checked" ? "Checked again" : CHANGE_LABEL[a.status]) || a.status}
                   </li>
                 ))}
               </ul>
@@ -128,9 +148,19 @@ export function OptimiserPanel({ accountId, campaignId }: { accountId: string; c
               <Check /> {c.approve_label}
             </Button>
           )}
+          {canManage && canRetry(c) && (
+            <Button size="sm" variant="outline" disabled={retry.isPending} onClick={() => retry.mutate(c.id)}>
+              <RefreshCw /> Try again
+            </Button>
+          )}
           {canManage && (c.status === "pending" || c.status === "manual" || c.status === "failed") && (
             <Button size="sm" variant="ghost" disabled={act.isPending} onClick={() => act.mutate({ id: c.id, action: "dismiss" })}>
               <X /> Dismiss
+            </Button>
+          )}
+          {canManage && canDelete(c) && (
+            <Button size="sm" variant="ghost" disabled={remove.isPending} onClick={() => setDeleting(c)}>
+              <Trash2 /> Delete
             </Button>
           )}
         </div>
@@ -162,7 +192,19 @@ export function OptimiserPanel({ accountId, campaignId }: { accountId: string; c
           if (replace) act.mutate({ id: replace.id, action: "approve" }, { onSettled: () => setReplace(null) });
         }}
       />
-      {(q.isLoading || account.isLoading) &&<div className="h-16 animate-pulse rounded-xl bg-muted/50" />}
+      <ConfirmDialog
+        open={deleting !== null}
+        onOpenChange={(open) => !open && setDeleting(null)}
+        title="Delete this change for good?"
+        description="It disappears from this list with its earlier tries. Nothing changes in Google Ads."
+        confirmLabel="Delete"
+        pending={remove.isPending}
+        onConfirm={() => {
+          if (deleting) remove.mutate(deleting.id, { onSettled: () => setDeleting(null) });
+        }}
+      />
+      {lastChecked && <p className="mb-2 text-xs text-muted-foreground">Last checked {when.format(new Date(lastChecked))}</p>}
+      {(q.isLoading || account.isLoading) && <div className="h-16 animate-pulse rounded-xl bg-muted/50" />}
       {q.isError && <p className="text-sm text-destructive">{apiErrorMessage(q.error, "Could not load the improvements")}</p>}
       {q.isSuccess && rows.length === 0 && <p className="text-sm text-muted-foreground">Nothing yet. MarketFlow checks this campaign once a day.</p>}
       {yours.length > 0 && (
