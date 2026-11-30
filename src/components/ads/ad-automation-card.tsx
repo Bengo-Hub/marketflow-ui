@@ -1,0 +1,97 @@
+"use client";
+
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { Lock } from "lucide-react";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
+import { GlassPanel } from "@/components/ui-kit";
+import { LockedList, UpgradeLink } from "@/components/billing/plan-notes";
+import { useAdminLocked } from "@/hooks/use-access";
+import { AD_PREFERENCE_DEFAULTS, AD_SWITCHES, adAutomationApi, type AdPreferences } from "@/lib/api/ad-automation";
+import { apiErrorMessage } from "@/lib/api/errors";
+import { lockedFor } from "@/lib/api/plan-limits";
+
+export const adPreferencesKey = ["ads-preferences"] as const;
+
+/**
+ * Ad automation (plan M2): whether pictures Google makes for my campaigns join Brand images after
+ * I approve them or straight away, and the Meta and TikTok automatic creative and audience
+ * switches. A switch my plan leaves out names the plan that adds it and stays off.
+ */
+export function AdAutomationCard() {
+  const qc = useQueryClient();
+  const locked = useAdminLocked();
+  const q = useQuery({ queryKey: adPreferencesKey, queryFn: adAutomationApi.preferences, staleTime: 60_000 });
+  const save = useMutation({
+    mutationFn: (p: Partial<Omit<AdPreferences, "locked">>) => adAutomationApi.save(p),
+    onSuccess: (saved) => {
+      qc.setQueryData(adPreferencesKey, saved);
+      toast.success("Ad automation saved");
+    },
+    onError: (e) => toast.error(apiErrorMessage(e, "Could not save the ad automation settings")),
+  });
+  // The API does not offer this yet.
+  if (q.isSuccess && q.data === null) return null;
+  const p = q.data ?? AD_PREFERENCE_DEFAULTS;
+  const busy = q.isLoading || save.isPending || locked;
+  const shareLock = lockedFor(p.locked, "google_images_share");
+  const shown = new Set(["google_images_share", ...AD_SWITCHES.map((s) => s.key)]);
+
+  return (
+    <GlassPanel title="Ad automation" description="What Google, Meta and TikTok may do with my ads on their own.">
+      {q.isError && <p className="mb-3 text-sm text-destructive">{apiErrorMessage(q.error, "Could not load the ad automation settings")}</p>}
+      <div className="space-y-3">
+        <div className="flex flex-col gap-3 rounded-2xl border border-border bg-background/60 p-4 sm:flex-row sm:items-start sm:justify-between">
+          <div>
+            <p className="text-sm font-medium">Google-made images</p>
+            <p className="text-xs text-muted-foreground">Pictures Google makes for my campaigns can join my Brand images, so my other ads use them too.</p>
+            {shareLock && (
+              <p className="mt-1 flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
+                <Lock className="size-3.5" aria-hidden /> Adding them automatically comes with the {shareLock.plan} plan. <UpgradeLink />
+              </p>
+            )}
+          </div>
+          <Select
+            value={p.google_images_share}
+            disabled={busy}
+            onValueChange={(v) => save.mutate({ google_images_share: v as AdPreferences["google_images_share"] })}
+          >
+            <SelectTrigger className="w-full sm:w-52" aria-label="Google-made images">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="approve">Approve first</SelectItem>
+              <SelectItem value="auto" disabled={!!shareLock}>
+                Add automatically
+              </SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+        {AD_SWITCHES.map((s) => {
+          const lock = lockedFor(p.locked, s.key);
+          return (
+            <div key={s.key} className="flex items-start justify-between gap-4 rounded-2xl border border-border bg-background/60 p-4">
+              <div>
+                <p className="text-sm font-medium">{s.label}</p>
+                <p className="text-xs text-muted-foreground">{s.help}</p>
+                {lock && (
+                  <p className="mt-1 flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
+                    <Lock className="size-3.5" aria-hidden /> Comes with the {lock.plan} plan. <UpgradeLink />
+                  </p>
+                )}
+              </div>
+              <Switch
+                checked={lock ? false : p[s.key]}
+                disabled={busy || !!lock}
+                onCheckedChange={(v: boolean) => save.mutate({ [s.key]: v })}
+                aria-label={s.label}
+              />
+            </div>
+          );
+        })}
+      </div>
+      <LockedList locked={p.locked?.filter((l) => !shown.has(l.feature))} className="mt-3" />
+    </GlassPanel>
+  );
+}

@@ -26,6 +26,10 @@ export interface UploaderImage {
   name?: string;
   width?: number;
   height?: number;
+  /** A short tag on the tile, such as "Made by Google". */
+  tag?: string;
+  /** A second line under the tag, such as the campaign it came from. */
+  tagDetail?: string;
 }
 
 interface Props {
@@ -184,6 +188,12 @@ export function ImageUploader({ images, min, max, limits, onUpload, onDelete, la
         {images.map((img) => (
           <li key={img.id} className="group relative aspect-square overflow-hidden rounded-xl border border-border bg-muted">
             <MediaImage src={img.url} displayWidth={256} alt={img.name || "Brand image"} className="size-full object-cover" />
+            {img.tag && (
+              <span className="absolute inset-x-2 bottom-2 rounded-lg bg-background/90 px-2 py-1 text-xs shadow" title={img.tagDetail ? `${img.tag}: ${img.tagDetail}` : img.tag}>
+                <span className="block font-medium">{img.tag}</span>
+                {img.tagDetail && <span className="block truncate text-muted-foreground">{img.tagDetail}</span>}
+              </span>
+            )}
             <Button
               type="button"
               size="icon"

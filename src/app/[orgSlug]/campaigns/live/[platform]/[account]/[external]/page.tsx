@@ -13,6 +13,7 @@ import { apiErrorMessage } from "@/lib/api/errors";
 import { formatMoney } from "@/lib/api/campaigns";
 import { AD_DAYS, PLATFORM_LABEL, adCampaignsApi } from "@/lib/api/ad-campaigns";
 import { OptimiserPanel } from "@/components/campaigns/optimiser-panel";
+import { GoogleAssetsPanel } from "@/components/campaigns/google-assets-panel";
 
 const num = new Intl.NumberFormat();
 const dayFmt = new Intl.DateTimeFormat(undefined, { weekday: "short", day: "numeric", month: "short" });
@@ -151,6 +152,7 @@ export default function LiveCampaignPage() {
           </div>
 
           {platform === "google" && !restricted && <OptimiserPanel accountId={account} campaignId={ext} />}
+          {platform === "google" && !restricted && <GoogleAssetsPanel accountId={account} campaignId={ext} />}
 
           <GlassPanel title="Day by day">
             {q.data.days.length === 0 ? (

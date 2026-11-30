@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canDelete, canRetry, mergeChanges, needsOwner, type OptimiserChange } from "./optimiser";
+import { approveText, canDelete, canRetry, mediaItem, mergeChanges, needsOwner, type OptimiserChange } from "./optimiser";
 
 const change = (over: Partial<OptimiserChange>): OptimiserChange => ({
   id: "x",
@@ -47,5 +47,20 @@ describe("mergeChanges", () => {
     expect(needsOwner(change({ status: "manual" }))).toBe(true);
     expect(needsOwner(change({ status: "pending" }))).toBe(true);
     expect(needsOwner(change({ status: "failed" }))).toBe(false);
+  });
+});
+
+describe("approveText and mediaItem", () => {
+  it("shows the server's label on Approve, else Approve", () => {
+    expect(approveText(change({ status: "pending", kind: "google_video_upload", approve_label: "Upload 4 videos to my YouTube channel (unlisted)" }))).toBe(
+      "Upload 4 videos to my YouTube channel (unlisted)",
+    );
+    expect(approveText(change({ status: "pending", approve_label: "  " }))).toBe("Approve");
+    expect(approveText(change({ status: "pending" }))).toBe("Approve");
+  });
+
+  it("tells a YouTube video from a picture", () => {
+    expect(mediaItem({ url: "", label: "youtu.be/dQw4w9WgXcQ" })).toEqual({ kind: "video", href: "https://youtu.be/dQw4w9WgXcQ", label: "youtu.be/dQw4w9WgXcQ" });
+    expect(mediaItem({ url: "https://tpc.googlesyndication.com/a.jpg", label: "Square" })).toEqual({ kind: "image", href: "https://tpc.googlesyndication.com/a.jpg", label: "Square" });
   });
 });

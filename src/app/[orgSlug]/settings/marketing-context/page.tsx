@@ -20,6 +20,7 @@ import { ContactProfilesPanel } from "@/components/marketing-os/contact-profiles
 import { BrandFacesPanel } from "@/components/media/brand-faces-panel";
 import { BrandImagesPanel } from "@/components/media/brand-images-panel";
 import { ScreenshotsPanel } from "@/components/media/screenshots-panel";
+import { StorageUsageCard } from "@/components/media/storage-usage-card";
 import { brandFormValues, mergeItems } from "@/lib/brand-form";
 import { AdminOnly } from "@/components/layout/admin-only";
 import { useAdminLocked } from "@/hooks/use-access";
@@ -280,6 +281,8 @@ function BrandForm({ saved, orgSlug }: { saved: BrandContext; orgSlug: string })
       >
         <BrandImagesPanel />
       </GlassPanel>
+
+      <StorageUsageCard />
 
       <GlassPanel
         title="Screenshots of your app"

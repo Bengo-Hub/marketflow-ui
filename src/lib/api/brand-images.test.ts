@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { describeImport, isBrandImagesRequired, screenshotQuery } from "./brand-images";
+import { describeImport, isBrandImagesRequired, madeByTag, screenshotQuery, type BrandImage } from "./brand-images";
+
+describe("madeByTag", () => {
+  const img = (over: Partial<BrandImage>): BrandImage => ({ id: "1", url: "u", content_type: "image/jpeg", width: 1, height: 1, bytes: 1, uploaded_at: "", ...over });
+  it("tags a picture Google made with its campaign", () => {
+    expect(madeByTag(img({ made_by: "google", campaign_name: "Lead page PMax" }))).toEqual({ tag: "Made by Google", tagDetail: "Lead page PMax" });
+    expect(madeByTag(img({ made_by: "google" }))).toEqual({ tag: "Made by Google", tagDetail: undefined });
+    expect(madeByTag(img({}))).toEqual({});
+  });
+});
 
 describe("screenshots", () => {
   it("sends the device and the no customer data statement", () => {

@@ -5,6 +5,7 @@ import { useParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { ListChecks } from "lucide-react";
 import { AdAccountChoiceCard } from "@/components/ads/ad-account-choice";
+import { AdAutomationCard } from "@/components/ads/ad-automation-card";
 import { AccountChecklist } from "@/components/ads/account-checklist";
 import { EmptyState, ErrorState, PageHeader } from "@/components/ui-kit";
 import { adsSetupApi } from "@/lib/api/ads-setup";
@@ -23,6 +24,7 @@ export default function AdsSetupPage() {
         description="What each of your ad accounts needs before ads work well. Start at the top: press the button where there is one, or follow the numbered steps. You see each change before it happens."
       />
       <AdAccountChoiceCard />
+      <AdAutomationCard />
       {q.isLoading &&<div className="glass h-64 animate-pulse rounded-[1.25rem]" aria-busy />}
       {q.isError && <ErrorState message="Could not load your ad accounts." onRetry={() => void q.refetch()} />}
       {q.data?.length === 0 && (

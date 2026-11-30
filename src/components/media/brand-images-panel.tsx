@@ -1,14 +1,18 @@
 "use client";
 
+import { useState } from "react";
 import { useParams } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Globe } from "lucide-react";
 import { toast } from "sonner";
+import { UpgradeLink } from "@/components/billing/plan-notes";
 import { ImageUploader } from "@/components/media/image-uploader";
+import { libraryUsageKey } from "@/components/media/storage-usage-card";
 import { Button } from "@/components/ui/button";
 import { ErrorState } from "@/components/ui-kit";
-import { BRAND_IMAGE_DEFAULTS, brandImagesApi, describeImport, type BrandImageList } from "@/lib/api/brand-images";
+import { BRAND_IMAGE_DEFAULTS, brandImagesApi, describeImport, madeByTag, type BrandImageList } from "@/lib/api/brand-images";
 import { apiErrorMessage } from "@/lib/api/errors";
+import { planRefusal, refusalLine } from "@/lib/api/plan-limits";
 
 export const brandImagesKey = (orgSlug: string) => ["brand-images", orgSlug] as const;
 
@@ -20,6 +24,7 @@ export const brandImagesKey = (orgSlug: string) => ["brand-images", orgSlug] as 
 export function BrandImagesPanel({ onChange }: { onChange?: (count: number) => void }) {
   const { orgSlug } = useParams<{ orgSlug: string }>();
   const qc = useQueryClient();
+  const [limitHit, setLimitHit] = useState(false);
   const list = useQuery({ queryKey: brandImagesKey(orgSlug), queryFn: brandImagesApi.list, refetchInterval: 10 * 60 * 1000 });
   const key = brandImagesKey(orgSlug);
   // Reload the list after a change. Several uploads finish close together: fetchQuery would join a
@@ -30,6 +35,7 @@ export function BrandImagesPanel({ onChange }: { onChange?: (count: number) => v
     const next = qc.getQueryData<BrandImageList>(key);
     if (next) onChange?.(next.images.length);
     void qc.invalidateQueries({ queryKey: ["onboarding"] });
+    void qc.invalidateQueries({ queryKey: libraryUsageKey });
   };
   const upload = useMutation({
     mutationFn: ({ file, name }: { file: Blob; name: string }) => brandImagesApi.upload(file, name),
@@ -72,21 +78,33 @@ export function BrandImagesPanel({ onChange }: { onChange?: (count: number) => v
       )}
     <ImageUploader
       label="Brand images"
-      images={d.images}
+      images={d.images.map((img) => ({ ...img, ...madeByTag(img) }))}
       min={d.min}
       max={d.max}
       limits={{ maxBytes: d.max_bytes, minShortSide: d.min_short_side }}
-      onUpload={(file, name) =>
-        upload.mutateAsync({ file, name }).catch((e) => {
+      onUpload={(file, name) => {
+        setLimitHit(false);
+        return upload.mutateAsync({ file, name }).catch((e) => {
+          // The plan's file or space limit: its message and what a higher plan keeps.
+          const r = planRefusal(e);
+          if (r?.code === "limit_reached") {
+            setLimitHit(true);
+            throw new Error(refusalLine(r));
+          }
           throw new Error(apiErrorMessage(e, "The upload failed. Try again."));
-        })
-      }
+        });
+      }}
       onDelete={(id) =>
         remove.mutateAsync(id).catch((e) => {
           throw new Error(apiErrorMessage(e, "Could not delete the picture."));
         })
       }
     />
+      {limitHit && (
+        <p className="text-sm">
+          <UpgradeLink>See plans that keep more files</UpgradeLink>
+        </p>
+      )}
     </div>
   );
 }

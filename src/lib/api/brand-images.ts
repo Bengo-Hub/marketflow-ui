@@ -18,6 +18,16 @@ export interface BrandImage {
   kind?: string;
   /** The device a screenshot is for; empty goes by its shape. */
   device?: string;
+  /** "google" on a picture Google made for one of the business's campaigns. */
+  made_by?: string;
+  campaign_name?: string;
+  campaign_id?: string;
+}
+
+/** The tag on a picture Google made, with the campaign it came from. */
+export function madeByTag(img: BrandImage): { tag?: string; tagDetail?: string } {
+  if (img.made_by !== "google") return {};
+  return { tag: "Made by Google", tagDetail: img.campaign_name || undefined };
 }
 
 /** Devices a screenshot can be shown on; "auto" lets its shape decide. */

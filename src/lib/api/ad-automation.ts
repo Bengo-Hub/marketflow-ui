@@ -1,0 +1,66 @@
+import { apiClient } from "./client";
+import type { LockedFeature, Usage } from "./plan-limits";
+
+/**
+ * What the ad platforms may do on their own (plan M2): whether Google-made images join Brand
+ * images after an approval or straight away, and the Meta and TikTok automatic creative and
+ * audience switches. GET and PUT /api/v1/ads-setup/preferences; PUT takes any subset.
+ */
+export interface AdPreferences {
+  google_images_share: "approve" | "auto";
+  meta_advantage_creative: boolean;
+  meta_advantage_audience: boolean;
+  tiktok_smart_creative: boolean;
+  tiktok_smart_targeting: boolean;
+  locked?: LockedFeature[];
+}
+
+export type AdSwitch = "meta_advantage_creative" | "meta_advantage_audience" | "tiktok_smart_creative" | "tiktok_smart_targeting";
+
+/** The switches in the order shown, with their names. */
+export const AD_SWITCHES: { key: AdSwitch; label: string; help: string }[] = [
+  { key: "meta_advantage_creative", label: "Meta Advantage+ creative", help: "Meta may adjust my pictures and texts to suit each person, such as brightness, crops and short text variants." },
+  { key: "meta_advantage_audience", label: "Meta Advantage+ audience", help: "Meta may show my ads beyond the audience I set when it expects better results." },
+  { key: "tiktok_smart_creative", label: "TikTok Smart Creative", help: "TikTok may mix my videos, texts and music into new versions of the ad." },
+  { key: "tiktok_smart_targeting", label: "TikTok smart targeting", help: "TikTok may widen who sees my ads beyond the audience I set." },
+];
+
+export const AD_PREFERENCE_DEFAULTS: AdPreferences = {
+  google_images_share: "approve",
+  meta_advantage_creative: true,
+  meta_advantage_audience: true,
+  tiktok_smart_creative: true,
+  tiktok_smart_targeting: true,
+};
+
+/** GET /api/v1/library/usage: the business's files against its plan. */
+export interface LibraryUsage {
+  files: Usage;
+  megabytes: Usage;
+  uploads_today: Usage;
+  plan?: string;
+  upgrade_hint?: string;
+}
+
+/** Fills a partial or missing answer so the screen never reads an undefined field. */
+const withDefaults = (p: Partial<AdPreferences> | undefined): AdPreferences => ({ ...AD_PREFERENCE_DEFAULTS, ...(p ?? {}), locked: p?.locked ?? [] });
+
+/** Null when the API does not offer this yet (404). */
+const orNull = (e: { response?: { status?: number } }) => {
+  if (e?.response?.status === 404) return null;
+  throw e;
+};
+
+export const adAutomationApi = {
+  preferences: () =>
+    apiClient
+      .get<AdPreferences>("/api/v1/ads-setup/preferences")
+      .then((r) => withDefaults(r.data))
+      .catch(orNull),
+  save: (p: Partial<Omit<AdPreferences, "locked">>) => apiClient.put<AdPreferences>("/api/v1/ads-setup/preferences", p).then((r) => withDefaults(r.data)),
+  usage: () =>
+    apiClient
+      .get<LibraryUsage>("/api/v1/library/usage")
+      .then((r) => r.data)
+      .catch(orNull),
+};

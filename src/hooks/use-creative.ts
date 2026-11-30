@@ -1,9 +1,10 @@
 "use client";
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { apiErrorMessage } from "@/lib/api/errors";
+import { planRefusal, refusalLine, upgradeHref } from "@/lib/api/plan-limits";
 import { saveBlob } from "@/lib/download";
 import {
   creativeApi,
@@ -137,7 +138,29 @@ function useVersionAction<A>(briefId: string, fn: (a: A) => Promise<unknown>, ok
 
 export const useMakePoster = (briefId: string) =>
   useVersionAction(briefId, (d: VersionInput) => creativeApi.makePoster(briefId, d), "Poster started. It takes about a minute.", "Could not start the poster");
-export const useApprove = (briefId: string) => useVersionAction(briefId, creativeApi.approve, "Approved. The files are kept.", "Could not approve");
+/** Approve keeps the files, so the plan's file limit can refuse it: show its hint and the plan page. */
+export function useApprove(briefId: string) {
+  const qc = useQueryClient();
+  const router = useRouter();
+  const { orgSlug } = useParams<{ orgSlug: string }>();
+  return useMutation({
+    mutationFn: creativeApi.approve,
+    onSuccess: () => {
+      toast.success("Approved. The files are kept.");
+      void qc.invalidateQueries({ queryKey: ["creative-brief", briefId] });
+      void qc.invalidateQueries({ queryKey: ["creative-quote"] });
+      void qc.invalidateQueries({ queryKey: ["library-usage"] });
+    },
+    onError: (e) => {
+      const r = planRefusal(e);
+      if (r?.code === "limit_reached") {
+        toast.error(refusalLine(r), { action: { label: "See plans", onClick: () => router.push(upgradeHref(orgSlug)) } });
+        return;
+      }
+      toast.error(apiErrorMessage(e, "Could not approve"));
+    },
+  });
+}
 export const useDiscard = (briefId: string) => useVersionAction(briefId, creativeApi.discard, "Discarded", "Could not discard");
 /** Discard and delete forever: when it was the ad's last version the ad is gone too, so the list refreshes. */
 export function useDiscardForever(briefId: string) {

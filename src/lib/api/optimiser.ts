@@ -1,4 +1,5 @@
 import { apiClient } from "./client";
+import type { LockedFeature } from "./plan-limits";
 
 /**
  * The auto-optimiser (marketflow-api adsetup/auto.go, owner 2026-11-30): free improvements MarketFlow
@@ -47,6 +48,14 @@ export interface OptimiserChange {
   approve_label?: string;
   /** The issue the record stands for (variants of one change fold into it). */
   group?: string;
+  /** Pictures or videos the change is about (Google-made images, videos to upload). */
+  media?: OptimiserMedia[];
+}
+
+/** A picture (url) or a YouTube video (label "youtu.be/<id>") shown on a change. */
+export interface OptimiserMedia {
+  url: string;
+  label?: string;
 }
 
 export interface OptimiserLog {
@@ -54,6 +63,19 @@ export interface OptimiserLog {
   can_manage: boolean;
   /** When the account was last checked (the owner's Check now or the daily run). */
   last_checked_at?: string;
+  /** What a higher plan adds to the optimiser. */
+  locked?: LockedFeature[];
+}
+
+/** The text on a change's Approve button: the server's label when it gives one. */
+export const approveText = (c: OptimiserChange) => c.approve_label?.trim() || "Approve";
+
+/** A media item as a thumbnail (an image) or a YouTube link. */
+export function mediaItem(m: OptimiserMedia): { kind: "image" | "video"; href: string; label: string } {
+  const label = m.label ?? "";
+  const yt = /^youtu\.be\/([\w-]+)$/.exec(label.trim());
+  if (yt) return { kind: "video", href: `https://youtu.be/${yt[1]}`, label: label.trim() };
+  return { kind: "image", href: m.url, label };
 }
 
 const base = "/api/v1/ads-setup";

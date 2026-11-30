@@ -7,8 +7,10 @@ import { Check, ExternalLink, RefreshCw, RotateCcw, Trash2, X } from "lucide-rea
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog, GlassPanel, ToneBadge } from "@/components/ui-kit";
 import type { Tone } from "@/components/ui-kit/status-badge";
+import { LockedList, RefusalNote } from "@/components/billing/plan-notes";
 import { apiErrorMessage } from "@/lib/api/errors";
-import { CHANGE_LABEL, canDelete, canRetry, mergeChanges, needsOwner, optimiserApi, type OptimiserChange } from "@/lib/api/optimiser";
+import { CHANGE_LABEL, approveText, canDelete, canRetry, mediaItem, mergeChanges, needsOwner, optimiserApi, type OptimiserChange } from "@/lib/api/optimiser";
+import { checkNowRefusal, planRefusal, type PlanRefusal } from "@/lib/api/plan-limits";
 
 const when = new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
@@ -29,27 +31,43 @@ const tone = (c: OptimiserChange): Tone =>
 export function OptimiserPanel({ accountId, campaignId }: { accountId: string; campaignId: string }) {
   const qc = useQueryClient();
   const [replace, setReplace] = useState<OptimiserChange | null>(null);
+  // A plan refusal (a storage limit on Approve, or Check now outside the plan) stays on the panel
+  // with the upgrade link until the next action.
+  const [refusal, setRefusal] = useState<PlanRefusal | null>(null);
   const key = ["ads-optimise", accountId, campaignId];
   const q = useQuery({ queryKey: key, queryFn: () => optimiserApi.log({ account_id: accountId, campaign_id: campaignId }) });
   // Account-wide changes (placement exclusions, conversions) carry no campaign; they show here too.
   const account = useQuery({ queryKey: ["ads-optimise", accountId], queryFn: () => optimiserApi.log({ account_id: accountId }) });
   const act = useMutation({
     mutationFn: ({ id, action }: { id: string; action: "undo" | "approve" | "dismiss" }) => optimiserApi.act(id, action),
+    onMutate: () => setRefusal(null),
     onSuccess: (c) => {
       if (c.status === "manual") toast.warning(c.error || "This one needs a step in Google Ads");
       else toast.success(c.status === "undone" ? "Undone" : c.status === "dismissed" ? "Dismissed" : "Applied");
       void qc.invalidateQueries({ queryKey: ["ads-optimise", accountId] });
+      void qc.invalidateQueries({ queryKey: ["google-assets", accountId] });
+      // Google-made images go to Brand images, and Undo takes them out again.
+      if (c.kind === "google_images_share") void qc.invalidateQueries({ queryKey: ["brand-images"] });
     },
-    onError: (e) => toast.error(apiErrorMessage(e, "The platform did not accept it")),
+    onError: (e) => {
+      const r = planRefusal(e);
+      if (r) setRefusal(r);
+      else toast.error(apiErrorMessage(e, "The platform did not accept it"));
+    },
   });
   const run = useMutation({
     mutationFn: () => optimiserApi.runNow(accountId),
+    onMutate: () => setRefusal(null),
     onSuccess: (r) => {
       if (r.error) toast.warning(`Checked, with a problem: ${r.error}`);
       else toast.success("Checked. Earlier refusals were tried again; each one shows what Google said.");
       void qc.invalidateQueries({ queryKey: ["ads-optimise", accountId] });
     },
-    onError: (e) => toast.error(apiErrorMessage(e, "Could not check now")),
+    onError: (e) => {
+      const r = planRefusal(e);
+      if (r) setRefusal(r.code === "plan_required" ? { ...r, message: checkNowRefusal(r) } : r);
+      else toast.error(apiErrorMessage(e, "Could not check now"));
+    },
   });
   const retry = useMutation({
     mutationFn: (id: string) => optimiserApi.retry(id),
@@ -86,6 +104,33 @@ export function OptimiserPanel({ accountId, campaignId }: { accountId: string; c
               {c.points.slice(0, 12).map((p) => (
                 <li key={p} className="wrap-break-word">{p}</li>
               ))}
+            </ul>
+          )}
+          {c.media && c.media.length > 0 && (
+            <ul className="mt-2 flex flex-wrap gap-1.5" aria-label="Pictures and videos">
+              {c.media.slice(0, 12).map((m, i) => {
+                const it = mediaItem(m);
+                return (
+                  <li key={`${m.url}-${i}`}>
+                    {it.kind === "video" ? (
+                      <a
+                        href={it.href}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-border px-2 text-xs font-medium hover:bg-muted"
+                      >
+                        {it.label} <ExternalLink className="size-3.5" aria-hidden />
+                      </a>
+                    ) : (
+                      <a href={it.href} target="_blank" rel="noopener noreferrer" title={it.label || undefined}>
+                        {/* A picture Google made or one of ours, at its own address. */}
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src={it.href} alt={it.label} loading="lazy" className="size-12 rounded-md border border-border object-cover" />
+                      </a>
+                    )}
+                  </li>
+                );
+              })}
             </ul>
           )}
           {c.error && <p className={`mt-1 wrap-break-word ${c.status === "manual" ? "text-foreground" : "text-destructive"}`}>{c.error}</p>}
@@ -140,7 +185,7 @@ export function OptimiserPanel({ accountId, campaignId }: { accountId: string; c
           )}
           {canManage && c.status === "pending" && (
             <Button size="sm" disabled={act.isPending} onClick={() => act.mutate({ id: c.id, action: "approve" })}>
-              <Check /> Approve
+              <Check /> {approveText(c)}
             </Button>
           )}
           {canManage && c.status === "manual" && c.approve_label && (
@@ -204,6 +249,7 @@ export function OptimiserPanel({ accountId, campaignId }: { accountId: string; c
         }}
       />
       {lastChecked && <p className="mb-2 text-xs text-muted-foreground">Last checked {when.format(new Date(lastChecked))}</p>}
+      {refusal && <RefusalNote refusal={refusal} className="mb-3" />}
       {(q.isLoading || account.isLoading) && <div className="h-16 animate-pulse rounded-xl bg-muted/50" />}
       {q.isError && <p className="text-sm text-destructive">{apiErrorMessage(q.error, "Could not load the improvements")}</p>}
       {q.isSuccess && rows.length === 0 && <p className="text-sm text-muted-foreground">Nothing yet. MarketFlow checks this campaign once a day.</p>}
@@ -219,6 +265,7 @@ export function OptimiserPanel({ accountId, campaignId }: { accountId: string; c
           <ul className="space-y-2">{done.map(item)}</ul>
         </div>
       )}
+      <LockedList locked={q.data?.locked ?? account.data?.locked} className="mt-4" />
     </GlassPanel>
   );
 }
