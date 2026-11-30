@@ -5,7 +5,7 @@ import { useParams } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Check, Compass, Database, MessageSquareText, Plus, Trash2 } from "lucide-react";
-import { apiError, marketingOsApi, type BrandContext, type ReferenceAd, type ReferencePlatform } from "@/lib/api/marketing-os";
+import { apiError, marketingOsApi, type BrandContext, type BrandSuggestion, type ReferenceAd, type ReferencePlatform } from "@/lib/api/marketing-os";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -40,7 +40,7 @@ const LISTS: { key: ListKey; label: string; help: string; placeholder: string }[
   { key: "learnings", label: "What has worked before", help: "The team adds lessons here over time; you can edit them.", placeholder: "Swahili hooks beat English hooks on TikTok" },
 ];
 
-const EMPTY: BrandContext = { positioning: "", audience: [], offers: [], proof: [], voice: "", voice_examples: [], banned_claims: [], learnings: [] };
+const EMPTY: BrandContext = { positioning: "", audience: [], offers: [], proof: [], objections: [], voice: "", voice_examples: [], banned_claims: [], learnings: [] };
 
 const SOURCE_LABEL: Record<string, string> = {
   profile: "your profile",
@@ -52,6 +52,7 @@ const SOURCE_LABEL: Record<string, string> = {
 function normalise(bc?: Partial<BrandContext> | null): BrandContext {
   const b = { ...EMPTY, ...(bc ?? {}) };
   for (const l of LISTS) b[l.key] = b[l.key] ?? [];
+  b.objections = b.objections ?? [];
   return b;
 }
 
@@ -186,6 +187,8 @@ function BrandForm({ saved, orgSlug }: { saved: BrandContext; orgSlug: string })
         />
       )}
 
+      <BrandSuggestionsPanel orgSlug={orgSlug} dirty={dirty} locked={locked} />
+
       {missing.length > 0 && (
         <p className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
           Still missing: {missing.map((m) => <ToneBadge key={m} tone="warning">{m}</ToneBadge>)}
@@ -248,6 +251,19 @@ function BrandForm({ saved, orgSlug }: { saved: BrandContext; orgSlug: string })
             <ListEditor label={l.label.toLowerCase()} value={form[l.key]} placeholder={l.placeholder} onChange={(v) => setForm({ ...form, [l.key]: v })} />
           </GlassPanel>
         ))}
+        <GlassPanel
+          title="Worries buyers have, and your answer"
+          description="What stops a customer from buying and how you answer it. The weekly market research suggests some for you to approve."
+          className="min-w-0"
+        >
+          <ListEditor
+            label="worries and answers"
+            value={form.objections ?? []}
+            maxItems={20}
+            placeholder="Worried about late delivery? We confirm a delivery time on WhatsApp."
+            onChange={(v) => setForm({ ...form, objections: v })}
+          />
+        </GlassPanel>
       </div>
 
       <GlassPanel title="People in your videos" description="Video ads give their actors names. Choose which names fit your business; saved with the rest of this page.">
@@ -593,6 +609,61 @@ function CompetitorsPanel({ saved, orgSlug }: { saved: string[]; orgSlug: string
           {save.isPending ? "Saving..." : "Save competitors"}
         </Button>
       </div>
+    </GlassPanel>
+  );
+}
+
+const SUGGESTION_FIELD: Record<BrandSuggestion["field"], string> = {
+  positioning: "Replaces your positioning",
+  offers: "Adds to what you sell",
+  objections: "Adds a buyer worry and your answer",
+  proof: "Adds proof worth collecting",
+};
+
+/**
+ * Brand context edits the weekly market research proposes (marketflow-api brand_suggestions.go).
+ * Approve merges one into the brand context through the normal save; Dismiss drops it for good.
+ */
+function BrandSuggestionsPanel({ orgSlug, dirty, locked }: { orgSlug: string; dirty: boolean; locked: boolean }) {
+  const qc = useQueryClient();
+  const listQ = useQuery({ queryKey: ["os-brand-suggestions", orgSlug], queryFn: marketingOsApi.brandSuggestions });
+  const resolve = useMutation({
+    mutationFn: ({ id, approve }: { id: string; approve: boolean }) =>
+      approve ? marketingOsApi.approveBrandSuggestion(id) : marketingOsApi.dismissBrandSuggestion(id).then(() => null),
+    onSuccess: (next, { approve }) => {
+      if (next) qc.setQueryData(["os-brand-context", orgSlug], next);
+      void qc.invalidateQueries({ queryKey: ["os-brand-suggestions", orgSlug] });
+      toast.success(approve ? "Added to your brand context" : "Suggestion dismissed");
+    },
+    onError: (e) => toast.error(apiError(e, "Could not update the suggestion")),
+  });
+  const list = listQ.data ?? [];
+  if (list.length === 0) return null;
+  return (
+    <GlassPanel
+      title="Suggestions from your market research"
+      description="Each week we compare what competitors' longest running ads and customer reviews show with your brand context. Only ideas you do not have yet appear here."
+    >
+      {dirty && <p className="mb-3 text-sm text-muted-foreground">Save or undo your changes first; approving a suggestion saves the brand context.</p>}
+      <ul className="space-y-3">
+        {list.map((s) => (
+          <li key={s.id} className="flex flex-col gap-2 rounded-lg border border-border p-3 sm:flex-row sm:items-start sm:justify-between">
+            <div className="min-w-0">
+              <p className="text-xs font-medium text-muted-foreground">{SUGGESTION_FIELD[s.field] ?? s.field}</p>
+              <p className="text-sm">{s.text}</p>
+              {s.reason && <p className="mt-1 text-xs text-muted-foreground">From: {s.reason}</p>}
+            </div>
+            <div className="flex shrink-0 gap-2">
+              <Button size="sm" disabled={locked || dirty || resolve.isPending} onClick={() => resolve.mutate({ id: s.id, approve: true })}>
+                <Check /> Approve
+              </Button>
+              <Button size="sm" variant="ghost" disabled={locked || resolve.isPending} onClick={() => resolve.mutate({ id: s.id, approve: false })}>
+                Dismiss
+              </Button>
+            </div>
+          </li>
+        ))}
+      </ul>
     </GlassPanel>
   );
 }

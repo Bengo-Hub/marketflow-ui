@@ -46,6 +46,8 @@ export interface BrandContext {
   audience: string[];
   offers: string[];
   proof: string[];
+  /** Buyer worries and how the business answers them; older screens may leave it out. */
+  objections?: string[];
   voice: string;
   voice_examples: string[];
   banned_claims: string[];
@@ -168,6 +170,17 @@ export interface MarketSuggestions {
   at: string;
   themes?: ComplaintTheme[] | null;
   places?: ComplaintReport["places"];
+}
+
+/** A proposed brand context edit from the weekly market research (marketflow-api brand_suggestions.go). */
+export interface BrandSuggestion {
+  id: string;
+  /** positioning replaces it; the others add an item. */
+  field: "positioning" | "offers" | "objections" | "proof";
+  text: string;
+  reason?: string;
+  source?: string;
+  at?: string;
 }
 
 export interface MarketResearch {
@@ -501,6 +514,18 @@ export const marketingOsApi = {
   /** Complaint themes from public reviews of similar businesses. A fresh search costs 1 credit. */
   findComplaints: (query: string) =>
     apiClient.post<ComplaintReport>("/api/v1/tenant/market-research/complaints", { query }, { timeout: 60_000 }).then((r) => r.data),
+  /** Open brand context suggestions from the weekly market research. */
+  brandSuggestions: () =>
+    apiClient
+      .get<{ suggestions: BrandSuggestion[] | null }>("/api/v1/tenant/marketing-context/suggestions")
+      .then((r) => r.data.suggestions ?? []),
+  /** Merges the suggestion into the brand context (through the normal save) and returns it. */
+  approveBrandSuggestion: (id: string) =>
+    apiClient
+      .post<BrandContext>(`/api/v1/tenant/marketing-context/suggestions/${encodeURIComponent(id)}/approve`)
+      .then((r) => r.data),
+  dismissBrandSuggestion: (id: string) =>
+    apiClient.post(`/api/v1/tenant/marketing-context/suggestions/${encodeURIComponent(id)}/dismiss`).then(() => undefined),
   settings: () => apiClient.get<OSSettings>("/api/v1/tenant/os-settings").then((r) => r.data),
   saveSettings: (s: Partial<OSSettings>) => apiClient.put<OSSettings>("/api/v1/tenant/os-settings", s).then((r) => r.data),
 };
