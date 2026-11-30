@@ -35,7 +35,11 @@ export function useBrief(id: string) {
     queryFn: () => creativeApi.brief(id),
     refetchInterval: (q) => {
       const versions = (q.state.data as CreativeBrief | undefined)?.edges?.versions ?? [];
-      return versions.some((v) => IN_PROGRESS.includes(v.status)) ? 4000 : false;
+      const busy = versions.filter((v) => IN_PROGRESS.includes(v.status));
+      if (busy.length === 0) return false;
+      // A video ad renders for minutes and pushes its steps to the API; every 10 seconds is
+      // plenty. A poster is done in seconds. Stops when nothing is in progress or the tab is hidden.
+      return busy.some((v) => v.kind === "video_ad" || v.kind === "video") ? 10_000 : 4000;
     },
   });
 }

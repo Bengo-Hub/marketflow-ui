@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Field, GlassPanel, ToneBadge } from "@/components/ui-kit";
 import { DiscardDialog } from "@/components/studio/discard-dialog";
+import { RenderSteps, renderSteps } from "@/components/studio/render-steps";
 import { FacePicker } from "@/components/studio/face-picker";
 import { BoostDialog } from "@/components/studio/boost-dialog";
 import { RunAdsDialog } from "@/components/studio/run-ads-dialog";
@@ -100,6 +101,7 @@ export function VideoAdCard({
       }
     >
       {busy && <Progress stage={parts.stage} />}
+      {parts.stage === "render" && (busy || version.status === "failed") && <RenderSteps steps={renderSteps(version.metadata)} />}
       {version.error && <p className="mb-3 text-sm text-destructive">{version.error}</p>}
       {version.status === "failed" && parts.stage === "render" && !archived && !restricted && (
         <RetryRender briefId={briefId} versionId={version.id} />
