@@ -39,6 +39,7 @@ export function tiktokProblem(d: TikTokDraft, info: TikTokCreatorInfo | undefine
   if (!d.privacy) return "Choose who can see the TikTok post";
   if (!info.privacy_level_options.includes(d.privacy)) return "This TikTok account cannot use that audience";
   if (d.disclose && !d.brandOrganic && !d.brandContent) return "Say whether the video promotes your brand, a third party, or both";
+  if (d.disclose && d.brandContent && info.unaudited) return "Branded content has to be public, which TikTok allows once it has reviewed MarketFlow. Turn off Branded content";
   if (d.disclose && d.brandContent && d.privacy === "SELF_ONLY") return "Branded content cannot be private. Choose another audience";
   if (!consent) return "Agree to TikTok's terms below to post to TikTok";
   return null;

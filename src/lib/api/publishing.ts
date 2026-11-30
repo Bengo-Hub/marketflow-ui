@@ -106,6 +106,9 @@ export interface TikTokCreatorInfo {
   duet_disabled: boolean;
   stitch_disabled: boolean;
   max_video_post_duration_sec: number;
+  /** TikTok has not reviewed MarketFlow yet: only Only me is offered, note says why. */
+  unaudited?: boolean;
+  note?: string;
 }
 
 export const TIKTOK_PRIVACY_LABEL: Record<TikTokPrivacy, string> = {

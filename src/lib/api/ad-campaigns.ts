@@ -7,6 +7,9 @@ export interface CampaignFix {
   severity: "blocking" | "limiting" | "info" | string;
   title: string;
   fix: string;
+  /** The exact Google Ads page the fix is done on, in this account (opens in a new tab). */
+  link?: string;
+  link_label?: string;
 }
 
 /** One campaign on the unified list (marketflow-api adcampaigns.Row). */

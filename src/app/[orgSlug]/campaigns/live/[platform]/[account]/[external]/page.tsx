@@ -79,6 +79,16 @@ export default function LiveCampaignPage() {
                           <span>
                             <span className="font-medium">{f.title}.</span>{" "}
                             <span className="text-muted-foreground">{f.fix}</span>
+                            {f.link && (
+                              <a
+                                href={f.link}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="ml-1 inline-flex items-center gap-1 font-medium text-primary underline-offset-2 hover:underline"
+                              >
+                                {f.link_label || "Open in Google Ads"} <ExternalLink className="size-3.5" aria-hidden />
+                              </a>
+                            )}
                           </span>
                         </li>
                       ))}
@@ -111,6 +121,9 @@ export default function LiveCampaignPage() {
                   <Link href={`/${orgSlug}/campaigns/${r.campaign_id}`} className="inline-flex h-10 items-center rounded-xl border border-border px-4 text-sm font-medium hover:bg-muted">
                     MarketFlow record
                   </Link>
+                )}
+                {platform === "google" && r.view_url && (
+                  <p className="basis-full text-xs text-muted-foreground">Google lists ads on its public page only once the advertiser is verified.</p>
                 )}
               </div>
             </div>

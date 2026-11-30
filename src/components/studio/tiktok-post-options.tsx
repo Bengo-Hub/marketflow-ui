@@ -79,6 +79,11 @@ export function TikTokPostOptions({
             </option>
           ))}
         </select>
+        {info.unaudited && (
+          <p className="mt-1 text-xs text-muted-foreground">
+            {info.note || "TikTok has not reviewed MarketFlow yet, so posts go out as Only me. Set your TikTok account to private first."}
+          </p>
+        )}
       </Field>
 
       <div className="space-y-1.5">
@@ -109,6 +114,7 @@ export function TikTokPostOptions({
               <Checkbox
                 className="mt-0.5"
                 checked={draft.brandContent}
+                disabled={info.unaudited && !draft.brandContent}
                 onCheckedChange={(on) => set({ brandContent: on === true, privacy: on === true && draft.privacy === "SELF_ONLY" ? "" : draft.privacy })}
               />
               <span>
