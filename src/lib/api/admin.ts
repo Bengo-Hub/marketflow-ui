@@ -82,6 +82,9 @@ export const adminApi = {
     apiClient
       .put<ServiceConfig>(`/api/v1/admin/service-config/tenant/${tenantId}/${encodeURIComponent(key)}`, body)
       .then((r) => r.data),
+  /** Removes a tenant override: the tenant falls back to the platform default. */
+  resetTenantConfig: (tenantId: string, key: string) =>
+    apiClient.delete(`/api/v1/admin/service-config/tenant/${tenantId}/${encodeURIComponent(key)}`).then(() => undefined),
   platformAudit: (params: { event?: string; page?: number; limit?: number }) =>
     apiClient.get<Paginated<AuditEntry>>("/api/v1/admin/audit", { params }).then((r) => r.data),
 };

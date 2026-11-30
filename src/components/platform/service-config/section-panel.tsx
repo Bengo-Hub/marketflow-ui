@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { ChevronDown, Copy, Pencil } from "lucide-react";
+import { ChevronDown, Copy, Pencil, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ToneBadge } from "@/components/ui-kit";
 import { cn } from "@/lib/utils";
@@ -20,6 +20,7 @@ export function SectionPanel({
   onEdit,
   onToggle,
   togglingKey,
+  onReset,
 }: {
   group: ConfigGroup;
   open: boolean;
@@ -31,6 +32,8 @@ export function SectionPanel({
   onEdit: (item: ConfigItem) => void;
   onToggle: (item: ConfigItem) => void;
   togglingKey: string | null;
+  /** Tenant tab only: removes the override (Reset to default). */
+  onReset?: (item: ConfigItem) => void;
 }) {
   const { section, items, overrides } = group;
   const Icon = section.icon;
@@ -94,6 +97,7 @@ export function SectionPanel({
                 platformValue={platformValues.get(item.key)}
                 onEdit={() => onEdit(item)}
                 onToggle={() => onToggle(item)}
+                onReset={onReset && tenantScope && item.source === "override" ? () => onReset(item) : undefined}
                 toggling={togglingKey === item.key}
               />
             ))}
@@ -118,6 +122,7 @@ function SettingRow({
   onEdit,
   onToggle,
   toggling,
+  onReset,
 }: {
   item: ConfigItem;
   tenantScope: boolean;
@@ -125,6 +130,7 @@ function SettingRow({
   onEdit: () => void;
   onToggle: () => void;
   toggling: boolean;
+  onReset?: () => void;
 }) {
   const [revealed, setRevealed] = useState(false);
   const [expanded, setExpanded] = useState(false);
@@ -172,10 +178,15 @@ function SettingRow({
         )}
       </div>
 
-      <div className="absolute right-3 top-3 md:static">
+      <div className="absolute right-3 top-3 flex flex-col gap-1 md:static">
         <Button variant="ghost" size="icon-sm" aria-label={`Edit ${item.label}`} onClick={onEdit}>
           <Pencil />
         </Button>
+        {onReset && (
+          <Button variant="ghost" size="icon-sm" aria-label={`Reset ${item.label} to the platform default`} title="Reset to default" onClick={onReset}>
+            <RotateCcw />
+          </Button>
+        )}
       </div>
 
       {expanded && item.kind === "json" && (

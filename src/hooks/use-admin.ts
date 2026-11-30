@@ -36,6 +36,19 @@ export function useUpsertServiceConfig(tenantId: string | null) {
   });
 }
 
+/** "Reset to default": deletes a tenant override. */
+export function useResetServiceConfig(tenantId: string | null) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (key: string) => (tenantId ? adminApi.resetTenantConfig(tenantId, key) : Promise.reject(new Error("Pick a tenant first"))),
+    onSuccess: () => {
+      toast.success("Back to the platform default");
+      void qc.invalidateQueries({ queryKey: ["admin", "service-config"] });
+    },
+    onError: (e) => toast.error(apiErrorMessage(e, "Could not reset the setting")),
+  });
+}
+
 export function useTenantAudit(event: string, page: number) {
   return useQuery({
     queryKey: ["audit", "tenant", event, page],

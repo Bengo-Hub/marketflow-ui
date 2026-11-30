@@ -6,11 +6,11 @@ import { SearchableCombobox } from "@bengo-hub/shared-ui-lib/combobox";
 import { useDebouncedSearch } from "@bengo-hub/shared-ui-lib/search";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
-import { CapsuleTabs, EmptyState, ErrorState, ListSearchInput, PageHeader } from "@/components/ui-kit";
+import { CapsuleTabs, ConfirmDialog, EmptyState, ErrorState, ListSearchInput, PageHeader } from "@/components/ui-kit";
 import { CREATIVE_SETTINGS } from "@/components/platform/creative-settings-card";
 import { SectionPanel } from "@/components/platform/service-config/section-panel";
 import { SettingDialog, type SettingDraft } from "@/components/platform/service-config/setting-dialog";
-import { useAdminTenants, useServiceConfig, useUpsertServiceConfig } from "@/hooks/use-admin";
+import { useAdminTenants, useResetServiceConfig, useServiceConfig, useUpsertServiceConfig } from "@/hooks/use-admin";
 import { filterGroups, groupSettings, type ConfigItem, type ConfigSection } from "@/lib/service-config-sections";
 import { toggleBool } from "@/lib/service-config-values";
 import { cn } from "@/lib/utils";
@@ -25,6 +25,7 @@ export default function ServiceConfigPage() {
   const [openState, setOpenState] = useState<Record<string, boolean>>({});
   const [overridesOnly, setOverridesOnly] = useState(false);
   const [togglingKey, setTogglingKey] = useState<string | null>(null);
+  const [resetting, setResetting] = useState<ConfigItem | null>(null);
   const [activeId, setActiveId] = useState<string | null>(null);
   const search = useDebouncedSearch();
 
@@ -34,6 +35,7 @@ export default function ServiceConfigPage() {
   // The platform list doubles as "what an override replaces" on the tenant tab (same cached query).
   const platformList = useServiceConfig(null);
   const upsert = useUpsertServiceConfig(activeTenant);
+  const reset = useResetServiceConfig(activeTenant);
   const waitingForTenant = scope === "tenant" && !tenantId;
   const tenantScope = scope === "tenant" && !!tenantId;
   const tenantName = tenantScope ? tenants.data?.find((t) => t.id === tenantId)?.name ?? "this tenant" : undefined;
@@ -232,6 +234,7 @@ export default function ServiceConfigPage() {
                     onEdit={(item) => setDraft({ mode: "edit", item })}
                     onToggle={toggle}
                     togglingKey={togglingKey}
+                    onReset={setResetting}
                   />
                 ))
               )}
@@ -239,6 +242,16 @@ export default function ServiceConfigPage() {
           </div>
         </>
       )}
+
+      <ConfirmDialog
+        open={!!resetting}
+        onOpenChange={(o) => !o && setResetting(null)}
+        title="Reset to the platform default?"
+        description={resetting ? `${tenantName ?? "This tenant"} stops overriding ${resetting.label} and uses the platform default again.` : ""}
+        confirmLabel="Reset to default"
+        pending={reset.isPending}
+        onConfirm={() => resetting && reset.mutate(resetting.key, { onSuccess: () => setResetting(null) })}
+      />
 
       <SettingDialog draft={draft} onClose={() => setDraft(null)} onSave={save} saving={upsert.isPending} tenantName={tenantName} />
     </div>
