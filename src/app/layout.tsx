@@ -5,6 +5,7 @@ import "./globals.css";
 import { Providers } from "./providers";
 import { InstallPrompt } from "@/components/pwa/install-prompt";
 import { UpdatePrompt } from "@/components/pwa/update-prompt";
+import { CHUNK_RELOAD_SCRIPT } from "@/lib/chunk-reload";
 
 const outfit = Outfit({ subsets: ["latin"], variable: "--font-outfit", display: "swap", weight: ["500", "600", "700"] });
 const dmSans = DM_Sans({ subsets: ["latin"], variable: "--font-dm-sans", display: "swap", weight: ["400", "500", "600", "700"] });
@@ -32,6 +33,10 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" className={`${outfit.variable} ${dmSans.variable} h-full`} suppressHydrationWarning>
+      <head>
+        {/* Before any chunk loads: a page from another build reloads once instead of breaking. */}
+        <script dangerouslySetInnerHTML={{ __html: CHUNK_RELOAD_SCRIPT }} />
+      </head>
       <body className="min-h-full flex flex-col font-sans antialiased">
         <Providers>{children}</Providers>
         <InstallPrompt />
