@@ -1,23 +1,11 @@
-"use client";
+import type { KnownSetting } from "@/lib/service-config-sections";
 
-import { useState } from "react";
-import { Clapperboard } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
-import { Field } from "@/components/ui-kit";
-import { useServiceConfig, useUpsertServiceConfig } from "@/hooks/use-admin";
-
-/** A Creative Studio setting marketflow-api reads from service-config, with its documented fallback. */
-export interface CreativeSetting {
-  key: string;
-  label: string;
-  hint: string;
-  fallback: string;
-  validate?: (v: string) => string | null;
-  /** A long value, such as JSON, edited in a text area. */
-  multiline?: boolean;
-}
+/**
+ * The Creative Studio settings marketflow-api reads from service-config, with their documented
+ * fallbacks and checks. The service config page shows them in its Creative Studio section, named
+ * and validated, even before a value is stored.
+ */
+export type CreativeSetting = KnownSetting;
 
 /** Hours in a window: a number of hours ("72") or a Go duration in hours and minutes ("24h", "1h30m"). */
 export function windowHours(v: string): number | null {
@@ -248,73 +236,3 @@ export const CREATIVE_SETTINGS: CreativeSetting[] = [
   },
 ];
 
-/** The Creative Studio's service-config settings as named fields, platform defaults or one tenant's overrides. */
-export function CreativeSettingsCard({ tenantId }: { tenantId: string | null }) {
-  const list = useServiceConfig(tenantId);
-  const upsert = useUpsertServiceConfig(tenantId);
-  // Unsaved edits by key; a field shows its stored value until it is edited.
-  const [edits, setEdits] = useState<Record<string, string>>({});
-
-  return (
-    <section className="glass space-y-4 rounded-[1.25rem] p-4 sm:p-5" aria-labelledby="creative-settings">
-      <div className="flex items-start gap-3">
-        <Clapperboard className="mt-0.5 size-5 text-primary" aria-hidden />
-        <div>
-          <h2 id="creative-settings" className="text-base font-semibold">Creative Studio</h2>
-          <p className="text-sm text-muted-foreground">
-            {tenantId ? "Overrides for this tenant. Empty keeps the platform default." : "Platform defaults. A tenant override wins."}
-          </p>
-        </div>
-      </div>
-      <div className="grid gap-4 md:grid-cols-2">
-        {CREATIVE_SETTINGS.map((s) => {
-          const stored = list.data?.find((c) => c.config_key === s.key)?.config_value ?? "";
-          const value = edits[s.key] ?? stored;
-          const error = s.validate?.(value) ?? null;
-          return (
-            <Field key={s.key} label={s.label} hint={s.hint} error={error} htmlFor={`cs-${s.key}`}>
-              <div className="flex gap-2">
-                {s.multiline ? (
-                  <Textarea
-                    id={`cs-${s.key}`}
-                    value={value}
-                    rows={6}
-                    className="font-mono text-xs"
-                    placeholder="Empty keeps the built-in default"
-                    onChange={(e) => setEdits((v) => ({ ...v, [s.key]: e.target.value }))}
-                  />
-                ) : (
-                  <Input
-                    id={`cs-${s.key}`}
-                    value={value}
-                    placeholder={s.fallback}
-                    onChange={(e) => setEdits((v) => ({ ...v, [s.key]: e.target.value }))}
-                  />
-                )}
-                <Button
-                  variant="outline"
-                  disabled={!!error || value === stored || upsert.isPending}
-                  onClick={() =>
-                    upsert.mutate(
-                      { key: s.key, value: value.trim(), description: s.label },
-                      {
-                        onSuccess: () =>
-                          setEdits((v) => {
-                            const next = { ...v };
-                            delete next[s.key];
-                            return next;
-                          }),
-                      },
-                    )
-                  }
-                >
-                  Save
-                </Button>
-              </div>
-            </Field>
-          );
-        })}
-      </div>
-    </section>
-  );
-}
