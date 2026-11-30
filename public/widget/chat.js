@@ -1043,8 +1043,36 @@
     return { first: parts.shift() || '', last: parts.join(' ') };
   }
 
+  // The utm_* tags and ad click ids the visit came with (the same keys as the /p and /f pages,
+  // src/lib/visit-attribution.ts), each capped at 256. The landing page's tags are kept for the
+  // browser tab, so a visitor who moves on to another page before chatting is still attributed.
+  var ATTRIBUTION_KEYS = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term',
+    'fbclid', 'gclid', 'wbraid', 'gbraid', 'ttclid'];
+  var ATTRIBUTION_STORE = 'mf_widget_attribution';
+  function visitAttribution() {
+    var out = {};
+    try {
+      var params = new URLSearchParams(window.location.search);
+      ATTRIBUTION_KEYS.forEach(function (k) {
+        var v = (params.get(k) || '').trim();
+        if (v) out[k] = v.slice(0, 256);
+      });
+      if (Object.keys(out).length) {
+        window.sessionStorage.setItem(ATTRIBUTION_STORE, JSON.stringify(out));
+        return out;
+      }
+      var kept = JSON.parse(window.sessionStorage.getItem(ATTRIBUTION_STORE) || '{}');
+      ATTRIBUTION_KEYS.forEach(function (k) {
+        if (typeof kept[k] === 'string' && kept[k]) out[k] = kept[k].slice(0, 256);
+      });
+    } catch (e) { /* storage blocked: the current page's tags only */ }
+    return out;
+  }
+  visitAttribution();
+
   // sendLead posts a lead, call request or message to marketflow-api's lead capture for this
   // tenant. Extra answers travel in `answers`, which the lead keeps as qualification answers.
+  // The visit's attribution goes with it (owner decision 2026-11-30 #4).
   function sendLead(data, source, opts, ctl, onDone) {
     var name = splitName(data.name);
     var payload = {
@@ -1059,6 +1087,8 @@
       whatsapp_consent: data.whatsapp_consent === 'yes',
     };
     if (opts && opts.interest) payload.interest = opts.interest;
+    var from = visitAttribution();
+    Object.keys(from).forEach(function (k) { payload[k] = from[k]; });
     postForm('/leads', payload).then(function (res) {
       if (!res.ok) { ctl.fail(formFailure(res)); return; }
       ctl.done();
