@@ -181,7 +181,7 @@ export class SlotTakenError extends Error {}
 
 export async function createBooking(
   slug: string,
-  input: { slot_start: string; name: string; email: string; phone?: string; reason?: string; notes?: string },
+  input: { slot_start: string; name: string; email: string; phone?: string; reason?: string; notes?: string } & Record<string, string | undefined>,
 ): Promise<{ meeting_url?: string }> {
   const r = await fetch(`${API_URL}/api/v1/public/book/${enc(slug)}`, {
     method: "POST",

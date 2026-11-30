@@ -6,6 +6,7 @@ import {
   SlotTakenError, createBooking, getAvailability, getBookingDays, getBookingOptions, type BookingOptions, type Slot,
 } from "@/lib/api/public";
 import { cn } from "@/lib/utils";
+import { currentAttribution } from "@/lib/visit-attribution";
 
 /** A date as YYYY-MM-DD in the visitor's own timezone (toISOString would give the UTC date). */
 function ymd(d: Date) {
@@ -176,6 +177,8 @@ export function BookingWidget({ tenantSlug, whatsappHref }: { tenantSlug: string
     try {
       const res = await createBooking(tenantSlug, {
         slot_start: selected.start, name, email, phone: phone || undefined, reason: reason || undefined, notes: note.trim() || undefined,
+        // The page's utm_* tags and click ids go on the booking's lead.
+        ...currentAttribution(),
       });
       setDone({ meetingUrl: res.meeting_url, at: selected.start, label: chosen?.label ?? "Your call" });
     } catch (err) {

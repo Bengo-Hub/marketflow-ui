@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { CheckCircle2, Loader2, Lock } from "lucide-react";
 import { createPublicLead } from "@/lib/api/public";
+import { currentAttribution } from "@/lib/visit-attribution";
 import type { FunnelField } from "./types";
 
 const field =
@@ -51,12 +52,8 @@ export function FunnelForm({
     e.preventDefault();
     setSubmitting(true);
     setError(null);
-    const url = new URL(window.location.href);
-    const utm: Record<string, string> = {};
-    for (const k of ["utm_source", "utm_medium", "utm_campaign"]) {
-      const v = url.searchParams.get(k);
-      if (v) utm[k] = v;
-    }
+    // The utm_* tags and ad click ids the visit came with.
+    const utm = currentAttribution();
     // Known lead fields go top level; anything else is an answer to a custom question.
     const known = new Set(["email", "phone", "first_name", "last_name", "interest"]);
     const top: Record<string, string> = {};

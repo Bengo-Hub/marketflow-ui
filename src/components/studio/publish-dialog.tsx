@@ -200,7 +200,7 @@ export function PublishDialog({
           <Field
             label="Caption"
             htmlFor="publish-caption"
-            hint={`${caption.length} of ${CAPTION_LIMIT}. The first line is the YouTube title.`}
+            hint={`${caption.length} of ${CAPTION_LIMIT}. The first line is the YouTube title. Caption links cannot be tapped on Instagram, TikTok, YouTube Shorts or Facebook Reels, so each platform's post gets its own short link with a "Link in bio" line.`}
             error={caption.length > CAPTION_LIMIT ? `Keep it under ${CAPTION_LIMIT} characters` : null}
           >
             <Textarea id="publish-caption" rows={4} value={caption} onChange={(e) => setCaption(e.target.value)} />
