@@ -11,6 +11,7 @@ import { SearchableCombobox, type ComboboxOption } from "@bengo-hub/shared-ui-li
 import { Button } from "@/components/ui/button";
 import { DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { CapsuleTabs, Field } from "@/components/ui-kit";
 import { useOfferingSearch } from "@/hooks/use-creative";
 import { apiErrorMessage } from "@/lib/api/errors";
@@ -85,6 +86,38 @@ export function NewAdForm({ onDone }: { onDone: (briefId?: string) => void }) {
   const options = (top.data ?? []).map(optionOf);
   const catalogueDown = top.isError;
 
+  // "Describe it in your words": the Marketing team reads the request (the same understanding
+  // step as the team page, free) and fills the form; the owner checks it and goes on as usual.
+  const [describe, setDescribe] = useState("");
+  const [question, setQuestion] = useState("");
+  const fill = useMutation({
+    mutationFn: (text: string) => marketingOsApi.optimize(text),
+    onSuccess: (spec) => {
+      if (spec.injection_suspected) {
+        toast.error("That request could not be read. Describe the ad in your own words.");
+        return;
+      }
+      const e = spec.entities ?? {};
+      if (e.offering) {
+        const name = e.offering.trim();
+        const match = top.data?.find((o) => o.name.toLowerCase() === name.toLowerCase());
+        if (match) choose(`${match.source}:${match.source_id}`);
+        else typed(name);
+        if (!title.trim()) setTitle(`${name} ad`);
+      }
+      for (const a of (e.audience ?? "").split(/[,;]/)) addAudience(a);
+      const goal = `${e.objective ?? ""} ${e.goal ?? ""}`.toLowerCase();
+      if (/lead|sign.?up|enquir|inquir/.test(goal)) setObjective("leads");
+      else if (/aware|brand|reach|know/.test(goal)) setObjective("awareness");
+      else if (/traffic|visit|website|click/.test(goal)) setObjective("traffic");
+      else if (/sale|sell|order|buy/.test(goal)) setObjective("sales");
+      if (/^(sw|swahili|kiswahili)/i.test(e.language ?? "")) setLanguage("sw");
+      setQuestion(spec.missing_fields?.length ? spec.clarifying_question ?? "" : "");
+      toast.success("Filled in from your words. Check the details below.");
+    },
+    onError: (err) => toast.error(apiErrorMessage(err, "Could not read that request")),
+  });
+
   const choose = (value: string, opt?: ComboboxOption) => {
     setPicked(value);
     const o = top.data?.find((x) => `${x.source}:${x.source_id}` === value) ?? known.current.get(value);
@@ -131,6 +164,22 @@ export function NewAdForm({ onDone }: { onDone: (briefId?: string) => void }) {
   return (
     <>
       <div className="space-y-4">
+        <Field label="Describe it in your words" htmlFor="ad-describe" hint="Optional. Your marketing team fills in the form below from it; you check it before anything is made. Free.">
+          <div className="space-y-2">
+            <Textarea
+              id="ad-describe"
+              rows={2}
+              maxLength={600}
+              value={describe}
+              onChange={(e) => setDescribe(e.target.value)}
+              placeholder="For example: a sales ad for our 1 litre aloe vera gel for mothers in Kisumu, in Swahili"
+            />
+            <Button type="button" variant="outline" size="sm" disabled={!describe.trim() || fill.isPending} onClick={() => fill.mutate(describe.trim())}>
+              {fill.isPending ? "Reading your request" : "Fill the form"}
+            </Button>
+            {question && <p className="text-sm text-muted-foreground" role="status">{question}</p>}
+          </div>
+        </Field>
         <Field label="Type of ad" hint={kind === "teaser" ? "3 to 5 short vertical ads that build curiosity: the clues never name it, the last ad reveals it. Each one points to the next and is planned in order." : "One ad for one product, service or promotion."}>
           <CapsuleTabs
             label="Type of ad"
