@@ -378,7 +378,7 @@ function JobActions({ job: j, restricted }: { job: PublishJob; restricted: boole
   // 2026-11-14); the API refuses it the rest, so the menu stays hidden for it.
   const can = jobActions(j, openedAt);
   // YouTube turns comments and notifications off on a video made for kids (the Nov 30 posts).
-  const kidsFix = j.platform === "youtube" && j.status === "published" && j.made_for_kids === true;
+  const kidsFix = j.platform === "youtube" && j.status === "published" && j.made_for_kids !== false;
   const menu = !restricted && (can.edit || can.move || can.retry || can.cancel || can.remove || kidsFix);
 
   return (
