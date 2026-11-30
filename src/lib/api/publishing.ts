@@ -118,6 +118,29 @@ export const TIKTOK_PRIVACY_LABEL: Record<TikTokPrivacy, string> = {
   SELF_ONLY: "Only me",
 };
 
+/** The calendar table query: numbered pages (shared pagination) with filters, newest first for the past. */
+export interface JobTableQuery {
+  from: string;
+  to: string;
+  page: number;
+  limit: number;
+  order: "asc" | "desc";
+  q?: string;
+  status?: string;
+  platform?: string;
+  account_id?: string;
+}
+
+export interface JobTablePage {
+  data: PublishJob[];
+  total: number;
+  limit: number;
+  page: number;
+  hasMore: boolean;
+  /** Posts in each status for the window and every filter but status. */
+  counts: Partial<Record<JobStatus, number>>;
+}
+
 export interface JobPage {
   data: PublishJob[];
   next_cursor?: string;
@@ -150,6 +173,15 @@ export const publishingApi = {
   schedule: (data: ScheduleInput) => apiClient.post<{ data: PublishJob[] }>(`${base}/jobs`, data).then((r) => r.data.data),
   list: (params: { from: string; to: string; status?: JobStatus; cursor?: string }) =>
     apiClient.get<JobPage>(`${base}/jobs`, { params: { ...params, limit: 50 } }).then((r) => r.data),
+  /** The calendar table: one numbered page with its total. */
+  table: (params: JobTableQuery) =>
+    apiClient
+      .get<JobTablePage>(`${base}/jobs`, { params: Object.fromEntries(Object.entries(params).filter(([, v]) => v !== "" && v !== undefined)) })
+      .then((r) => r.data),
+  /** A post that has not started gets a new caption. */
+  update: (id: string, caption: string) => apiClient.patch<PublishJob>(`${base}/jobs/${id}`, { caption }).then((r) => r.data),
+  /** Removes the post record for good (a post on the platform stays there). */
+  remove: (id: string) => apiClient.delete(`${base}/jobs/${id}`).then(() => undefined),
   cancel: (id: string) => apiClient.post<PublishJob>(`${base}/jobs/${id}/cancel`).then((r) => r.data),
   retry: (id: string) => apiClient.post<PublishJob>(`${base}/jobs/${id}/retry`).then((r) => r.data),
   /** bestTime moves it to its platform's next best-time window at or after scheduledAt (server-side, the posting plan). */

@@ -1,9 +1,9 @@
 "use client";
 
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { apiErrorMessage } from "@/lib/api/errors";
-import { publishingApi, type BestTimesUpdate, type JobStatus, type ScheduleInput } from "@/lib/api/publishing";
+import { publishingApi, type BestTimesUpdate, type JobTableQuery, type ScheduleInput } from "@/lib/api/publishing";
 
 /** What a finished video is posted with; a refusal (no account, no video) leaves the dialog empty. */
 export function usePostPlan(versionId: string, enabled = true) {
@@ -16,17 +16,15 @@ export function usePublishAccounts(enabled = true) {
 }
 
 /**
- * The calendar for a window, page by page (keyset cursor). It refreshes every 30 s while a post
- * is still on its way, so the status moves without a reload.
+ * The calendar table: one numbered page (shared pagination). It refreshes every 30 s while a post
+ * on the page is still on its way, and keeps the last page on screen while the next loads.
  */
-export function usePublishJobs(from: string, to: string, status?: JobStatus) {
-  return useInfiniteQuery({
-    queryKey: ["publish-jobs", from, to, status ?? "all"],
-    queryFn: ({ pageParam }) => publishingApi.list({ from, to, status, cursor: pageParam }),
-    initialPageParam: undefined as string | undefined,
-    getNextPageParam: (last) => (last.has_more ? last.next_cursor : undefined),
-    refetchInterval: (q) =>
-      q.state.data?.pages.some((p) => p.data.some((j) => j.status === "uploading" || j.status === "processing")) ? 30_000 : false,
+export function usePublishJobsTable(query: JobTableQuery) {
+  return useQuery({
+    queryKey: ["publish-jobs", "table", query],
+    queryFn: () => publishingApi.table(query),
+    placeholderData: keepPreviousData,
+    refetchInterval: (q) => (q.state.data?.data.some((j) => j.status === "uploading" || j.status === "processing") ? 30_000 : false),
   });
 }
 
@@ -56,6 +54,37 @@ export function useSchedulePost() {
 
 export const useCancelPost = () => useJobAction(publishingApi.cancel, "Post cancelled", "Could not cancel the post");
 export const useRetryPost = () => useJobAction(publishingApi.retry, "Trying the post again", "Could not retry the post");
+export const useDeletePostRecord = () => useJobAction(publishingApi.remove, "Post deleted", "Could not delete the post");
+
+/** Deletes several post records; each one that fails is counted, the rest still go. */
+export function useDeletePostRecords() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (ids: string[]) => {
+      const results = await Promise.allSettled(ids.map((id) => publishingApi.remove(id)));
+      return { deleted: results.filter((r) => r.status === "fulfilled").length, failed: results.filter((r) => r.status === "rejected").length };
+    },
+    onSuccess: ({ deleted, failed }) => {
+      if (deleted) toast.success(`${deleted} post${deleted === 1 ? "" : "s"} deleted`);
+      if (failed) toast.error(`${failed} could not be deleted (a post that is uploading must finish or be cancelled first)`);
+      void qc.invalidateQueries({ queryKey: ["publish-jobs"] });
+    },
+    onError: (e) => toast.error(apiErrorMessage(e, "Could not delete the posts")),
+  });
+}
+
+/** A post that has not started gets a new caption. */
+export function useUpdatePost() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, caption }: { id: string; caption: string }) => publishingApi.update(id, caption),
+    onSuccess: () => {
+      toast.success("Post updated");
+      void qc.invalidateQueries({ queryKey: ["publish-jobs"] });
+    },
+    onError: (e) => toast.error(apiErrorMessage(e, "Could not update the post")),
+  });
+}
 
 /**
  * Deletes a published post from its platform (owner 2026-11-14). The dialog shows a refusal or a
