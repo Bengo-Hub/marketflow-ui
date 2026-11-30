@@ -11,6 +11,8 @@ import { PageHeader, ToneBadge } from "@/components/ui-kit";
 import { useChecklist } from "@/hooks/use-onboarding";
 import { useTenantProfile } from "@/hooks/use-tenant-profile";
 import { filterByBusinessType } from "@/lib/access/business-type-nav";
+import { filterNavGroups } from "@/lib/access/role-access";
+import { useNavAccess } from "@/hooks/use-access";
 
 type Tile = { href: string; title: string; desc: string; icon: LucideIcon; businessType?: string };
 
@@ -62,8 +64,10 @@ export default function SettingsPage() {
   const c = checklist.data;
   // PPB approvals is a pharmacy's tile only.
   const profile = useTenantProfile();
+  // Only the tiles the caller's role may open (filterNavGroups also drops a group left empty).
+  const access = useNavAccess();
   const groups = filterByBusinessType(
-    GROUPS.map((g) => ({ ...g, items: g.tiles })),
+    filterNavGroups(GROUPS.map((g) => ({ ...g, items: g.tiles })), access),
     profile.data?.business_type,
   ).map((g) => ({ title: g.title, tiles: g.items }));
 

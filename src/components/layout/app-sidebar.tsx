@@ -22,7 +22,7 @@ import { FeatureLock } from "@bengo-hub/shared-ui-lib/subscription";
 import { useAuthStore } from "@/store/auth-store";
 import { useTenantProfile } from "@/hooks/use-tenant-profile";
 import { filterByBusinessType } from "@/lib/access/business-type-nav";
-import { useMyAccess } from "@/hooks/use-access";
+import { useNavAccess } from "@/hooks/use-access";
 import { filterNavGroups } from "@/lib/access/role-access";
 import { SIDEBAR_ID, useSidebarState } from "@/components/layout/sidebar-state";
 
@@ -150,7 +150,7 @@ export function AppSidebar() {
   const user = useAuthStore((s) => s.user);
   const shared = useSharedSidebarProps();
   // A restricted role (the Meta App Review account) sees only the pages it may use.
-  const { data: access } = useMyAccess();
+  const access = useNavAccess();
   // Pharmacy-only items (PPB approvals) show once the profile says the business is a pharmacy.
   const profile = useTenantProfile();
   const visible = filterByBusinessType(filterNavGroups(navGroups, access), profile.data?.business_type);

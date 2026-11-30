@@ -7,12 +7,8 @@ import { buttonVariants } from "@/components/ui/button";
 import { EmptyState, GlassPanel } from "@/components/ui-kit";
 import { AdminNotice } from "@/components/layout/admin-only";
 import { useAdminLocked, useMyAccess } from "@/hooks/use-access";
-import { APP_REVIEWER, canPublish, isRestricted, pageAllowed, pageWrites, type MyAccess } from "@/lib/access/role-access";
+import { REVIEWER_ACCESS, SSO_REVIEWER_ROLE, canPublish, isRestricted, pageAllowed, pageWrites } from "@/lib/access/role-access";
 import { useAuthStore } from "@/store/auth-store";
-
-/** The SSO role that makes someone the app reviewer (marketflow-api maps it to app_reviewer). */
-const SSO_REVIEWER_ROLE = "marketflow_reviewer";
-const REVIEWER_ACCESS: MyAccess = { role: APP_REVIEWER, roles: [APP_REVIEWER], restricted: true, platform_owner: false };
 
 /**
  * Keeps a restricted role (the Meta App Review account) to its pages. Opening any other page by

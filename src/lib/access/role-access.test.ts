@@ -7,6 +7,10 @@ import {
   filterNavGroups,
   isRestricted,
   pageAllowed,
+  partAllowed,
+  filterLinks,
+  provisionalAccess,
+  REVIEWER_ACCESS,
   type MyAccess,
 } from "./role-access";
 
@@ -123,5 +127,22 @@ describe("isRestricted, canPublish and canConnectIntegration", () => {
 
   it("shows Connect while the role is still unknown, and lets the API decide", () => {
     expect(canConnectIntegration(undefined, "/api/v1/integrations/meta/authorize")).toBe(true);
+  });
+});
+
+describe("menus, child links and page parts by role", () => {
+  it("treats a reviewer account as the reviewer while its role loads", () => {
+    expect(provisionalAccess(undefined, ["marketflow_reviewer"], true)).toEqual(REVIEWER_ACCESS);
+    expect(provisionalAccess(undefined, ["marketflow_member"], true)).toBeUndefined();
+    expect(provisionalAccess(admin, ["marketflow_reviewer"], false)).toBe(admin);
+  });
+
+  it("drops settings tiles and page parts the reviewer cannot use", () => {
+    const tiles = [{ href: "/settings/profile" }, { href: "/settings/integrations" }, { href: "/settings/team" }];
+    expect(filterLinks(tiles, reviewer).map((t) => t.href)).toEqual(["/settings/integrations"]);
+    expect(filterLinks(tiles, member)).toHaveLength(3);
+    expect(partAllowed("dashboard.report", reviewer)).toBe(false);
+    expect(partAllowed("dashboard.report", admin)).toBe(true);
+    expect(partAllowed("dashboard.report", undefined)).toBe(true);
   });
 });

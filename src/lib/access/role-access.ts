@@ -30,6 +30,40 @@ const RESTRICTED_PAGES: Record<string, { open: string[]; closed: string[] }> = {
   },
 };
 
+/** The SSO role that makes someone the app reviewer (marketflow-api maps it to app_reviewer). */
+export const SSO_REVIEWER_ROLE = "marketflow_reviewer";
+export const REVIEWER_ACCESS: MyAccess = { role: APP_REVIEWER, roles: [APP_REVIEWER], restricted: true, platform_owner: false };
+
+/**
+ * The access to shape menus and pages with while GET /me/access is still loading: a reviewer
+ * account (by its sign-in roles) is treated as the reviewer at once, so the menu never shows it
+ * pages it cannot open; anyone else keeps the full menu until the API answers.
+ */
+export function provisionalAccess(access: Access, ssoRoles: string[] | undefined, loading: boolean): Access {
+  if (access || !loading) return access;
+  return ssoRoles?.includes(SSO_REVIEWER_ROLE) ? REVIEWER_ACCESS : access;
+}
+
+/**
+ * Parts of a page a restricted role does not get, by key. The page itself is open; these parts
+ * call routes outside the role's allow-list. Mirrors marketflow-api's restrictedRoleCapabilities.
+ */
+const RESTRICTED_PARTS: Record<string, string[]> = {
+  // The report download (GET /analytics/report) is not part of what Meta's reviewers test.
+  [APP_REVIEWER]: ["dashboard.report"],
+};
+
+/** Whether the caller sees a named part of a page (see RESTRICTED_PARTS). */
+export function partAllowed(part: string, access: Access): boolean {
+  const role = restrictedRole(access);
+  return !role || !(RESTRICTED_PARTS[role] ?? []).includes(part);
+}
+
+/** Child links of a page (settings tiles, tabs that are pages): the ones the caller may open. */
+export function filterLinks<T extends { href: string }>(items: T[], access: Access): T[] {
+  return isRestricted(access) ? items.filter((i) => pageAllowed(i.href, access)) : items;
+}
+
 /** Connect routes a restricted role may start (marketflow-api allows the same authorize paths). */
 const RESTRICTED_CONNECT_PATHS: Record<string, string[]> = {
   [APP_REVIEWER]: ["/api/v1/integrations/meta/authorize"],

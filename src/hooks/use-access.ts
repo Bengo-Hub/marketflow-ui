@@ -3,7 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useParams } from "next/navigation";
 import { accessApi } from "@/lib/api/access";
-import { canPublish, isAdmin, isRestricted } from "@/lib/access/role-access";
+import { canPublish, isAdmin, isRestricted, provisionalAccess, type MyAccess } from "@/lib/access/role-access";
 import { useAuthStore } from "@/store/auth-store";
 
 /** The caller's MarketFlow role in this organisation (GET /api/v1/me/access). */
@@ -17,6 +17,16 @@ export function useMyAccess() {
     staleTime: 60_000,
     retry: 1,
   });
+}
+
+/**
+ * The access menus, child links and page parts are shaped with: the API's answer, or while it
+ * loads the reviewer's allow-list for an account whose sign-in roles say it is the reviewer.
+ */
+export function useNavAccess(): MyAccess | undefined {
+  const { data, isLoading } = useMyAccess();
+  const roles = useAuthStore((s) => s.user?.roles);
+  return provisionalAccess(data, roles, isLoading) ?? undefined;
 }
 
 /** True for a role that works from an allow-list (the Meta App Review account). */

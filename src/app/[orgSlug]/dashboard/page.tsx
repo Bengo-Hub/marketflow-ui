@@ -16,6 +16,8 @@ import { SetupCard } from "@/components/onboarding/setup-card";
 import { useDashboard, useProfileMetrics } from "@/hooks/use-analytics";
 import { useTenantProfile } from "@/hooks/use-tenant-profile";
 import { useOnboardingRedirect } from "@/hooks/use-onboarding";
+import { useNavAccess } from "@/hooks/use-access";
+import { partAllowed } from "@/lib/access/role-access";
 import type { DashboardDays } from "@/lib/api/analytics";
 
 const nf = new Intl.NumberFormat("en-KE");
@@ -39,6 +41,8 @@ export default function DashboardPage() {
   const profile = useProfileMetrics(days);
   const tenantProfile = useTenantProfile();
   const isFLP = tenantProfile.data?.business_type === "flp";
+  // The report download is not for the app reviewer (partAllowed).
+  const access = useNavAccess();
   const d = dash.data;
   const c = profile.data?.counts ?? {};
   const loading = dash.isLoading;
@@ -51,7 +55,7 @@ export default function DashboardPage() {
         description="Leads, conversations and follow-ups across your business."
         actions={
           <>
-          <ReportDownload days={days} />
+          {partAllowed("dashboard.report", access) && <ReportDownload days={days} />}
           <CapsuleTabs<`${DashboardDays}`>
             label="Period"
             value={`${days}`}

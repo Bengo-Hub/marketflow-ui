@@ -5,7 +5,7 @@ import { useParams, usePathname } from "next/navigation";
 import { LayoutDashboard, Megaphone, MessageSquare, Users } from "lucide-react";
 import { MobileBottomNav, type MobileNavTab } from "@bengo-hub/shared-ui-lib/navigation";
 import { useSidebarState } from "@/components/layout/sidebar-state";
-import { useMyAccess } from "@/hooks/use-access";
+import { useNavAccess } from "@/hooks/use-access";
 import { pageAllowed } from "@/lib/access/role-access";
 
 /** Phone and tablet navigation (below lg). "More" opens the full sidebar sheet. */
@@ -21,7 +21,7 @@ export function MobileNav() {
     icon,
     active: pathname === `${base}${path}` || pathname.startsWith(`${base}${path}/`),
   });
-  const { data: access } = useMyAccess();
+  const access = useNavAccess();
   const tabs = [
     tab("dashboard", "Home", "/dashboard", LayoutDashboard),
     tab("leads", "Leads", "/leads", Users),

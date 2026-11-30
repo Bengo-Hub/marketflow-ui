@@ -6,6 +6,7 @@ import { SSOCallbackError } from "@bengo-hub/shared-ui-lib/auth";
 import type { UserProfile } from "@/lib/auth/pkce";
 import { useAuthStore } from "@/store/auth-store";
 import { useOutletFilterStore } from "@/store/outlet-filter";
+import { landingAfterSignIn, returnsToWorkspace } from "@/lib/auth/landing";
 
 /**
  * Outlet fields a profile may carry beyond UserProfile, in either spelling. All optional, so a
@@ -74,6 +75,9 @@ function CallbackHandler() {
             ? new URL(returnTo)
             : new URL(returnTo, window.location.origin);
           if (url.origin !== window.location.origin) return null;
+          // A sign-in started on a public page (the landing page, pricing, join) ends on the
+          // dashboard, not back on that page (owner 2026-11-30).
+          if (!returnsToWorkspace(url.pathname)) return null;
           const segments = url.pathname.split("/");
           const slug = user?.preferredSlug || user?.tenantSlug || "";
           if (
@@ -95,19 +99,9 @@ function CallbackHandler() {
         router.replace(safeReturnTo);
         return;
       }
-      // Platform owners land on the platform console by default; tenant
-      // users land on their dashboard. The sidebar on tenant pages still
-      // exposes a "Platform console" shortcut for platform owners.
-      if (user?.isPlatformOwner) {
-        router.replace("/platform");
-        return;
-      }
-      const slug = user?.preferredSlug || user?.tenantSlug || "";
-      if (slug) {
-        router.replace(`/${slug}/dashboard`);
-      } else {
-        router.replace("/");
-      }
+      // Everyone lands on their organisation's dashboard (owner 2026-11-30), platform owners
+      // too: the sidebar's "Platform console" group opens the console.
+      router.replace(landingAfterSignIn(user));
     }).catch((err: unknown) => {
       setExchangeError(err instanceof Error ? err.message : "Token exchange failed");
     });
