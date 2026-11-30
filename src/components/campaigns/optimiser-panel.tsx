@@ -2,7 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Check, RotateCcw, Sparkles, X } from "lucide-react";
+import { Check, RefreshCw, RotateCcw, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { GlassPanel, ToneBadge } from "@/components/ui-kit";
 import type { Tone } from "@/components/ui-kit/status-badge";
@@ -99,7 +99,7 @@ export function OptimiserPanel({ accountId, campaignId }: { accountId: string; c
       actions={
         canManage ? (
           <Button size="sm" variant="outline" disabled={run.isPending} onClick={() => run.mutate()}>
-            <Sparkles /> {run.isPending ? "Checking..." : "Check now"}
+            <RefreshCw /> {run.isPending ? "Checking..." : "Check now"}
           </Button>
         ) : undefined
       }
