@@ -195,7 +195,7 @@ export default function IntegrationsPage() {
                 </div>
               )}
               {connected && existing?.accounts && existing.accounts.length > 0 && (
-                <ConnectedAccounts accounts={existing.accounts} />
+                <ConnectedAccounts accounts={existing.accounts} canManage={canConnect && !locked && !restricted} />
               )}
               {connected && !existing?.accounts?.length && existing?.fields && Object.keys(existing.fields).length > 0 && (
                 <dl className="rounded-md bg-muted/40 p-3 text-xs">

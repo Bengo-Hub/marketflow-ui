@@ -19,6 +19,7 @@ import { apiErrorMessage } from "@/lib/api/errors";
 import { CAPTION_LIMIT, PLATFORM_LABEL, presetAccounts, publishingApi, windowLabel, type PublishAccount } from "@/lib/api/publishing";
 import { DestinationAvatar, PlatformTag } from "@/components/studio/destination-avatar";
 import { cn } from "@/lib/utils";
+import { studioExtrasApi, type PostPlanExtras, type YouTubePostOptions } from "@/lib/api/studio-extras";
 
 const bestFmt = new Intl.DateTimeFormat(undefined, { weekday: "short", hour: "2-digit", minute: "2-digit" });
 import { reconnectToDeleteHint } from "@/lib/studio/delete-from-platform";
@@ -64,10 +65,16 @@ export function PublishDialog({
   const profile = useTenantProfile();
   const [aiTick, setAITick] = useState<boolean | null>(null);
   const ai = aiTick ?? preset.data?.ai_generated ?? aiLabelOn(profile.data?.metadata);
-  const [later, setLater] = useState(false);
+  // The plan's extras: per-platform hashtags, the playlist name to offer, a teaser part's planned time.
+  const extras = preset.data as (typeof preset.data & PostPlanExtras) | undefined;
+  const seriesAt = extras?.series_at ? new Date(extras.series_at) : null;
   // "Now" is fixed when the dialog opens, so render stays pure; the server moves a past time to now.
   const [openedAt] = useState(() => Date.now());
-  const [when, setWhen] = useState(() => toLocalInput(new Date(openedAt + 60 * 60_000)));
+  // A teaser series part starts scheduled at its planned time (owner, 2026-11-30: in order).
+  const [laterTick, setLater] = useState<boolean | null>(null);
+  const later = laterTick ?? (seriesAt !== null && seriesAt.getTime() > openedAt);
+  const [whenTyped, setWhen] = useState<string | null>(null);
+  const when = whenTyped ?? (seriesAt && seriesAt.getTime() > openedAt ? toLocalInput(seriesAt) : toLocalInput(new Date(openedAt + 60 * 60_000)));
   const [kids, setKids] = useState(false);
   // Comments are on by default on every platform (owner, 2026-11-29); the person can untick them.
   const [comments, setComments] = useState(true);
@@ -76,6 +83,19 @@ export function PublishDialog({
   const list = useMemo(() => accounts.data ?? [], [accounts.data]);
   const pickedAccounts = useMemo(() => list.filter((a) => picked.includes(a.id)), [list, picked]);
   const youtube = pickedAccounts.some((a) => a.platform === "youtube");
+  // YouTube playlists (owner, 2026-11-30): pick the channel's own, or name a new one.
+  const ytAccount = pickedAccounts.find((a) => a.platform === "youtube");
+  const playlists = useQuery({
+    queryKey: ["youtube-playlists", ytAccount?.id],
+    queryFn: () => studioExtrasApi.youtubePlaylists(ytAccount!.id),
+    enabled: open && !!ytAccount,
+    staleTime: 5 * 60_000,
+  });
+  const [playlistIds, setPlaylistIds] = useState<string[]>([]);
+  const [newPlaylistOn, setNewPlaylistOn] = useState(false);
+  const [newPlaylistTyped, setNewPlaylist] = useState<string | null>(null);
+  const newPlaylist = newPlaylistTyped ?? extras?.playlist_name ?? "";
+  const playlistRoom = 5 - playlistIds.length - (newPlaylistOn ? 1 : 0);
   // One TikTok account per post: TikTok's options and consent belong to the account they show.
   const tiktokAccount = pickedAccounts.find((a) => a.platform === "tiktok");
   const [tiktokDraft, setTikTokDraft] = useState<TikTokDraft>(emptyTikTokDraft);
@@ -112,8 +132,13 @@ export function PublishDialog({
 
   const submit = () => {
     setError(null);
+    const ytOptions: YouTubePostOptions | undefined =
+      youtube && (playlistIds.length > 0 || (newPlaylistOn && newPlaylist.trim()))
+        ? { playlist_ids: playlistIds, new_playlist: newPlaylistOn ? newPlaylist.trim() : undefined }
+        : undefined;
     schedule.mutate(
       {
+        ...(ytOptions ? { youtube: ytOptions } : {}),
         asset_id: assetId,
         connected_account_ids: picked,
         caption: caption.trim(),
@@ -205,6 +230,48 @@ export function PublishDialog({
           >
             <Textarea id="publish-caption" rows={4} value={caption} onChange={(e) => setCaption(e.target.value)} />
           </Field>
+          {extras?.hashtags && extras.hashtags.length > 0 && (
+            <p className="-mt-2 text-xs text-muted-foreground">
+              Each platform&apos;s post ends with as many of these as it rewards (Instagram and TikTok 5, YouTube 3, Facebook 2): {extras.hashtags.join(" ")}
+            </p>
+          )}
+          {extras?.series_label && seriesAt && (
+            <p className="text-xs text-muted-foreground">
+              {extras.series_label} of a teaser series, planned for {bestFmt.format(seriesAt)}. Post the series in order so each ad points to the next.
+            </p>
+          )}
+
+          {ytAccount && (
+            <fieldset className="space-y-2 rounded-lg border border-border px-3 py-2">
+              <legend className="px-1 text-sm font-medium">YouTube playlists</legend>
+              {playlists.isLoading && <p className="text-xs text-muted-foreground">Loading your playlists...</p>}
+              {playlists.isError && <p className="text-xs text-destructive">{apiErrorMessage(playlists.error, "Could not load your playlists")}</p>}
+              {playlists.data && playlists.data.length > 0 && (
+                <div className="grid max-h-40 gap-1.5 overflow-y-auto sm:grid-cols-2">
+                  {playlists.data.map((p) => {
+                    const on = playlistIds.includes(p.id);
+                    return (
+                      <label key={p.id} className="flex items-center gap-2 text-sm">
+                        <Checkbox checked={on} disabled={!on && playlistRoom <= 0}
+                          onCheckedChange={(v) => setPlaylistIds(v === true ? [...playlistIds, p.id] : playlistIds.filter((x) => x !== p.id))} />
+                        <span className="min-w-0 truncate">{p.title}</span>
+                        <span className="text-xs text-muted-foreground">{p.items}</span>
+                      </label>
+                    );
+                  })}
+                </div>
+              )}
+              {playlists.data && playlists.data.length === 0 && <p className="text-xs text-muted-foreground">Your channel has no playlists yet.</p>}
+              <label className="flex items-center gap-2 text-sm">
+                <Checkbox checked={newPlaylistOn} disabled={!newPlaylistOn && playlistRoom <= 0} onCheckedChange={(v) => setNewPlaylistOn(v === true)} />
+                Add to a new playlist
+              </label>
+              {newPlaylistOn && (
+                <Input aria-label="New playlist name" value={newPlaylist} maxLength={150} placeholder="Playlist name" onChange={(e) => setNewPlaylist(e.target.value)} />
+              )}
+              <p className="text-xs text-muted-foreground">The video goes into these once YouTube has it. Up to 5 playlists.</p>
+            </fieldset>
+          )}
 
           <div className="space-y-2">
             <label className="flex items-center gap-2 text-sm">

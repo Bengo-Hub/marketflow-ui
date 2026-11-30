@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { AlertTriangle, Megaphone } from "lucide-react";
 import { needsReconnect, reconnectLabel, type ConnectedAccount } from "@/lib/api/integrations";
+import { PageWebsiteButton } from "@/components/providers/page-website-button";
 
 export type { ConnectedAccount } from "@/lib/api/integrations";
 
@@ -46,7 +47,7 @@ function Picture({ account }: { account: ConnectedAccount }) {
  * The accounts a tenant connected through one provider, recognisable at a glance. An account that
  * is expiring or stopped working says so on its row; the card offers the reconnect.
  */
-export function ConnectedAccounts({ accounts }: { accounts: ConnectedAccount[] }) {
+export function ConnectedAccounts({ accounts, canManage = false }: { accounts: ConnectedAccount[]; canManage?: boolean }) {
   if (!accounts.length) return null;
   return (
     <ul className="divide-y rounded-md border bg-muted/30">
@@ -85,6 +86,7 @@ export function ConnectedAccounts({ accounts }: { accounts: ConnectedAccount[] }
                 </p>
               )}
             </div>
+            {canManage && a.type === "facebook_page" && !attention && <PageWebsiteButton pageId={a.external_id} />}
           </li>
         );
       })}
