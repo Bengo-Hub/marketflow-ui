@@ -73,7 +73,11 @@ export function estimateLine(e: RunEstimate, platform?: string): string {
 /** How a platform's ads get made, in the owner's words. */
 export function modeLabel(mode: string, platform?: string): string {
   if (mode === "automatic") return "Automatic";
-  if (mode === "api") return platform === "google" ? "Created for you through the Google Ads API" : "Created for you through the platform's API";
+  if (mode === "api") {
+    if (platform === "google") return "Created for you through the Google Ads API";
+    if (platform === "tiktok") return "Created for you through the TikTok API";
+    return "Created for you through the platform's API";
+  }
   if (mode === "guided") return "Guided: you set it up with these links";
   return mode;
 }
@@ -85,6 +89,8 @@ export interface PlatformForm {
   tier?: string;
   /** An amount the owner typed, whole units of the plan currency. */
   daily?: number;
+  /** TikTok in api mode: Smart Creative switched on or off. */
+  smartCreative?: boolean;
 }
 
 export interface RunAdsForm {
@@ -114,6 +120,7 @@ export function buildChoice(form: RunAdsForm): RunChoice {
     if (f.enabled !== undefined) c.enabled = f.enabled;
     if (f.daily !== undefined && f.daily > 0) c.daily = Math.round(f.daily);
     else if (f.tier && f.tier !== "custom") c.tier = f.tier;
+    if (p === "tiktok" && f.smartCreative !== undefined) c.smart_creative = f.smartCreative;
     if (Object.keys(c).length > 1) platforms.push(c);
   }
   if (platforms.length) out.platforms = platforms;

@@ -33,6 +33,18 @@ describe("tiktokProblem", () => {
     const d = { ...emptyTikTokDraft, privacy: "SELF_ONLY" as const, disclose: true, brandContent: true };
     expect(tiktokProblem(d, info, 20, true)).toMatch(/cannot be private/);
   });
+  it("before the audit offers Only me and refuses branded content", () => {
+    const unaudited: TikTokCreatorInfo = { ...info, privacy_level_options: ["SELF_ONLY"], unaudited: true, note: "not reviewed" };
+    const d = { ...emptyTikTokDraft, privacy: "SELF_ONLY" as const, disclose: true, brandContent: true };
+    expect(tiktokProblem(d, unaudited, 20, true)).toMatch(/reviewed MarketFlow/);
+    expect(tiktokProblem({ ...emptyTikTokDraft, privacy: "SELF_ONLY" }, unaudited, 20, true)).toBeNull();
+  });
+  it("after the audit takes the creator's audiences and public branded content", () => {
+    const audited: TikTokCreatorInfo = { ...info, privacy_level_options: ["PUBLIC_TO_EVERYONE", "FOLLOWER_OF_CREATOR", "SELF_ONLY"] };
+    const d = { ...emptyTikTokDraft, privacy: "FOLLOWER_OF_CREATOR" as const, disclose: true, brandContent: true };
+    expect(tiktokProblem(d, audited, 20, true)).toBeNull();
+    expect(tiktokOptions(d, audited)).toMatchObject({ privacy_level: "FOLLOWER_OF_CREATOR", brand_content: true });
+  });
   it("needs the consent", () => {
     expect(tiktokProblem({ ...emptyTikTokDraft, privacy: "SELF_ONLY" }, info, 20, false)).toMatch(/Agree/);
   });

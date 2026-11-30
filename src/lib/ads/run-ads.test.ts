@@ -43,6 +43,11 @@ describe("buildChoice", () => {
     expect(buildChoice({ days: 0, platforms: { meta: { tier: "custom" }, google: {} } })).toEqual({});
     expect(buildChoice({ days: 91, platforms: {} })).toEqual({});
   });
+
+  it("sends the TikTok Smart Creative switch only for TikTok", () => {
+    expect(buildChoice({ platforms: { tiktok: { smartCreative: false } } })).toEqual({ platforms: [{ platform: "tiktok", smart_creative: false }] });
+    expect(buildChoice({ platforms: { meta: { smartCreative: true } } })).toEqual({});
+  });
 });
 
 describe("estimates", () => {
@@ -64,6 +69,7 @@ describe("estimates", () => {
   it("names each mode", () => {
     expect(modeLabel("automatic", "meta")).toBe("Automatic");
     expect(modeLabel("api", "google")).toBe("Created for you through the Google Ads API");
+    expect(modeLabel("api", "tiktok")).toBe("Created for you through the TikTok API");
     expect(modeLabel("guided", "tiktok")).toBe("Guided: you set it up with these links");
   });
 });

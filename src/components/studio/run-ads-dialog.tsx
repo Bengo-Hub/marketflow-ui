@@ -539,6 +539,22 @@ function PlatformCard({
               </ul>
             </div>
           )}
+          {pp.platform === "tiktok" && pp.mode === "api" && pp.smart_creative !== undefined && (
+            <div className="flex items-start gap-3 rounded-lg border border-border p-3">
+              <div className="flex-1">
+                <p className="font-medium">Smart Creative</p>
+                <p className="text-muted-foreground">
+                  TikTok mixes your ad&apos;s texts and calls to action with the video and shows the best mix. It is set when the ad is made and cannot be added later.
+                </p>
+              </div>
+              <Switch
+                checked={form.smartCreative ?? pp.smart_creative}
+                onCheckedChange={(c) => onChange({ smartCreative: c })}
+                disabled={disabled}
+                aria-label="Smart Creative on TikTok"
+              />
+            </div>
+          )}
           {pp.steps.length > 0 && (
             <div>
               <p className="font-medium">How it is set up</p>

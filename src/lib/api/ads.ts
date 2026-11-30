@@ -324,6 +324,8 @@ export interface PlatformPlan {
   launch_credits?: number;
   /** Every optimisation applied by default, and the ones that need more budget. */
   checklist?: Optimisation[];
+  /** TikTok through the Marketing API only: whether the new ad group's ad is a Smart Creative ad. */
+  smart_creative?: boolean;
 }
 
 export interface DaysHint {
@@ -358,6 +360,8 @@ export interface PlatformChoice {
   enabled?: boolean;
   daily?: number;
   tier?: string;
+  /** TikTok in api mode: Smart Creative on or off for this plan (left out keeps the setting). */
+  smart_creative?: boolean;
 }
 
 /** The owner's changes to the default plan; anything left out keeps the default. */
