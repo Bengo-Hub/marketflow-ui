@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useParams, usePathname, useRouter, useSearchParams } from "next/navigation";
-import { CalendarClock, CalendarDays, ExternalLink, MoreHorizontal, Pencil, RotateCcw, Timer, Trash2, X } from "lucide-react";
+import { CalendarClock, CalendarDays, ExternalLink, MessageSquare, MoreHorizontal, Pencil, RotateCcw, Timer, Trash2, X } from "lucide-react";
 import type { DataTableColumn } from "@bengo-hub/shared-ui-lib/data-table";
 import { useDebouncedSearch } from "@bengo-hub/shared-ui-lib/search";
 import { DeleteFromPlatform } from "@/components/studio/delete-from-platform";
@@ -35,6 +35,7 @@ import {
   useDeletePostRecord,
   useDeletePostRecords,
   useMovePost,
+  useNotForKids,
   usePublishAccounts,
   usePublishJobsTable,
   useRetryPost,
@@ -344,6 +345,7 @@ function JobDetails({ job: j }: { job: PublishJob }) {
         <Detail label="Planned for" value={`${longDayFmt.format(new Date(j.planned_at))}, ${timeFmt.format(new Date(j.planned_at))}`} />
         {j.published_at && <Detail label="Posted at" value={`${longDayFmt.format(new Date(j.published_at))}, ${timeFmt.format(new Date(j.published_at))}`} />}
         {j.attempts > 0 && <Detail label="Attempts" value={String(j.attempts)} />}
+        {j.made_for_kids !== undefined && <Detail label="YouTube audience" value={j.made_for_kids ? "Made for kids (comments and notifications off)" : "Not made for kids"} />}
         {j.deleted_at && <Detail label={`Deleted from ${PLATFORM_LABEL[j.platform]}`} value={`${longDayFmt.format(new Date(j.deleted_at))}, ${timeFmt.format(new Date(j.deleted_at))}`} />}
       </dl>
       {j.status === "failed" && j.error && (
@@ -369,12 +371,15 @@ function JobActions({ job: j, restricted }: { job: PublishJob; restricted: boole
   const cancel = useCancelPost();
   const retry = useRetryPost();
   const remove = useDeletePostRecord();
+  const notForKids = useNotForKids();
   const [openedAt] = useState(() => Date.now());
   const [dialog, setDialog] = useState<"cancel" | "move" | "edit" | "delete" | null>(null);
   // The app reviewer opens the calendar only to delete a post from the platform (owner
   // 2026-11-14); the API refuses it the rest, so the menu stays hidden for it.
   const can = jobActions(j, openedAt);
-  const menu = !restricted && (can.edit || can.move || can.retry || can.cancel || can.remove);
+  // YouTube turns comments and notifications off on a video made for kids (the Nov 30 posts).
+  const kidsFix = j.platform === "youtube" && j.status === "published" && j.made_for_kids === true;
+  const menu = !restricted && (can.edit || can.move || can.retry || can.cancel || can.remove || kidsFix);
 
   return (
     <div className="flex items-center justify-end gap-1" onClick={(e) => e.stopPropagation()}>
@@ -403,6 +408,11 @@ function JobActions({ job: j, restricted }: { job: PublishJob; restricted: boole
             {can.retry && (
               <DropdownMenuItem disabled={retry.isPending} onClick={() => retry.mutate(j.id)}>
                 <RotateCcw className="mr-2 h-4 w-4" /> Try again
+              </DropdownMenuItem>
+            )}
+            {kidsFix && (
+              <DropdownMenuItem disabled={notForKids.isPending} onClick={() => notForKids.mutate(j.id)}>
+                <MessageSquare className="mr-2 h-4 w-4" /> Not made for kids (turn comments on)
               </DropdownMenuItem>
             )}
             {can.cancel && (

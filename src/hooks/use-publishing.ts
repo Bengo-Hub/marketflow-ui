@@ -54,6 +54,8 @@ export function useSchedulePost() {
 
 export const useCancelPost = () => useJobAction(publishingApi.cancel, "Post cancelled", "Could not cancel the post");
 export const useRetryPost = () => useJobAction(publishingApi.retry, "Trying the post again", "Could not retry the post");
+export const useNotForKids = () =>
+  useJobAction((id: string) => publishingApi.setAudience(id, false), "Set to not made for kids on YouTube", "Could not change the audience on YouTube");
 export const useDeletePostRecord = () => useJobAction(publishingApi.remove, "Post deleted", "Could not delete the post");
 
 /** Deletes several post records; each one that fails is counted, the rest still go. */

@@ -62,6 +62,8 @@ export interface PublishJob {
   delete_help_url?: string;
   deleted_at?: string;
   deleted_by?: string;
+  /** YouTube only: the audience the video was posted with (or last changed to). */
+  made_for_kids?: boolean;
 }
 
 export interface ScheduleInput {
@@ -187,6 +189,9 @@ export const publishingApi = {
   /** bestTime moves it to its platform's next best-time window at or after scheduledAt (server-side, the posting plan). */
   move: (id: string, scheduledAt: string, bestTime = false) =>
     apiClient.post<PublishJob>(`${base}/jobs/${id}/move`, { scheduled_at: scheduledAt, best_time: bestTime || undefined }).then((r) => r.data),
+  /** Changes a posted YouTube video's "made for kids" setting on YouTube. */
+  setAudience: (id: string, madeForKids: boolean) =>
+    apiClient.post<PublishJob>(`${base}/jobs/${id}/audience`, { made_for_kids: madeForKids }).then((r) => r.data),
   /** Deletes a published post from its platform; repeating it answers the same job. */
   deleteFromPlatform: (id: string) => apiClient.post<PublishJob>(`${base}/jobs/${id}/delete-from-platform`).then((r) => r.data),
   /** The posting plan: best-time windows and cadence per platform (marketflow-api postingplan). */
