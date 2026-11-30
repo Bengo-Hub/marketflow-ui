@@ -30,7 +30,7 @@ import {
   useVideoAdQuote,
 } from "@/hooks/use-video-ads";
 import { kes } from "@/lib/api/billing";
-import { aspectClass, IN_PROGRESS, mainAsset, STATUS_LABEL, type CreativeVersion } from "@/lib/api/creative";
+import { aspectClass, IN_PROGRESS, mainAsset, posterFrame, STATUS_LABEL, type CreativeVersion } from "@/lib/api/creative";
 import {
   frameLabel,
   SHOT_LABEL,
@@ -568,6 +568,7 @@ function Finished({
           controls
           playsInline
           preload="metadata"
+          poster={posterFrame(version)}
           src={video.url}
           onLoadedMetadata={(e) => setMeasured(e.currentTarget.duration)}
           className="mx-auto max-h-[70vh] w-full rounded-xl bg-black"

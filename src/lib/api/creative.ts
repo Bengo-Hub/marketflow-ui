@@ -191,6 +191,12 @@ export function mainAsset(v: CreativeVersion): CreativeAsset | undefined {
   return assets.find((a) => a.kind === (v.kind === "poster" ? "image" : "video")) ?? assets.find((a) => a.kind === "image");
 }
 
+/** A still to show before a video plays (the version's image, when it has one). */
+export function posterFrame(v: CreativeVersion): string | undefined {
+  if (v.kind === "poster") return undefined;
+  return (v.edges?.assets ?? []).find((a) => a.kind === "image")?.url ?? undefined;
+}
+
 /** When the draft's files go, if they are not kept forever. */
 export function expiresAt(v: CreativeVersion): string | undefined {
   return mainAsset(v)?.expires_at ?? undefined;

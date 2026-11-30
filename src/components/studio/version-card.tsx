@@ -15,7 +15,7 @@ import { DeleteVersionButton, RestoreVersionButton } from "@/components/studio/d
 import { useApprove, useExtend, useMotion, useRevise, useDownloadAsset } from "@/hooks/use-creative";
 import { useIsRestricted } from "@/hooks/use-access";
 import { apiErrorMessage } from "@/lib/api/errors";
-import { creativeApi, expiresAt, IN_PROGRESS, mainAsset, STATUS_LABEL, type CreativeVersion, type Tier, type VersionStatus } from "@/lib/api/creative";
+import { creativeApi, expiresAt, IN_PROGRESS, mainAsset, posterFrame, STATUS_LABEL, type CreativeVersion, type Tier, type VersionStatus } from "@/lib/api/creative";
 import { API_URL } from "@/lib/urls";
 import { cn } from "@/lib/utils";
 
@@ -68,7 +68,7 @@ export function VersionCard({
       <div className={cn("relative w-full bg-muted", ASPECT[v.format] ?? "aspect-[4/5]", v.format === "1080x1920" && "max-h-[32rem]")}>
         {asset && finished ? (
           v.kind === "video" ? (
-            <video src={asset.url} controls playsInline loop className="size-full object-contain" />
+            <video src={asset.url} poster={posterFrame(v)} controls playsInline loop preload="metadata" className="size-full object-contain" />
           ) : (
             // eslint-disable-next-line @next/next/no-img-element
             <img src={asset.url} alt={v.copy?.headline || `Poster version ${v.version_no}`} className="size-full object-contain" loading="lazy" />
