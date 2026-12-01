@@ -10,7 +10,7 @@ import {
   FIELD_LABEL,
   googleAssetsApi,
   humanField,
-  PERFORMANCE_LABEL,
+  PRIMARY_STATUS,
   THEME_STATUS,
   youtubeLink,
   type AssetFieldType,
@@ -22,7 +22,7 @@ const fieldName = (f: string) => FIELD_LABEL[f as AssetFieldType] ?? humanField(
 
 /** One asset: a thumbnail, a YouTube link or a text, with who made it. */
 function AssetItem({ a }: { a: GoogleAsset }) {
-  const perf = a.performance_label ? PERFORMANCE_LABEL[a.performance_label] ?? a.performance_label : "";
+  const serving = a.primary_status ? PRIMARY_STATUS[a.primary_status] : undefined;
   return (
     <li className="flex items-center gap-2 rounded-lg border border-border px-2 py-1.5 text-sm">
       {a.image_url ? (
@@ -41,7 +41,7 @@ function AssetItem({ a }: { a: GoogleAsset }) {
       </span>
       <span className="flex shrink-0 flex-wrap items-center gap-1">
         {a.source === "google" && <ToneBadge tone="info">Made by Google</ToneBadge>}
-        {perf && <ToneBadge tone={a.performance_label === "BEST" || a.performance_label === "GOOD" ? "success" : a.performance_label === "LOW" ? "warning" : "neutral"}>{perf}</ToneBadge>}
+        {serving && <ToneBadge tone={serving.tone}>{serving.label}</ToneBadge>}
       </span>
     </li>
   );

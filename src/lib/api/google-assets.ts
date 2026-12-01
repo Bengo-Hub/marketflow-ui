@@ -31,7 +31,8 @@ export interface GoogleAsset {
   text?: string;
   image_url?: string;
   youtube_id?: string;
-  performance_label?: string;
+  /** Google's serving status in the group (ELIGIBLE, LIMITED, NOT_ELIGIBLE, ...). */
+  primary_status?: string;
   status?: string;
 }
 
@@ -133,13 +134,17 @@ export function humanField(f: string): string {
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
-/** Google's performance label in plain words. */
-export const PERFORMANCE_LABEL: Record<string, string> = {
-  BEST: "Best",
-  GOOD: "Good",
-  LOW: "Low",
-  LEARNING: "Learning",
-  PENDING: "Pending",
+/**
+ * Google's serving status of an asset in its group, in plain words, with a badge tone. Google
+ * dropped the asset performance label from the API, so the panel shows this instead.
+ */
+export const PRIMARY_STATUS: Record<string, { label: string; tone: "success" | "warning" | "danger" | "neutral" }> = {
+  ELIGIBLE: { label: "Showing", tone: "success" },
+  LIMITED: { label: "Limited", tone: "warning" },
+  NOT_ELIGIBLE: { label: "Not showing", tone: "danger" },
+  PENDING: { label: "In review", tone: "neutral" },
+  PAUSED: { label: "Paused", tone: "neutral" },
+  REMOVED: { label: "Removed", tone: "neutral" },
 };
 
 /** A theme's review status in plain words. */
