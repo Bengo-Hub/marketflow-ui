@@ -2,7 +2,7 @@
 
 import { DeleteVersionButton, RestoreVersionButton } from "@/components/studio/delete-version-button";
 import { useState } from "react";
-import { Check, Clapperboard, Film, LoaderCircle, Pencil, Play, RefreshCw, Rocket, Send, Trash2, TriangleAlert } from "lucide-react";
+import { Check, Clapperboard, Film, LoaderCircle, Pencil, Play, RefreshCw, Rocket, Send, Share2, Trash2, TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -14,8 +14,9 @@ import { BoostDialog } from "@/components/studio/boost-dialog";
 import { RunAdsDialog } from "@/components/studio/run-ads-dialog";
 import { BrandImagesRequired } from "@/components/media/brand-images-required";
 import { PublishDialog } from "@/components/studio/publish-dialog";
+import { ShareVideoDialog } from "@/components/studio/video-shares";
 import { useApprove } from "@/hooks/use-creative";
-import { useCanPublish, useIsRestricted } from "@/hooks/use-access";
+import { useCanPublish, useIsAdmin, useIsRestricted } from "@/hooks/use-access";
 import { useSubscription } from "@/hooks/use-subscription";
 import {
   useApprovePlan,
@@ -553,6 +554,8 @@ function Finished({
   const [posting, setPosting] = useState(false);
   const [boosting, setBoosting] = useState(false);
   const [running, setRunning] = useState(false);
+  const [sharing, setSharing] = useState(false);
+  const admin = useIsAdmin();
   // The player's measured length, so the publish dialog can check TikTok's per-account limit.
   const [measured, setMeasured] = useState<number | undefined>(undefined);
   // Post and Boost: the approving roles and the app reviewer. Changing or discarding: not the reviewer.
@@ -606,6 +609,12 @@ function Finished({
               Boost on Meta only
             </Button>
           )}
+          {/* Sharing with another business is an admin's (owner 2026-12-01): linked, never copied. */}
+          {version.status === "approved" && video && admin && !restricted && (
+            <Button variant="ghost" onClick={() => setSharing(true)}>
+              <Share2 /> Share
+            </Button>
+          )}
           {!restricted && (
             <Button variant="outline" disabled={revise.isPending} onClick={() => revise.mutate(version.id)}>
               <Pencil /> Change a scene
@@ -640,6 +649,7 @@ function Finished({
         />
       )}
       {running && <RunAdsDialog open={running} onOpenChange={setRunning} versionId={version.id} />}
+      {sharing && <ShareVideoDialog open={sharing} onOpenChange={setSharing} versionId={version.id} />}
       <DiscardDialog
         open={confirmDiscard}
         onOpenChange={setConfirmDiscard}

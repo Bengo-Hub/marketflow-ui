@@ -1,4 +1,5 @@
 import type { KnownSetting } from "@/lib/service-config-sections";
+import { validateVideoSharing, VIDEO_SHARING_DEFAULT } from "@/lib/studio/video-shares";
 
 /**
  * The Creative Studio settings marketflow-api reads from service-config, with their documented
@@ -174,6 +175,14 @@ export const CREATIVE_SETTINGS: CreativeSetting[] = [
     hint: "true shows the business name and the ad's theme low on screen for the first 1.8 seconds of every video ad.",
     fallback: "true",
     validate: (v) => (v.trim() && !["true", "false"].includes(v.trim().toLowerCase()) ? "Use true or false." : null),
+  },
+  {
+    key: "creative.video_sharing",
+    label: "Video sharing between businesses",
+    hint: 'JSON. enabled turns sharing on or off; mode "pairs" allows only the listed "source>target" usernames (* matches any), "open" any two businesses; limits: max_pending, requests_per_day, share_days, pending_days, code_days; required_feature names a plan feature both need. A tenant row can only switch it off or set its own limits.',
+    fallback: VIDEO_SHARING_DEFAULT,
+    multiline: true,
+    validate: validateVideoSharing,
   },
   {
     key: "creative.branding",
