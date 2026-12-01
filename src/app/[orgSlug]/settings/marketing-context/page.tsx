@@ -37,7 +37,7 @@ const LISTS: { key: ListKey; label: string; help: string; placeholder: string }[
   { key: "offers", label: "What you sell", help: "Products or services the team may promote.", placeholder: "Shea Butter Body Lotion 250ml (KES 850)" },
   { key: "proof", label: "Proof you can stand behind", help: "Reviews, numbers or awards the team may quote.", placeholder: "4.8 stars from 120 customer reviews" },
   { key: "voice_examples", label: "Sentences that sound like you", help: "Real lines from your posts or chats.", placeholder: "Karibu! Your skin will thank you." },
-  { key: "banned_claims", label: "Claims the team must never make", help: "The reviewer blocks any draft that says these.", placeholder: "Cures eczema" },
+  { key: "banned_claims", label: "Claims the team must never make", help: "The reviewer blocks any draft that says these, as whole words: a single word works too (a word you never want in an ad).", placeholder: "Cures eczema" },
   { key: "learnings", label: "What has worked before", help: "The team adds lessons here over time; you can edit them.", placeholder: "Swahili hooks beat English hooks on TikTok" },
 ];
 
@@ -215,6 +215,15 @@ function BrandForm({ saved, orgSlug }: { saved: BrandContext; orgSlug: string })
             action={<AIFieldButton field="voice" form={() => brandFormValues(form)} onResult={(s) => s.text && setForm((f) => ({ ...f, voice: s.text! }))} />}
           >
             <Textarea id="bc-voice" rows={4} value={form.voice} placeholder="Warm, plain and local. Mixes Swahili greetings with English. Never pushy." onChange={(e) => setForm({ ...form, voice: e.target.value })} />
+          </Field>
+          <Field label="Your ads' language" hint="New ads start in this language; you can change it on each ad.">
+            <Select value={form.ad_language || "en"} onValueChange={(v) => setForm({ ...form, ad_language: v as "en" | "sw" })}>
+              <SelectTrigger aria-label="Your ads' language"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="en">English</SelectItem>
+                <SelectItem value="sw">Swahili</SelectItem>
+              </SelectContent>
+            </Select>
           </Field>
         </div>
       </GlassPanel>

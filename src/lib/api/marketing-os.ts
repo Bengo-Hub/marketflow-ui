@@ -51,6 +51,8 @@ export interface BrandContext {
   voice: string;
   voice_examples: string[];
   banned_claims: string[];
+  /** The default language of the business's ads (en or sw); empty is English. */
+  ad_language?: "en" | "sw" | "";
   /** The shared claims this business inherits, read only; banned_claims are its own (item 76). */
   shared_banned_claims?: string[];
   learnings: string[];

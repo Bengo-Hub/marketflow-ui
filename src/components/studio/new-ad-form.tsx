@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useParams } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -79,7 +79,17 @@ export function NewAdForm({ onDone }: { onDone: (briefId?: string) => void }) {
     audiences.includes(a) ? setAudiences(audiences.filter((x) => x !== a)) : addAudience(a);
   const { orgSlug } = useParams<{ orgSlug: string }>();
   const brand = useQuery({ queryKey: ["os-brand-context", orgSlug], queryFn: marketingOsApi.brandContext, staleTime: 5 * 60_000 });
-  const [language, setLanguage] = useState<"en" | "sw">("en");
+  const [language, setLanguageState] = useState<"en" | "sw">("en");
+  // The business's default ad language (brand context) until the owner picks one here.
+  const languagePicked = useRef(false);
+  const setLanguage = (l: "en" | "sw") => {
+    languagePicked.current = true;
+    setLanguageState(l);
+  };
+  const brandLanguage = brand.data?.ad_language;
+  useEffect(() => {
+    if (!languagePicked.current && (brandLanguage === "en" || brandLanguage === "sw")) setLanguageState(brandLanguage);
+  }, [brandLanguage]);
   const [planning, setPlanning] = useState(false);
   const [plan, setPlan] = useState<BriefPlan | null>(null);
 
