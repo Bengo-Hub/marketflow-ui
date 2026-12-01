@@ -51,6 +51,19 @@ export function tenantRewritePath(pathname: string, slug: string): string | null
 }
 
 /**
+ * Whether a path may be served on a tenant's own domain: its public pages (profile, funnels,
+ * booking, testimonial link, short links) and the files they load. Everything else (dashboard,
+ * sign-in, platform pages) belongs on the app's own host, so the proxy sends it there and a
+ * business's domain never shows the MarketFlow sign-in or another tenant's workspace.
+ */
+export function isTenantDomainPath(pathname: string): boolean {
+  if (isPassthrough(pathname)) return true;
+  if (pathname === "/" || pathname === "") return true;
+  if (/^\/(book|testimonial)\/?$/.test(pathname)) return true;
+  return /^\/(p|f|book|t|s)\/[^/]+\/?$/.test(pathname);
+}
+
+/**
  * Whether a public page for `slug` may be shown. On a tenant's domain (header set) only that
  * tenant's pages are; on the app's own host every tenant's are.
  */
@@ -61,6 +74,7 @@ export function domainAllows(domainTenant: string | null | undefined, slug: stri
 type CachedSlug = { slug: string | undefined; at: number };
 const resolved = new Map<string, CachedSlug>();
 const RESOLVE_TTL_MS = 60_000;
+const STALE_MS = 60 * 60_000;
 
 /**
  * The tenant slug for a host connected to MarketFlow on the SSO Domains screen. Cached for a minute
@@ -73,6 +87,9 @@ export async function resolveTenantHost(host: string, authBase: string): Promise
   const hit = resolved.get(h);
   if (hit && Date.now() - hit.at < RESOLVE_TTL_MS) return hit.slug;
   let slug: string | undefined;
+  // When auth-api cannot be reached, a host that resolved recently keeps its tenant for up to
+  // STALE_MS, so a short SSO outage does not take every business's domain down.
+  const stale = hit?.slug && Date.now() - hit.at < STALE_MS ? hit : undefined;
   try {
     const res = await fetch(`${authBase.replace(/\/+$/, "")}/api/v1/domains/resolve?host=${encodeURIComponent(h)}`, {
       signal: AbortSignal.timeout(3000),
@@ -83,9 +100,13 @@ export async function resolveTenantHost(host: string, authBase: string): Promise
       if (body.service === "marketflow" && body.tenant_slug && /^[a-z0-9-]+$/i.test(body.tenant_slug)) {
         slug = body.tenant_slug;
       }
+    } else if (res.status >= 500 && stale) {
+      return stale.slug;
     }
   } catch {
-    slug = undefined; // auth-api unreachable: serve the host as is and try again next minute
+    // auth-api unreachable: keep a recent answer, else the proxy sends the visitor to the app host.
+    if (stale) return stale.slug;
+    slug = undefined;
   }
   resolved.set(h, { slug, at: Date.now() });
   return slug;

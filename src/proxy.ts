@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { AB_COOKIE, AB_HEADER, newBucket, parseBucket } from "@/lib/funnel-ab";
-import { DOMAIN_TENANT_HEADER, isTenantDomain, normaliseHost, resolveTenantHost, tenantRewritePath } from "@/lib/tenant-domains";
+import { DOMAIN_TENANT_HEADER, isTenantDomain, isTenantDomainPath, normaliseHost, resolveTenantHost, tenantRewritePath } from "@/lib/tenant-domains";
 import { APP_URL, AUTH_API_URL } from "@/lib/urls";
 
 const APP_HOST = new URL(APP_URL).host;
@@ -9,6 +9,7 @@ const APP_HOST = new URL(APP_URL).host;
  * Two jobs:
  * - A business's own domain (SSO Domains screen, Pro plan and up): "/" serves its public page,
  *   and the tenant goes to the pages in a header so they refuse any other tenant's slug there.
+ *   Only public paths are served there, and a host auth-api does not vouch for goes to the app.
  * - Funnel A/B testing (Sprint 7 #53): each funnel visitor gets one stable bucket (0-99) in a
  *   cookie, handed to the page in a header so the first visit already renders the right version.
  */
@@ -21,13 +22,18 @@ export async function proxy(request: NextRequest) {
   let rewrite: URL | null = null;
   if (isTenantDomain(host, APP_HOST)) {
     const slug = await resolveTenantHost(host, AUTH_API_URL);
-    if (slug) {
-      headers.set(DOMAIN_TENANT_HEADER, slug);
-      const target = tenantRewritePath(request.nextUrl.pathname, slug);
-      if (target) {
-        rewrite = request.nextUrl.clone();
-        rewrite.pathname = target;
-      }
+    // Fail closed: a host auth-api does not vouch for (unknown, removed, paused or not yet
+    // verified), and any non-public path on a verified one, goes to the app's own host instead of
+    // being served here, so a domain never shows another tenant's pages or the app itself.
+    if (!slug || !isTenantDomainPath(request.nextUrl.pathname)) {
+      const away = new URL(request.nextUrl.pathname + request.nextUrl.search, APP_URL);
+      return NextResponse.redirect(away, 307);
+    }
+    headers.set(DOMAIN_TENANT_HEADER, slug);
+    const target = tenantRewritePath(request.nextUrl.pathname, slug);
+    if (target) {
+      rewrite = request.nextUrl.clone();
+      rewrite.pathname = target;
     }
   }
 

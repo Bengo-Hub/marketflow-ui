@@ -3,6 +3,7 @@ import {
   clearResolvedHosts,
   domainAllows,
   isTenantDomain,
+  isTenantDomainPath,
   normaliseHost,
   resolveTenantHost,
   tenantRewritePath,
@@ -39,6 +40,32 @@ describe("tenant domains", () => {
     expect(tenantRewritePath("/s/abc123", "acme")).toBeNull();
     expect(tenantRewritePath("/_next/static/x.js", "acme")).toBeNull();
     expect(tenantRewritePath("/logo.png", "acme")).toBeNull();
+  });
+
+  it("serves only public pages on a tenant domain", () => {
+    for (const p of ["/", "/p/acme", "/f/spring-offer", "/book", "/book/acme", "/t/acme", "/testimonial", "/s/abc123", "/logo.png", "/_next/static/x.js", "/favicon.ico"]) {
+      expect(isTenantDomainPath(p), p).toBe(true);
+    }
+    for (const p of ["/acme/dashboard", "/platform", "/auth/callback", "/join", "/acme", "/veto/tok", "/p/acme/edit", "/data-deletion"]) {
+      expect(isTenantDomainPath(p), p).toBe(false);
+    }
+  });
+
+  it("keeps a recent answer when auth-api is down, and gives up after the stale window", async () => {
+    vi.useFakeTimers();
+    try {
+      vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+        new Response(JSON.stringify({ tenant_slug: "acme", service: "marketflow", status: "active" })),
+      );
+      expect(await resolveTenantHost("shop.example.co.ke", "https://sso.example")).toBe("acme");
+      vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("down"));
+      vi.advanceTimersByTime(5 * 60_000);
+      expect(await resolveTenantHost("shop.example.co.ke", "https://sso.example")).toBe("acme");
+      vi.advanceTimersByTime(60 * 60_000);
+      expect(await resolveTenantHost("shop.example.co.ke", "https://sso.example")).toBeUndefined();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("shows only the domain's own tenant on a tenant domain", () => {
