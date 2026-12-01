@@ -521,9 +521,10 @@
   // Greeting bubble text, persona-aware. data-brand names who the assistant speaks for in
   // platform mode (MarketFlow's own landing says MarketFlow); other platform pages keep the
   // Codevertex default.
-  var brandName = ((script && script.dataset.brand) || 'Codevertex AI').slice(0, 40);
+  // Not named brandName: that var would shadow the hoisted brandName() below (answers then threw).
+  var greetingBrand = ((script && script.dataset.brand) || 'Codevertex AI').slice(0, 40);
   greeting.textContent = mode === 'platform'
-    ? 'Hi! I\'m ' + widgetTitle + ', ' + brandName + '. How can I help?'
+    ? 'Hi! I\'m ' + widgetTitle + ', ' + greetingBrand + '. How can I help?'
     : 'Hi! I\'m ' + widgetTitle + '. How can I help?';
 
   // data-wait-consent="true": the page shows the shared cookie notice, so the greeting waits for
