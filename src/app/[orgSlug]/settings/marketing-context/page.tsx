@@ -13,6 +13,7 @@ import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { ErrorState, Field, GlassPanel, ListEditor, PageHeader, ToneBadge } from "@/components/ui-kit";
 import { BrandInterview } from "@/components/marketing-os/brand-interview";
+import { PrivatePreviewsSetting } from "@/components/studio/private-previews-setting";
 import { AIFieldButton } from "@/components/marketing-os/ai-field-button";
 import { ActorNamesFields } from "@/components/marketing-os/actor-names-fields";
 import { AILabelPanel } from "@/components/marketing-os/ai-label-panel";
@@ -225,6 +226,7 @@ function BrandForm({ saved, orgSlug }: { saved: BrandContext; orgSlug: string })
               </SelectContent>
             </Select>
           </Field>
+          <PrivatePreviewsSetting />
         </div>
       </GlassPanel>
 

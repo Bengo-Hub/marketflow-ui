@@ -111,6 +111,10 @@ export const studioExtrasApi = {
   createBrief: (data: BriefWithAudiences) => apiClient.post<CreativeBrief>("/api/v1/creative/briefs", data).then((r) => r.data),
   /** Starts uploading the owner's own video: where to send the file (marketflow-api upload.go). */
   startUpload: (data: UploadVideoInput) => apiClient.post<UploadTicket>("/api/v1/creative/uploads", data).then((r) => r.data),
+  /** Private previews: while on, no review link can be shared and older links stop opening. */
+  previewSettings: () => apiClient.get<{ private_previews: boolean }>("/api/v1/creative/preview-settings").then((r) => r.data),
+  setPrivatePreviews: (on: boolean) =>
+    apiClient.put<{ private_previews: boolean }>("/api/v1/creative/preview-settings", { private_previews: on }).then((r) => r.data),
   /** The business's finished (compressed) uploads, newest first; use filters by purpose. */
   listUploads: (use?: UploadUse) =>
     apiClient.get<{ uploads: UploadedVideo[] }>("/api/v1/creative/uploads", { params: use ? { use } : {} }).then((r) => r.data.uploads ?? []),
