@@ -6,7 +6,7 @@ import { useQuery } from "@tanstack/react-query";
 import { MessageSquare, Zap } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { useCredits } from "@/hooks/use-billing";
-import { referralsApi, untilReset } from "@/lib/referrals";
+import { chatAllowanceLine, referralsApi } from "@/lib/referrals";
 import { cn } from "@/lib/utils";
 
 /**
@@ -31,14 +31,12 @@ export function UsageCard({ className }: { className?: string }) {
       </div>
       {a ? (
         <>
-          <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-muted" role="progressbar" aria-valuemin={0} aria-valuemax={a.free_turns_daily} aria-valuenow={used} aria-label="Free chat turns used today">
-            <div className={cn("h-full rounded-full", pct >= 90 ? "bg-amber-500" : "bg-primary")} style={{ width: `${pct}%` }} />
-          </div>
-          <p className="mt-2 text-sm text-muted-foreground">
-            {a.free_turns_left > 0
-              ? `${a.free_turns_left} of ${a.free_turns_daily} free turns left. They reset ${untilReset(a.resets_at)} (03:00 Nairobi time).`
-              : `Today's ${a.free_turns_daily} free turns are used. Chat now costs 1 credit for every ${a.turns_per_credit} turns, until the reset ${untilReset(a.resets_at)}.`}
-          </p>
+          {!a.unlimited && (
+            <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-muted" role="progressbar" aria-valuemin={0} aria-valuemax={a.free_turns_daily} aria-valuenow={used} aria-label="Free chat turns used today">
+              <div className={cn("h-full rounded-full", pct >= 90 ? "bg-amber-500" : "bg-primary")} style={{ width: `${pct}%` }} />
+            </div>
+          )}
+          <p className="mt-2 text-sm text-muted-foreground">{chatAllowanceLine(a)}</p>
         </>
       ) : (
         <p className="mt-2 text-sm text-muted-foreground">{allowance.isError ? "Could not load today's chat use." : "Loading..."}</p>

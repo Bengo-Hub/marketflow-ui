@@ -30,6 +30,17 @@ export interface ChatAllowance {
   turns_per_credit: number;
   resets_at: string;
   kes_per_usd?: number;
+  /** Every turn is free: the platform owner, or a plan whose chat_turns_daily is -1. */
+  unlimited?: boolean;
+}
+
+/** The usage card's line about today's chat turns. */
+export function chatAllowanceLine(a: ChatAllowance, now: Date = new Date()): string {
+  if (a.unlimited) return `Chat is unlimited on your plan. ${a.turns_used_today} turns today.`;
+  if (a.free_turns_left > 0) {
+    return `${a.free_turns_left} of ${a.free_turns_daily} free turns left. They reset ${untilReset(a.resets_at, now)} (03:00 Nairobi time).`;
+  }
+  return `Today's ${a.free_turns_daily} free turns are used. Chat now costs 1 credit for every ${a.turns_per_credit} turns, until the reset ${untilReset(a.resets_at, now)}.`;
 }
 
 export const referralsApi = {
