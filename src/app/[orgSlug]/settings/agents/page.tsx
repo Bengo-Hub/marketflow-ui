@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { customAgentsApi } from "@/lib/api/custom-agents";
-import { apiError } from "@/lib/api/marketing-os";
+import { apiError, marketingOsApi } from "@/lib/api/marketing-os";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -316,9 +316,37 @@ export default function AgentsPage() {
     onError: (e) => toast.error(apiError(e, "Could not delete the agent")),
   });
 
+  // "Describe your agent" (Sprint 20): one sentence becomes a draft of the fields below.
+  const [describe, setDescribe] = useState("");
+  const draftMut = useMutation({
+    mutationFn: () =>
+      marketingOsApi.agentDraft({
+        text: describe.trim(),
+        tools: TOOL_GROUPS.flatMap((g) => g.tools.map((t) => t.key)),
+        events: EVENTS.map((e) => e.value),
+      }),
+    onSuccess: (d) => {
+      setForm((f) => ({
+        ...f,
+        name: d.name || f.name,
+        description: d.description || f.description,
+        system_prompt: d.system_prompt,
+        allowed_tools: d.allowed_tools,
+        trigger: d.trigger,
+        event: d.event || f.event,
+        frequency: d.frequency || f.frequency,
+        time: d.time || f.time,
+        weekday: d.trigger === "schedule" ? d.weekday ?? f.weekday : f.weekday,
+      }));
+      toast.success("Drafted. Check the fields, then save.");
+    },
+    onError: (e) => toast.error(apiError(e, "Could not draft the agent")),
+  });
+
   function openCreate() {
     setEditing(null);
     setForm(emptyForm);
+    setDescribe("");
     setOpen(true);
   }
 
@@ -429,6 +457,22 @@ export default function AgentsPage() {
             <DialogTitle>{editing ? "Edit agent" : "Create agent"}</DialogTitle>
           </DialogHeader>
           <div className="space-y-4 py-2">
+            {!editing && (
+              <div className="space-y-1.5 rounded-xl border border-dashed border-border p-3">
+                <span className="text-xs font-medium">Describe your agent</span>
+                <Textarea
+                  rows={2}
+                  maxLength={500}
+                  value={describe}
+                  onChange={(e) => setDescribe(e.target.value)}
+                  placeholder="Every Monday at 8, look at last week's new leads and draft a follow-up for each one that has not replied"
+                />
+                <Button type="button" size="sm" variant="outline" disabled={!describe.trim() || draftMut.isPending} onClick={() => draftMut.mutate()}>
+                  {draftMut.isPending ? "Writing the draft" : "Draft it for me"}
+                </Button>
+                <p className="text-xs text-muted-foreground">Free. Fills in the fields below; check them before you save.</p>
+              </div>
+            )}
             <label className="block space-y-1">
               <span className="text-xs font-medium">Name</span>
               <Input

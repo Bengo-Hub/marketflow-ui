@@ -202,6 +202,19 @@ export interface ReferenceAd {
   notes: string;
 }
 
+/** A draft agent written from the owner's sentence (marketflow-ai agent_draft.go). */
+export interface AgentDraft {
+  name: string;
+  description: string;
+  system_prompt: string;
+  allowed_tools: string[];
+  trigger: "manual" | "event" | "schedule";
+  event?: string;
+  frequency?: "daily" | "weekly";
+  time?: string;
+  weekday?: number;
+}
+
 export interface TaskSpec {
   playbook: string;
   specialist: string;
@@ -473,6 +486,9 @@ export const marketingOsApi = {
   team: () =>
     aiClient.get<{ members: TeamMember[]; playbooks: Playbook[] }>("/api/v1/os/team").then((r) => r.data),
   optimize: (text: string) => aiClient.post<TaskSpec>("/api/v1/os/optimize", { text }).then((r) => r.data),
+  /** "Describe your agent": a draft agent from one sentence, using only the tools and events given. */
+  agentDraft: (body: { text: string; tools: string[]; events: string[] }) =>
+    aiClient.post<AgentDraft>("/api/v1/os/agent-draft", body).then((r) => r.data),
   /** A Creative Plan from explicit inputs (budget, days, platforms, output); nothing is made or charged. */
   planQuote: (input: { ad_budget_kes: number; days: number; platforms: string[]; tier: string }) =>
     aiClient.post<CreativePlan>("/api/v1/os/plan/quote", input).then((r) => r.data),
