@@ -3,12 +3,13 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { CalendarDays, Compass, ImageIcon, Plus, Repeat } from "lucide-react";
+import { CalendarDays, Compass, ImageIcon, Plus, Repeat, Upload } from "lucide-react";
 import type { DataTableColumn } from "@bengo-hub/shared-ui-lib/data-table";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { CapsuleTabs, EmptyState, ErrorState, ListTable, PageHeader, ToneBadge } from "@/components/ui-kit";
 import { NewAdForm } from "@/components/studio/new-ad-form";
+import { UploadVideoForm } from "@/components/studio/upload-video-form";
 import { useBriefs } from "@/hooks/use-creative";
 import { useIsRestricted } from "@/hooks/use-access";
 import { apiErrorMessage } from "@/lib/api/errors";
@@ -23,6 +24,7 @@ export default function StudioPage() {
   const [status, setStatus] = useState<"active" | "archived">("active");
   const [page, setPage] = useState(1);
   const [creating, setCreating] = useState(false);
+  const [uploading, setUploading] = useState(false);
   const list = useBriefs(status, page, PAGE);
   const restricted = useIsRestricted();
 
@@ -87,6 +89,9 @@ export default function StudioPage() {
               <Link href={`/${orgSlug}/studio/calendar`} className={buttonVariants({ variant: "outline" })}>
                 <CalendarDays /> Calendar
               </Link>
+              <Button variant="outline" onClick={() => setUploading(true)}>
+                <Upload /> Upload a video
+              </Button>
               <Button onClick={() => setCreating(true)}>
                 <Plus /> New ad
               </Button>
@@ -136,6 +141,15 @@ export default function StudioPage() {
             <DialogTitle>New ad</DialogTitle>
           </DialogHeader>
           {creating && <NewAdForm onDone={(id) => (id ? router.push(`/${orgSlug}/studio/${id}`) : setCreating(false))} />}
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={uploading} onOpenChange={(o) => setUploading(o)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Upload a video</DialogTitle>
+          </DialogHeader>
+          {uploading && <UploadVideoForm onDone={(id) => (id ? router.push(`/${orgSlug}/studio/${id}`) : setUploading(false))} />}
         </DialogContent>
       </Dialog>
     </div>

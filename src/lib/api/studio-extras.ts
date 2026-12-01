@@ -43,6 +43,33 @@ export function defaultClues(parts: number): string[] {
   return [cover, detail, moment, reveal];
 }
 
+/** What an uploaded video is for; it is a video version either way. */
+export type UploadUse = "post" | "scene" | "testimonial";
+
+export interface UploadVideoInput {
+  title: string;
+  filename: string;
+  content_type: string;
+  size: number;
+  width: number;
+  height: number;
+  use: UploadUse;
+}
+
+/** Where to send the file: one PUT (url), or multipart parts of part_size bytes. */
+export interface UploadTicket {
+  version_id: string;
+  brief_id: string;
+  url?: string;
+  upload_id?: string;
+  part_urls?: string[];
+  part_size?: number;
+}
+
+/** The largest video that can be uploaded (httpware video-sources) and the longest one used. */
+export const UPLOAD_MAX_BYTES = 1024 * 1024 * 1024;
+export const UPLOAD_MAX_SECONDS = 180;
+
 export interface YouTubePlaylist {
   id: string;
   title: string;
@@ -66,6 +93,11 @@ export interface PostPlanExtras {
 
 export const studioExtrasApi = {
   createBrief: (data: BriefWithAudiences) => apiClient.post<CreativeBrief>("/api/v1/creative/briefs", data).then((r) => r.data),
+  /** Starts uploading the owner's own video: where to send the file (marketflow-api upload.go). */
+  startUpload: (data: UploadVideoInput) => apiClient.post<UploadTicket>("/api/v1/creative/uploads", data).then((r) => r.data),
+  /** The file is sent: marketflow-api checks it and queues its compression. */
+  completeUpload: (versionId: string, parts: { number: number; etag: string }[]) =>
+    apiClient.post(`/api/v1/creative/uploads/${encodeURIComponent(versionId)}/complete`, { parts }).then((r) => r.data),
   createTeaserSeries: (data: TeaserSeriesInput) =>
     apiClient.post<{ briefs: CreativeBrief[] }>("/api/v1/creative/teaser-series", data).then((r) => r.data.briefs),
   youtubePlaylists: (accountId: string, refresh = false) =>
