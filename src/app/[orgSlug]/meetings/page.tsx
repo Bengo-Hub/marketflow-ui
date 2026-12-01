@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { CalendarClock, CalendarDays, Check, ExternalLink, Plus, RotateCcw, Trash2, UserX, Video, X } from "lucide-react";
+import { CalendarClock, CalendarDays, CalendarOff, Check, ExternalLink, Plus, RotateCcw, Trash2, UserX, Video, X } from "lucide-react";
 import type { DataTableColumn, SortState } from "@bengo-hub/shared-ui-lib/data-table";
 import { useDebouncedSearch } from "@bengo-hub/shared-ui-lib/search";
 import { Button } from "@/components/ui/button";
@@ -23,6 +23,7 @@ import {
   humanize,
 } from "@/components/ui-kit";
 import { RescheduleDialog } from "@/components/meetings/reschedule-dialog";
+import { BlockTimeDialog, TimeBlocks } from "@/components/meetings/time-blocks";
 import { useAdminLocked } from "@/hooks/use-access";
 import { useDeleteMeeting, useMeetings, useSaveMeeting } from "@/hooks/use-meetings";
 import { MEETING_STATUSES, MEETING_TYPES, type Meeting, type MeetingFilters, type MeetingInput, type MeetingView } from "@/lib/api/meetings";
@@ -95,6 +96,7 @@ export default function MeetingsPage() {
   const [sort, setSort] = useState<SortState | null>(null);
   const [page, setPage] = useState(1);
   const [booking, setBooking] = useState(false);
+  const [blocking, setBlocking] = useState(false);
   const search = useDebouncedSearch({ onTermChange: () => setPage(1) });
   const filters: MeetingFilters = useMemo(() => ({ q: search.term, status, meeting_type: meetingType, from, to }), [search.term, status, meetingType, from, to]);
   const list = useMeetings(view, filters, page, sort?.key === "scheduled_at" ? sort.dir : undefined);
@@ -192,7 +194,12 @@ export default function MeetingsPage() {
         icon={<CalendarDays />}
         title="Meetings"
         description={list.isLoading ? "Calls booked from your page, your chat and by you." : `${total.toLocaleString()} ${hasFilters ? "matching" : view === "all" ? "in total" : view}`}
-        actions={<Button onClick={() => setBooking(true)}><Plus /> Book a meeting</Button>}
+        actions={
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" onClick={() => setBlocking(true)}><CalendarOff /> Block time</Button>
+            <Button onClick={() => setBooking(true)}><Plus /> Book a meeting</Button>
+          </div>
+        }
       />
       <div className="space-y-3">
         <CapsuleTabs
@@ -233,7 +240,10 @@ export default function MeetingsPage() {
         }
       />
 
+      <TimeBlocks onAdd={() => setBlocking(true)} />
+
       {booking && <BookDialog open onOpenChange={setBooking} />}
+      {blocking && <BlockTimeDialog open onOpenChange={setBlocking} />}
       {moving && <RescheduleDialog meeting={moving} onClose={() => setMoving(null)} />}
       {confirm && (
         <ConfirmDialog

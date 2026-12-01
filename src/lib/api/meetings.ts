@@ -73,6 +73,24 @@ export function meetingListParams(view: MeetingView, f: MeetingFilters, now: Dat
   };
 }
 
+/** A stretch of time the business is busy with something other than a meeting. */
+export interface TimeBlock {
+  id: string;
+  title: string;
+  note?: string;
+  start_at: string;
+  end_at: string;
+  created_by?: string;
+  created_at: string;
+}
+
+export interface TimeBlockInput {
+  title: string;
+  note?: string;
+  start_at: string;
+  end_at: string;
+}
+
 export interface MeetingInput {
   scheduled_at: string;
   duration_minutes?: number;
@@ -92,6 +110,13 @@ export const meetingsApi = {
   /** Moves a scheduled meeting with a reason; its Google Calendar invite moves and Google emails the guest. */
   reschedule: (id: string, data: { start_at: string; duration_minutes?: number; reason: string }) =>
     apiClient.post<Meeting>(`/api/v1/meetings/${id}/reschedule`, data).then((r) => r.data),
+  /** Busy times booking never offers (a site visit, a planned event). */
+  blocks: (params: { from?: string; to?: string } = {}) =>
+    apiClient.get<{ data: TimeBlock[]; total: number }>("/api/v1/meetings/blocks", { params: cleanFilters(params) }).then((r) => r.data),
+  /** Saves a block; meetings already booked in it stay booked and come back as overlaps. */
+  addBlock: (data: TimeBlockInput) =>
+    apiClient.post<{ block: TimeBlock; overlaps: Meeting[] }>("/api/v1/meetings/blocks", data).then((r) => r.data),
+  removeBlock: (id: string) => apiClient.delete(`/api/v1/meetings/blocks/${id}`).then(() => undefined),
   /** Admins only. Also removes the Google Calendar event. */
   remove: (id: string) =>
     apiClient.delete<{ deleted: boolean; calendar_warning?: string }>(`/api/v1/meetings/${id}`).then((r) => r.data),
