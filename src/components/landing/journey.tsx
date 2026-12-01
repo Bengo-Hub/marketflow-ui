@@ -1,7 +1,5 @@
 import type { ReactNode } from "react";
-import Image from "next/image";
 import { ArrowDown, MessageCircle } from "lucide-react";
-import { cn } from "@/lib/utils";
 import {
   CalendarMockup,
   ChatMockup,
@@ -13,7 +11,6 @@ import {
   ResearchMockup,
   StudioMockup,
 } from "./mockups";
-import { SCENES, type Scene } from "./scenes";
 import { AskVeraButton } from "./vera";
 
 const HBR_URL = "https://hbr.org/2011/03/the-short-life-of-online-sales-leads";
@@ -79,14 +76,6 @@ type Chapter = {
   next?: string;
 };
 
-function SceneFigure({ scene, sizes, className }: { scene: Scene; sizes: string; className?: string }) {
-  return (
-    <figure className={cn("overflow-hidden rounded-[1.5rem] bg-muted shadow-soft", className)}>
-      <Image src={scene.src} alt={scene.alt} width={scene.width} height={scene.height} sizes={sizes} loading="lazy" className="h-auto w-full" />
-    </figure>
-  );
-}
-
 const CHAPTERS: Chapter[] = [
   {
     id: "make",
@@ -121,10 +110,7 @@ const CHAPTERS: Chapter[] = [
     ),
     points: ["Best time to post, per platform", "YouTube playlists picked as you post", "Comments on by default, off with one tick"],
     visual: (
-      <div className="grid gap-4">
-        <CalendarMockup />
-        <SceneFigure scene={SCENES.post} sizes="(min-width: 1024px) 34vw, 92vw" className="mx-auto w-full max-w-md" />
-      </div>
+      <CalendarMockup />
     ),
     next: "Some posts deserve money behind them. That is usually where budgets get away from people.",
   },
@@ -145,10 +131,7 @@ const CHAPTERS: Chapter[] = [
     visual: (
       <div className="grid gap-4">
         <PlanMockup />
-        <div className="grid gap-4 sm:grid-cols-[0.8fr_1.2fr] sm:items-center">
-          <SceneFigure scene={SCENES.approve} sizes="(min-width: 1024px) 18vw, (min-width: 640px) 44vw, 92vw" />
-          <OptimiserMockup />
-        </div>
+        <OptimiserMockup />
       </div>
     ),
     next: "Then people start asking questions. Here is who answers them.",
@@ -213,10 +196,7 @@ const CHAPTERS: Chapter[] = [
     ),
     points: ["Never copies a competitor's words", "At most 10 suggestions wait at a time", "Every draft waits for your approval"],
     visual: (
-      <div className="grid gap-4 sm:grid-cols-[1.1fr_0.9fr] sm:items-center">
-        <ResearchMockup />
-        <SceneFigure scene={SCENES.results} sizes="(min-width: 1024px) 20vw, (min-width: 640px) 40vw, 92vw" className="hidden sm:block" />
-      </div>
+      <ResearchMockup />
     ),
   },
 ];
