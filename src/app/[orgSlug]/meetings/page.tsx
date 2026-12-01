@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { CalendarDays, Check, ExternalLink, Plus, RotateCcw, Trash2, UserX, Video, X } from "lucide-react";
+import { CalendarClock, CalendarDays, Check, ExternalLink, Plus, RotateCcw, Trash2, UserX, Video, X } from "lucide-react";
 import type { DataTableColumn, SortState } from "@bengo-hub/shared-ui-lib/data-table";
 import { useDebouncedSearch } from "@bengo-hub/shared-ui-lib/search";
 import { Button } from "@/components/ui/button";
@@ -22,6 +22,7 @@ import {
   StatusBadge,
   humanize,
 } from "@/components/ui-kit";
+import { RescheduleDialog } from "@/components/meetings/reschedule-dialog";
 import { useAdminLocked } from "@/hooks/use-access";
 import { useDeleteMeeting, useMeetings, useSaveMeeting } from "@/hooks/use-meetings";
 import { MEETING_STATUSES, MEETING_TYPES, type Meeting, type MeetingFilters, type MeetingInput, type MeetingView } from "@/lib/api/meetings";
@@ -102,6 +103,7 @@ export default function MeetingsPage() {
   // Deleting is an admin's (marketflow-api rbac recordDelete); cancel and restore are anyone's.
   const locked = useAdminLocked();
   const [confirm, setConfirm] = useState<{ kind: "cancel" | "delete"; m: Meeting } | null>(null);
+  const [moving, setMoving] = useState<Meeting | null>(null);
   const rows = list.data?.data ?? [];
   const total = list.data?.total ?? 0;
   const who = (m: Meeting) => m.attendee_name || m.attendee_email || "the guest";
@@ -167,6 +169,9 @@ export default function MeetingsPage() {
               <Button size="sm" variant="outline" onClick={() => save.mutate({ id: m.id, data: { status: "no_show" } })}><UserX /> No-show</Button>
             </>
           )}
+          {m.status === "scheduled" && (
+            <Button size="sm" variant="outline" onClick={() => setMoving(m)}><CalendarClock /> Reschedule</Button>
+          )}
           {m.status === "scheduled" && !isPast(m) && (
             <Button size="sm" variant="ghost" onClick={() => setConfirm({ kind: "cancel", m })}><X /> Cancel</Button>
           )}
@@ -229,6 +234,7 @@ export default function MeetingsPage() {
       />
 
       {booking && <BookDialog open onOpenChange={setBooking} />}
+      {moving && <RescheduleDialog meeting={moving} onClose={() => setMoving(null)} />}
       {confirm && (
         <ConfirmDialog
           open

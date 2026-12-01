@@ -89,6 +89,9 @@ export const meetingsApi = {
   create: (data: MeetingInput) => apiClient.post<Meeting>("/api/v1/meetings", data).then((r) => r.data),
   update: (id: string, data: Partial<MeetingInput> & { status?: string }) =>
     apiClient.put<Meeting>(`/api/v1/meetings/${id}`, data).then((r) => r.data),
+  /** Moves a scheduled meeting with a reason; its Google Calendar invite moves and Google emails the guest. */
+  reschedule: (id: string, data: { start_at: string; duration_minutes?: number; reason: string }) =>
+    apiClient.post<Meeting>(`/api/v1/meetings/${id}/reschedule`, data).then((r) => r.data),
   /** Admins only. Also removes the Google Calendar event. */
   remove: (id: string) =>
     apiClient.delete<{ deleted: boolean; calendar_warning?: string }>(`/api/v1/meetings/${id}`).then((r) => r.data),
