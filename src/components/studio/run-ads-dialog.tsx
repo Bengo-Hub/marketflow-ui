@@ -400,10 +400,18 @@ function StepLink({ step }: { step: PlanStep }) {
   return <span>{step.label}</span>;
 }
 
-function FundingLine({ pp }: { pp: PlatformPlan }) {
+export function FundingLine({ pp }: { pp: PlatformPlan }) {
   const f = pp.funding;
   const tone: Tone = f.can_spend === true ? "success" : f.can_spend === false ? "danger" : "neutral";
-  const text = f.can_spend === true ? "Can spend" : f.can_spend === false ? "Cannot spend yet" : "Funding not shown by the platform";
+  const text =
+    f.can_spend === true
+      ? "Can spend"
+      : f.can_spend === false
+        ? "Cannot spend yet"
+        : f.status === "low_balance"
+          ? "Balance below the budget"
+          : "Funding not shown by the platform";
+  const tiktok = pp.platform === "tiktok";
   return (
     <div className="space-y-1">
       <p className="flex flex-wrap items-center gap-2">
@@ -415,8 +423,18 @@ function FundingLine({ pp }: { pp: PlatformPlan }) {
       )}
       {f.link && (
         <a href={f.link} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-primary hover:underline">
-          Add money or a payment method <ExternalLink className="size-3.5" aria-hidden />
+          {tiktok ? "Add balance on TikTok" : "Add money or a payment method"} <ExternalLink className="size-3.5" aria-hidden />
         </a>
+      )}
+      {!!f.guide?.length && (
+        <details className="rounded-md border border-border/60 px-3 py-2">
+          <summary className="cursor-pointer text-sm font-medium">Pay from M-Pesa with M-PESA GlobalPay</summary>
+          <ol className="mt-2 list-decimal space-y-1 pl-5 text-muted-foreground">
+            {f.guide.map((g, i) => (
+              <li key={i}>{g}</li>
+            ))}
+          </ol>
+        </details>
       )}
     </div>
   );

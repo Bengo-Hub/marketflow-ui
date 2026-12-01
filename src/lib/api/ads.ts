@@ -286,6 +286,10 @@ export interface FundingView {
   /** In the account's currency. */
   shortfall?: number;
   link?: string;
+  /** The prepaid balance the platform showed, in the account's currency (TikTok in API mode). */
+  balance?: number;
+  /** How to pay where the platform takes no M-Pesa (TikTok: M-PESA GlobalPay). */
+  guide?: string[];
 }
 
 export interface PlanAccount {
