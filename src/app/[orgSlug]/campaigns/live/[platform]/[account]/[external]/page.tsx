@@ -14,6 +14,7 @@ import { formatMoney } from "@/lib/api/campaigns";
 import { AD_DAYS, PLATFORM_LABEL, adCampaignsApi } from "@/lib/api/ad-campaigns";
 import { OptimiserPanel } from "@/components/campaigns/optimiser-panel";
 import { GoogleAssetsPanel } from "@/components/campaigns/google-assets-panel";
+import { BudgetCard } from "@/components/campaigns/budget-card";
 
 const num = new Intl.NumberFormat();
 const dayFmt = new Intl.DateTimeFormat(undefined, { weekday: "short", day: "numeric", month: "short" });
@@ -151,6 +152,9 @@ export default function LiveCampaignPage() {
             ))}
           </div>
 
+          {!restricted && (r.status === "active" || r.status === "paused" || r.status === "not_delivering" || r.status === "in_review") && (
+            <BudgetCard platform={platform} accountId={account} campaignId={ext} campaignName={r.name} canEdit={!locked} />
+          )}
           {platform === "google" && !restricted && <OptimiserPanel accountId={account} campaignId={ext} />}
           {platform === "google" && !restricted && <GoogleAssetsPanel accountId={account} campaignId={ext} />}
 
