@@ -75,6 +75,19 @@ type CachedSlug = { slug: string | undefined; at: number };
 const resolved = new Map<string, CachedSlug>();
 const RESOLVE_TTL_MS = 60_000;
 const STALE_MS = 60 * 60_000;
+// The host can come from a client-sent X-Forwarded-Host, so anyone can make up hosts. The cache
+// keeps at most this many and drops the oldest first, so made-up hosts cannot grow it forever.
+const MAX_RESOLVED = 2000;
+
+function remember(host: string, entry: CachedSlug): void {
+  resolved.delete(host);
+  resolved.set(host, entry);
+  while (resolved.size > MAX_RESOLVED) {
+    const oldest = resolved.keys().next().value;
+    if (oldest === undefined) break;
+    resolved.delete(oldest);
+  }
+}
 
 /**
  * The tenant slug for a host connected to MarketFlow on the SSO Domains screen. Cached for a minute
@@ -108,11 +121,16 @@ export async function resolveTenantHost(host: string, authBase: string): Promise
     if (stale) return stale.slug;
     slug = undefined;
   }
-  resolved.set(h, { slug, at: Date.now() });
+  remember(h, { slug, at: Date.now() });
   return slug;
 }
 
 /** Test hook: forget cached lookups. */
 export function clearResolvedHosts(): void {
   resolved.clear();
+}
+
+/** Test hook: how many hosts the cache holds. */
+export function resolvedHostCount(): number {
+  return resolved.size;
 }

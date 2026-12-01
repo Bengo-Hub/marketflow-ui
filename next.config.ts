@@ -5,6 +5,8 @@ import { securityHeaders } from "./src/lib/security-headers";
 const nextConfig: NextConfig = {
   output: "standalone",
   reactStrictMode: true,
+  // No "X-Powered-By: Next.js" on responses.
+  poweredByHeader: false,
   turbopack: {},
   async headers() {
     return securityHeaders(process.env, process.env.NODE_ENV === "development");

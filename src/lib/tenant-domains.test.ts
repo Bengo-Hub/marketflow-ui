@@ -6,6 +6,7 @@ import {
   isTenantDomainPath,
   normaliseHost,
   resolveTenantHost,
+  resolvedHostCount,
   tenantRewritePath,
 } from "./tenant-domains";
 
@@ -90,5 +91,13 @@ describe("tenant domains", () => {
     expect(await resolveTenantHost("unknown.example", "https://sso.example")).toBeUndefined();
     expect(await resolveTenantHost("unknown.example", "https://sso.example")).toBeUndefined();
     expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+
+  it("keeps the lookup cache bounded when hosts are made up", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("{}", { status: 404 }));
+    for (let i = 0; i < 2100; i++) {
+      await resolveTenantHost(`made-up-${i}.example`, "https://sso.example");
+    }
+    expect(resolvedHostCount()).toBe(2000);
   });
 });

@@ -33,6 +33,13 @@ describe("proxy on a business's own domain", () => {
     expect(dash.headers.get("location")).toBe(`${APP_URL}/acme/dashboard`);
   });
 
+  it("keeps a redirect on the app host even for a path that looks like another host", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("{}", { status: 404 }));
+    const res = await proxy(req("unverified.example.com", "//evil.example/login"));
+    expect(res.status).toBe(307);
+    expect(new URL(res.headers.get("location")!).host).toBe(new URL(APP_URL).host);
+  });
+
   it("never trusts an incoming tenant header on the app host", async () => {
     const fetchMock = vi.spyOn(globalThis, "fetch");
     const r = new NextRequest(`${APP_URL}/p/acme`, { headers: { host: new URL(APP_URL).host, "x-mf-domain-tenant": "evil" } });

@@ -26,7 +26,11 @@ export async function proxy(request: NextRequest) {
     // verified), and any non-public path on a verified one, goes to the app's own host instead of
     // being served here, so a domain never shows another tenant's pages or the app itself.
     if (!slug || !isTenantDomainPath(request.nextUrl.pathname)) {
-      const away = new URL(request.nextUrl.pathname + request.nextUrl.search, APP_URL);
+      // Set the path on the app URL instead of parsing it against it, so a path such as
+      // "//other.example" can never turn into another host.
+      const away = new URL(APP_URL);
+      away.pathname = request.nextUrl.pathname;
+      away.search = request.nextUrl.search;
       return NextResponse.redirect(away, 307);
     }
     headers.set(DOMAIN_TENANT_HEADER, slug);
