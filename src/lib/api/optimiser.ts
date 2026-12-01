@@ -50,6 +50,35 @@ export interface OptimiserChange {
   group?: string;
   /** Pictures or videos the change is about (Google-made images, videos to upload). */
   media?: OptimiserMedia[];
+  /** Google's recommendation type, on a recommendation's record. */
+  rec_type?: string;
+  /** Google's estimated impact of a recommendation (its words are in points too). */
+  impact?: RecImpact;
+}
+
+/** Google's estimate before and after a recommendation, in the account's currency. */
+export interface RecMetrics {
+  impressions?: number;
+  clicks?: number;
+  cost_micros?: number;
+  conversions?: number;
+  all_conversions?: number;
+  video_views?: number;
+}
+
+export interface RecImpact {
+  base: RecMetrics;
+  potential: RecMetrics;
+  currency?: string;
+  current_budget?: number;
+  recommended_budget?: number;
+  cap_budget?: number;
+}
+
+/** One day's optimisation score (0 to 1). */
+export interface ScorePoint {
+  d: string;
+  s: number;
 }
 
 /** A picture (url) or a YouTube video (label "youtu.be/<id>") shown on a change. */
@@ -65,6 +94,34 @@ export interface OptimiserLog {
   last_checked_at?: string;
   /** What a higher plan adds to the optimiser. */
   locked?: LockedFeature[];
+  /** Google's optimisation score, one point a day (with account_id; the campaign's with campaign_id). */
+  score?: { account?: ScorePoint[]; campaign?: ScorePoint[] };
+  /** How Google's no-spend recommendations are handled: on their own (auto) or approve first. */
+  recommendation_mode?: "auto" | "approve";
+}
+
+/**
+ * The latest score and its change over about a week, in percentage points (null without a point
+ * seven or more days back).
+ */
+export function scoreTrend(points: ScorePoint[] | undefined): { latest: number; weekChange: number | null } | null {
+  if (!points || points.length === 0) return null;
+  const last = points[points.length - 1];
+  const cut = new Date(`${last.d}T00:00:00Z`);
+  cut.setUTCDate(cut.getUTCDate() - 7);
+  const cutDay = cut.toISOString().slice(0, 10);
+  const before = [...points].reverse().find((p) => p.d <= cutDay);
+  return { latest: last.s * 100, weekChange: before ? Math.round((last.s - before.s) * 1000) / 10 : null };
+}
+
+/** A score trend in words: "97.4%, up 1.2 points on the week". */
+export function scoreText(points: ScorePoint[] | undefined): string {
+  const t = scoreTrend(points);
+  if (!t) return "";
+  const pct = `${t.latest.toFixed(1)}%`;
+  if (t.weekChange === null) return pct;
+  if (t.weekChange === 0) return `${pct}, unchanged on the week`;
+  return `${pct}, ${t.weekChange > 0 ? "up" : "down"} ${Math.abs(t.weekChange).toFixed(1)} points on the week`;
 }
 
 /** The text on a change's Approve button: the server's label when it gives one. */

@@ -8,6 +8,8 @@ import type { LockedFeature, Usage } from "./plan-limits";
  */
 export interface AdPreferences {
   google_images_share: "approve" | "auto";
+  /** Google's no-spend recommendations: applied on their own with Undo, or approval cards (plan N). */
+  google_recommendations: "auto" | "approve";
   meta_advantage_creative: boolean;
   meta_advantage_audience: boolean;
   tiktok_smart_creative: boolean;
@@ -27,6 +29,7 @@ export const AD_SWITCHES: { key: AdSwitch; label: string; help: string }[] = [
 
 export const AD_PREFERENCE_DEFAULTS: AdPreferences = {
   google_images_share: "approve",
+  google_recommendations: "auto",
   meta_advantage_creative: true,
   meta_advantage_audience: true,
   tiktok_smart_creative: true,

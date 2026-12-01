@@ -9,10 +9,48 @@ import { ConfirmDialog, GlassPanel, ToneBadge } from "@/components/ui-kit";
 import type { Tone } from "@/components/ui-kit/status-badge";
 import { LockedList, RefusalNote } from "@/components/billing/plan-notes";
 import { apiErrorMessage } from "@/lib/api/errors";
-import { CHANGE_LABEL, approveText, canDelete, canRetry, mediaItem, mergeChanges, needsOwner, optimiserApi, type OptimiserChange } from "@/lib/api/optimiser";
+import {
+  CHANGE_LABEL,
+  approveText,
+  canDelete,
+  canRetry,
+  mediaItem,
+  mergeChanges,
+  needsOwner,
+  optimiserApi,
+  scoreText,
+  type OptimiserChange,
+  type ScorePoint,
+} from "@/lib/api/optimiser";
 import { checkNowRefusal, planRefusal, type PlanRefusal } from "@/lib/api/plan-limits";
 
 const when = new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+
+/** Google's optimisation score with its week's change and a small line of the last 30 days. */
+function ScoreLine({ label, points }: { label: string; points?: ScorePoint[] }) {
+  const text = scoreText(points);
+  if (!points || !text) return null;
+  const last = points.slice(-30);
+  const w = 96;
+  const h = 20;
+  const lo = Math.min(...last.map((p) => p.s));
+  const hi = Math.max(...last.map((p) => p.s));
+  const span = hi - lo || 1;
+  const line = last
+    .map((p, i) => `${last.length === 1 ? w : (i / (last.length - 1)) * w},${h - 2 - ((p.s - lo) / span) * (h - 4)}`)
+    .join(" ");
+  return (
+    <div className="mb-2 flex flex-wrap items-center gap-2 text-sm">
+      <span className="text-muted-foreground">{label}:</span>
+      <span className="font-medium">{text}</span>
+      {last.length > 1 && (
+        <svg width={w} height={h} viewBox={`0 0 ${w} ${h}`} className="text-primary" role="img" aria-label={`${label}, last ${last.length} days`}>
+          <polyline points={line} fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" strokeLinecap="round" />
+        </svg>
+      )}
+    </div>
+  );
+}
 
 const tone = (c: OptimiserChange): Tone =>
   c.status === "applied" || c.status === "approved" || c.status === "resolved"
@@ -216,7 +254,7 @@ export function OptimiserPanel({ accountId, campaignId }: { accountId: string; c
   return (
     <GlassPanel
       title="Automatic improvements"
-      description="MarketFlow applies free improvements on its own (texts, videos, Google's automatic assets, a lead page, a lead form, better placements) and lists them here with Undo. Anything that changes what you spend waits for your approval."
+      description="MarketFlow applies free improvements on its own (texts, videos, Google's automatic assets and its suggestions that cost nothing, a lead page, a lead form, better placements) and lists them here with Undo. Anything that changes what you spend waits for your approval, here or by replying YES to the Monday summary on WhatsApp."
       actions={
         canManage ? (
           <Button size="sm" variant="outline" disabled={run.isPending} onClick={() => run.mutate()}>
@@ -249,6 +287,11 @@ export function OptimiserPanel({ accountId, campaignId }: { accountId: string; c
         }}
       />
       {lastChecked && <p className="mb-2 text-xs text-muted-foreground">Last checked {when.format(new Date(lastChecked))}</p>}
+      <ScoreLine label="This campaign's optimisation score" points={q.data?.score?.campaign} />
+      <ScoreLine label="Account optimisation score" points={account.data?.score?.account} />
+      {account.data?.recommendation_mode === "approve" && (
+        <p className="mb-2 text-xs text-muted-foreground">Google&apos;s suggestions that cost nothing wait for your approval (Settings, Ads setup, Ad automation).</p>
+      )}
       {refusal && <RefusalNote refusal={refusal} className="mb-3" />}
       {(q.isLoading || account.isLoading) && <div className="h-16 animate-pulse rounded-xl bg-muted/50" />}
       {q.isError && <p className="text-sm text-destructive">{apiErrorMessage(q.error, "Could not load the improvements")}</p>}

@@ -1,5 +1,21 @@
 import { describe, expect, it } from "vitest";
-import { approveText, canDelete, canRetry, mediaItem, mergeChanges, needsOwner, type OptimiserChange } from "./optimiser";
+import { approveText, canDelete, canRetry, mediaItem, mergeChanges, needsOwner, scoreText, scoreTrend, type OptimiserChange } from "./optimiser";
+
+describe("optimisation score trend", () => {
+  it("reads the latest score and its change against the point a week back", () => {
+    const pts = [
+      { d: "2026-11-20", s: 0.9 },
+      { d: "2026-11-24", s: 0.95 },
+      { d: "2026-12-01", s: 0.974 },
+    ];
+    const t = scoreTrend(pts);
+    expect(t?.latest).toBeCloseTo(97.4, 5);
+    expect(t?.weekChange).toBe(2.4);
+    expect(scoreText(pts)).toBe("97.4%, up 2.4 points on the week");
+    expect(scoreText([{ d: "2026-12-01", s: 0.5 }])).toBe("50.0%");
+    expect(scoreText(undefined)).toBe("");
+  });
+});
 
 const change = (over: Partial<OptimiserChange>): OptimiserChange => ({
   id: "x",

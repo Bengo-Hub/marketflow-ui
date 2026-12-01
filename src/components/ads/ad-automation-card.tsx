@@ -68,6 +68,27 @@ export function AdAutomationCard() {
             </SelectContent>
           </Select>
         </div>
+        <div className="flex flex-col gap-3 rounded-2xl border border-border bg-background/60 p-4 sm:flex-row sm:items-start sm:justify-between">
+          <div>
+            <p className="text-sm font-medium">Google&apos;s suggestions that cost nothing</p>
+            <p className="text-xs text-muted-foreground">
+              Sitelinks, callouts, my phone number, search ad texts and ad rotation. Applied on their own with Undo, or held for my approval. Changes to what I spend always wait for me.
+            </p>
+          </div>
+          <Select
+            value={p.google_recommendations}
+            disabled={busy}
+            onValueChange={(v) => save.mutate({ google_recommendations: v as AdPreferences["google_recommendations"] })}
+          >
+            <SelectTrigger className="w-full sm:w-52" aria-label="Google's suggestions that cost nothing">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="auto">Apply automatically</SelectItem>
+              <SelectItem value="approve">Approve first</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
         {AD_SWITCHES.map((s) => {
           const lock = lockedFor(p.locked, s.key);
           return (
