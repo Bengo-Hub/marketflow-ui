@@ -118,7 +118,7 @@ export default function StudioPage() {
       key: "offering",
       header: "From",
       hideBelow: "lg",
-      accessor: (b) => (b.offering?.type === "PROMOTION" ? "Promotion" : b.offering?.source ? "Catalogue" : "Typed in"),
+      accessor: (b) => (b.offering?.type === "PROMOTION" ? "Promotion" : b.offering?.source_id ? "Catalogue" : "Typed in"),
       render: (b) =>
         b.offering?.type === "PROMOTION" ? <ToneBadge tone="warning">Promotion</ToneBadge> : <span className="text-muted-foreground">{b.offering?.source_id ? "Catalogue" : "Typed in"}</span>,
     },
