@@ -138,9 +138,26 @@ export interface ReviewLink {
 
 const base = "/api/v1/creative";
 
+/** The Studio list's filters (marketflow-api creative.BriefFilter): status all, active or archived. */
+export interface BriefListQuery {
+  status?: "all" | "active" | "archived";
+  page?: number;
+  limit?: number;
+  q?: string;
+  objective?: string;
+  language?: string;
+  source?: "" | "promotion" | "catalogue" | "typed";
+  from?: string;
+  to?: string;
+}
+
 export const creativeApi = {
-  briefs: (params: { status?: "active" | "archived"; page?: number; limit?: number }) =>
-    apiClient.get<Paginated<CreativeBrief>>(`${base}/briefs`, { params }).then((r) => ({ ...r.data, data: r.data.data ?? [] })),
+  briefs: (params: BriefListQuery) =>
+    apiClient
+      .get<Paginated<CreativeBrief>>(`${base}/briefs`, {
+        params: Object.fromEntries(Object.entries(params).filter(([, v]) => v !== "" && v !== undefined)),
+      })
+      .then((r) => ({ ...r.data, data: r.data.data ?? [] })),
   brief: (id: string) => apiClient.get<CreativeBrief>(`${base}/briefs/${id}`).then((r) => r.data),
   createBrief: (data: BriefInput) => apiClient.post<CreativeBrief>(`${base}/briefs`, data).then((r) => r.data),
   updateBrief: (id: string, data: BriefInput) => apiClient.put<CreativeBrief>(`${base}/briefs/${id}`, data).then((r) => r.data),

@@ -1,19 +1,25 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useParams } from "next/navigation";
 import { toast } from "sonner";
 import { apiErrorMessage } from "@/lib/api/errors";
 import { videoSharesApi, type ShareSide, type ShareState } from "@/lib/api/video-shares";
 
 /** One side's shares: received (shared with this business, or offered to it) or given (its own). */
-export function useVideoShares(side: ShareSide, state: ShareState = "live", enabled = true) {
+export function useVideoShares(
+  side: ShareSide,
+  state: ShareState = "live",
+  enabled = true,
+  opts: { page?: number; limit?: number; q?: string; status?: string } = {},
+) {
   const { orgSlug } = useParams<{ orgSlug: string }>();
   return useQuery({
-    queryKey: ["video-shares", orgSlug, side, state],
-    queryFn: () => videoSharesApi.list(side, state),
+    queryKey: ["video-shares", orgSlug, side, state, opts],
+    queryFn: () => videoSharesApi.list(side, state, opts),
     enabled,
     staleTime: 30_000,
+    placeholderData: keepPreviousData,
   });
 }
 

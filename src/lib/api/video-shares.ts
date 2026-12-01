@@ -51,10 +51,13 @@ export type ShareState = "live" | "past" | "all";
 const base = "/api/v1/creative/shares";
 
 export const videoSharesApi = {
-  list: (side: ShareSide, state: ShareState = "live") =>
+  /** One page of a side's shares, with the total (q: the other business's name or a share code). */
+  list: (side: ShareSide, state: ShareState = "live", opts: { page?: number; limit?: number; q?: string; status?: string } = {}) =>
     apiClient
-      .get<{ data: VideoShare[] | null; enabled: boolean }>(base, { params: { side, state } })
-      .then((r) => ({ data: r.data.data ?? [], enabled: r.data.enabled })),
+      .get<{ data: VideoShare[] | null; enabled: boolean; total?: number; limit?: number; page?: number }>(base, {
+        params: { side, state, page: opts.page ?? 1, limit: opts.limit ?? 20, q: opts.q || undefined, status: opts.status || undefined },
+      })
+      .then((r) => ({ data: r.data.data ?? [], enabled: r.data.enabled, total: r.data.total ?? 0, limit: r.data.limit ?? opts.limit ?? 20 })),
   get: (id: string) => apiClient.get<VideoShare>(`${base}/${id}`).then((r) => r.data),
   videos: () => apiClient.get<{ data: SharedVideo[] | null }>(`${base}/videos`).then((r) => r.data.data ?? []),
   /** Ask a business, named by its username or a share code it gave, for a video. */

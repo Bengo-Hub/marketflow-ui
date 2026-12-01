@@ -10,6 +10,7 @@ import {
   creativeApi,
   IN_PROGRESS,
   type BriefInput,
+  type BriefListQuery,
   type CreativeBrief,
   type MotionInput,
   type ReviseInput,
@@ -20,12 +21,14 @@ import { useAuthStore } from "@/store/auth-store";
 import { useMyAccess } from "./use-access";
 import { canDeleteFromPlatform } from "@/lib/access/role-access";
 
-export function useBriefs(status: "active" | "archived", page: number, limit: number) {
+/** One page of the Studio list with its filters (status all, active or archived; search; goal; ...). */
+export function useBriefs(query: BriefListQuery, enabled = true) {
   const { orgSlug } = useParams<{ orgSlug: string }>();
   return useQuery({
-    queryKey: ["creative-briefs", orgSlug, status, page],
-    queryFn: () => creativeApi.briefs({ status, page, limit }),
+    queryKey: ["creative-briefs", orgSlug, query],
+    queryFn: () => creativeApi.briefs(query),
     placeholderData: keepPreviousData,
+    enabled,
   });
 }
 
