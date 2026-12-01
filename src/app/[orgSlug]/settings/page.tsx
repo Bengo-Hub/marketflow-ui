@@ -47,6 +47,7 @@ const GROUPS: { title: string; tiles: Tile[] }[] = [
       { href: "/settings/reports", title: "Reports and emails", desc: "Your weekly report, campaign return and the line that closes your emails.", icon: FileChartColumn },
       { href: "/settings/integrations", title: "Integrations", desc: "Your Facebook page, ad accounts and calendar.", icon: PlugZap },
       { href: "/settings/custom-fields", title: "Custom fields", desc: "Extra details you keep on leads and contacts.", icon: SlidersHorizontal },
+      { href: "/settings/consent-check", title: "Consent check", desc: "Ask contacts with no record of their consent whether they want to keep hearing from you.", icon: ShieldCheck },
     ],
   },
   {
