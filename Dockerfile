@@ -4,7 +4,9 @@ FROM base AS deps
 RUN apk add --no-cache libc6-compat
 WORKDIR /app
 RUN npm install -g pnpm@10
-COPY package.json pnpm-lock.yaml* .npmrc* ./
+# pnpm-workspace.yaml carries the overrides the lockfile was made with; without it the frozen
+# install stops with ERR_PNPM_LOCKFILE_CONFIG_MISMATCH.
+COPY package.json pnpm-lock.yaml* .npmrc* pnpm-workspace.yaml* ./
 RUN pnpm install --shamefully-hoist --frozen-lockfile
 
 FROM base AS builder
