@@ -4,6 +4,7 @@ import { useState } from "react";
 import { SearchableCombobox } from "@bengo-hub/shared-ui-lib/combobox";
 import { BrandImagesRequired } from "@/components/media/brand-images-required";
 import { FacePicker } from "@/components/studio/face-picker";
+import { UploadedVideoPicker } from "@/components/studio/uploaded-video-picker";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -150,7 +151,14 @@ export function VideoAdForm({ brief }: { brief: CreativeBrief }) {
           <Textarea id="va-photos" rows={3} value={photos} onChange={(e) => setPhotos(e.target.value)} />
         </Field>
         <Field label="Your clips" htmlFor="va-clips" hint={`Optional. Video links, one per line, up to ${MAX_CLIPS}.`}>
-          <Textarea id="va-clips" rows={2} value={clips} onChange={(e) => setClips(e.target.value)} />
+          <div className="space-y-2">
+            <Textarea id="va-clips" rows={2} value={clips} onChange={(e) => setClips(e.target.value)} />
+            <UploadedVideoPicker
+              use="scene"
+              picked={(v) => clipList.includes(v.url)}
+              onPick={(v) => clipList.length < MAX_CLIPS && setClips((c) => (c.trim() ? `${c.trim()}\n${v.url}` : v.url))}
+            />
+          </div>
         </Field>
         <Field
           label="Music"

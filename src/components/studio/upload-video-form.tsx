@@ -35,11 +35,12 @@ function readVideo(file: File): Promise<Picked> {
 }
 
 /** One PUT of a body with progress; resolves with the ETag the bucket answered. */
-function put(url: string, body: Blob, contentType: string | undefined, onProgress: (sent: number) => void): Promise<string> {
+function put(url: string, body: Blob, headers: Record<string, string>, onProgress: (sent: number) => void): Promise<string> {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     xhr.open("PUT", url);
-    if (contentType) xhr.setRequestHeader("Content-Type", contentType);
+    // A presigned PUT's headers are part of its signature: send exactly the ones given.
+    for (const [k, v] of Object.entries(headers)) xhr.setRequestHeader(k, v);
     xhr.upload.onprogress = (e) => onProgress(e.loaded);
     xhr.onload = () =>
       xhr.status >= 200 && xhr.status < 300 ? resolve(xhr.getResponseHeader("ETag") ?? "") : reject(new Error(`The upload stopped (${xhr.status}).`));
@@ -51,15 +52,16 @@ function put(url: string, body: Blob, contentType: string | undefined, onProgres
 /** Sends the file where the ticket says: one PUT, or its parts one after another. */
 async function sendFile(t: UploadTicket, file: File, contentType: string, onProgress: (fraction: number) => void) {
   if (t.url) {
-    // The link was signed for this content type: send exactly the one given at the start.
-    await put(t.url, file, contentType, (sent) => onProgress(sent / file.size));
+    // The link was signed with these headers (the content type given at the start and the
+    // bucket's cache rule); without them the bucket refuses the PUT.
+    await put(t.url, file, t.headers ?? { "Content-Type": contentType }, (sent) => onProgress(sent / file.size));
     return [];
   }
   const size = t.part_size ?? 16 * 1024 * 1024;
   const parts: { number: number; etag: string }[] = [];
   for (const [i, url] of (t.part_urls ?? []).entries()) {
     const start = i * size;
-    const etag = await put(url, file.slice(start, start + size), undefined, (sent) => onProgress((start + sent) / file.size));
+    const etag = await put(url, file.slice(start, start + size), {}, (sent) => onProgress((start + sent) / file.size));
     parts.push({ number: i + 1, etag });
   }
   return parts;

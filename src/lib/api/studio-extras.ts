@@ -61,9 +61,25 @@ export interface UploadTicket {
   version_id: string;
   brief_id: string;
   url?: string;
+  /** Headers the single PUT must carry exactly (part of its signature). */
+  headers?: Record<string, string>;
   upload_id?: string;
   part_urls?: string[];
   part_size?: number;
+}
+
+/** A finished upload: its compressed video, ready to use. */
+export interface UploadedVideo {
+  version_id: string;
+  brief_id: string;
+  title: string;
+  use: UploadUse;
+  url: string;
+  width: number;
+  height: number;
+  duration_ms: number;
+  bytes: number;
+  created_at: string;
 }
 
 /** The largest video that can be uploaded (httpware video-sources) and the longest one used. */
@@ -95,6 +111,9 @@ export const studioExtrasApi = {
   createBrief: (data: BriefWithAudiences) => apiClient.post<CreativeBrief>("/api/v1/creative/briefs", data).then((r) => r.data),
   /** Starts uploading the owner's own video: where to send the file (marketflow-api upload.go). */
   startUpload: (data: UploadVideoInput) => apiClient.post<UploadTicket>("/api/v1/creative/uploads", data).then((r) => r.data),
+  /** The business's finished (compressed) uploads, newest first; use filters by purpose. */
+  listUploads: (use?: UploadUse) =>
+    apiClient.get<{ uploads: UploadedVideo[] }>("/api/v1/creative/uploads", { params: use ? { use } : {} }).then((r) => r.data.uploads ?? []),
   /** The file is sent: marketflow-api checks it and queues its compression. */
   completeUpload: (versionId: string, parts: { number: number; etag: string }[]) =>
     apiClient.post(`/api/v1/creative/uploads/${encodeURIComponent(versionId)}/complete`, { parts }).then((r) => r.data),

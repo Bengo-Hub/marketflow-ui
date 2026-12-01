@@ -13,7 +13,10 @@ import { Textarea } from "@/components/ui/textarea";
 import { ConfirmDialog, EmptyState, ErrorState, Field, PageHeader, ToneBadge } from "@/components/ui-kit";
 import { useAdminLocked } from "@/hooks/use-access";
 import { useMoveTestimonial, useRemoveTestimonial, useReviewTestimonial, useSaveTestimonial, useTestimonials } from "@/hooks/use-testimonials";
-import type { Testimonial } from "@/lib/api/testimonials";
+import { testimonialsApi, type Testimonial } from "@/lib/api/testimonials";
+import { UploadedVideoPicker } from "@/components/studio/uploaded-video-picker";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { apiErrorMessage } from "@/lib/api/errors";
 import { testimonialLinkUrl } from "@/lib/urls";
 import { cn } from "@/lib/utils";
 
@@ -127,6 +130,16 @@ export default function TestimonialsSettingsPage() {
   const remove = useRemoveTestimonial();
   const review = useReviewTestimonial();
   const locked = useAdminLocked();
+  const qc = useQueryClient();
+  // An uploaded (compressed) video becomes a testimonial's video (owner 2026-12-01).
+  const attach = useMutation({
+    mutationFn: ({ id, versionId }: { id: string; versionId: string }) => testimonialsApi.attachVideo(id, versionId),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["testimonials"] });
+      toast.success("Video added to the testimonial.");
+    },
+    onError: (e) => toast.error(apiErrorMessage(e, "Could not add the video")),
+  });
   const [editing, setEditing] = useState<{ item?: Testimonial } | null>(null);
   const [deleting, setDeleting] = useState<Testimonial | null>(null);
   const [view, setView] = useState<"all" | "pending">(search.get("status") === "pending" || reviewId ? "pending" : "all");
@@ -189,6 +202,15 @@ export default function TestimonialsSettingsPage() {
                   // eslint-disable-next-line @next/next/no-img-element -- a signed, short-lived link
                   <img src={t.media_url} alt={`Photo from ${t.author_name}`} className="mt-3 max-h-64 rounded-xl object-cover" />
                 )
+              )}
+              {!locked && (
+                <div className="mt-3">
+                  <UploadedVideoPicker
+                    use="testimonial"
+                    label={t.media_url ? "Replace the video with one of your uploads" : "Add a video from your uploads"}
+                    onPick={(v) => attach.mutate({ id: t.id, versionId: v.version_id })}
+                  />
+                </div>
               )}
               <p className="mt-2 text-xs text-muted-foreground">
                 {SOURCE_LABEL[t.source ?? "manual"]}

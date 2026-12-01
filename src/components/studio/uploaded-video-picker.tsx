@@ -1,0 +1,40 @@
+"use client";
+
+import { useQuery } from "@tanstack/react-query";
+import { Button } from "@/components/ui/button";
+import { studioExtrasApi, type UploadedVideo, type UploadUse } from "@/lib/api/studio-extras";
+
+/**
+ * The business's uploaded (compressed) videos as quick picks: the video ad's clips, a
+ * testimonial's video. Uploads made for this use come first; the others follow.
+ */
+export function UploadedVideoPicker({
+  use,
+  picked,
+  onPick,
+  label = "From your uploads",
+}: {
+  use: UploadUse;
+  picked?: (v: UploadedVideo) => boolean;
+  onPick: (v: UploadedVideo) => void;
+  label?: string;
+}) {
+  const list = useQuery({ queryKey: ["creative-uploads"], queryFn: () => studioExtrasApi.listUploads(), staleTime: 60_000 });
+  const uploads = [...(list.data ?? [])].sort((a, b) => Number(b.use === use) - Number(a.use === use));
+  if (!uploads.length) return null;
+  return (
+    <div className="space-y-1.5">
+      <p className="text-xs text-muted-foreground">{label}</p>
+      <div className="flex flex-wrap gap-1.5">
+        {uploads.slice(0, 12).map((v) => {
+          const on = picked?.(v) ?? false;
+          return (
+            <Button key={v.version_id} type="button" size="sm" variant={on ? "secondary" : "outline"} disabled={on} onClick={() => onPick(v)}>
+              {v.title || "Uploaded video"} ({Math.round(v.duration_ms / 1000)} s)
+            </Button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}

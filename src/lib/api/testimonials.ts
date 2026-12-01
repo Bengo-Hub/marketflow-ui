@@ -44,6 +44,9 @@ export const testimonialsApi = {
   create: (data: TestimonialInput) => apiClient.post<Testimonial>("/api/v1/testimonials", data).then((r) => r.data),
   update: (id: string, data: TestimonialInput) => apiClient.patch<Testimonial>(`/api/v1/testimonials/${id}`, data).then((r) => r.data),
   remove: (id: string) => apiClient.delete(`/api/v1/testimonials/${id}`).then(() => undefined),
+  /** One of the business's uploaded videos becomes this testimonial's video (copied, kept). */
+  attachVideo: (id: string, versionId: string) =>
+    apiClient.post<Testimonial>(`/api/v1/testimonials/${id}/video`, { version_id: versionId }).then((r) => r.data),
   /** Approve (and by default publish) or reject a customer's or website testimonial. Admins only. */
   approve: (id: string, publish = true) => apiClient.post<Testimonial>(`/api/v1/testimonials/${id}/approve`, { publish }).then((r) => r.data),
   reject: (id: string) => apiClient.post<Testimonial>(`/api/v1/testimonials/${id}/reject`, {}).then((r) => r.data),

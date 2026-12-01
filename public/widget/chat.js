@@ -518,19 +518,34 @@
   greeting.style.display = 'none';
   shadow.appendChild(greeting);
 
-  // Greeting bubble text — persona-aware
+  // Greeting bubble text, persona-aware. data-brand names who the assistant speaks for in
+  // platform mode (MarketFlow's own landing says MarketFlow); other platform pages keep the
+  // Codevertex default.
+  var brandName = ((script && script.dataset.brand) || 'Codevertex AI').slice(0, 40);
   greeting.textContent = mode === 'platform'
-    ? 'Hi! I\'m Vera, Codevertex AI. How can I help?'
+    ? 'Hi! I\'m ' + widgetTitle + ', ' + brandName + '. How can I help?'
     : 'Hi! I\'m ' + widgetTitle + '. How can I help?';
 
+  // data-wait-consent="true": the page shows the shared cookie notice, so the greeting waits for
+  // the visitor's choice (the cv_cookie_consent cookie, or the cv:cookie-consent event) instead
+  // of covering the notice on a phone.
+  var waitConsent = !!(script && script.dataset.waitConsent === 'true');
+  function consentChosen() {
+    return document.cookie.split(';').some(function (c) { return c.trim().indexOf('cv_cookie_consent=') === 0; });
+  }
+  function showGreeting() {
+    if (panelOpen) return;
+    if (autoOpen) { openPanel(); return; }
+    greeting.style.display = 'block';
+    setTimeout(function () { greeting.style.display = 'none'; }, 8000);
+  }
   var greetingTimer = setTimeout(function () {
-    if (!panelOpen) {
-      if (autoOpen) { openPanel(); }
-      else {
-        greeting.style.display = 'block';
-        setTimeout(function () { greeting.style.display = 'none'; }, 8000);
-      }
+    if (panelOpen) return;
+    if (waitConsent && !consentChosen()) {
+      window.addEventListener('cv:cookie-consent', function () { setTimeout(showGreeting, 1200); }, { once: true });
+      return;
     }
+    showGreeting();
   }, 2500);
 
   // ── FAQ chips ────────────────────────────────────────────────────
@@ -1846,6 +1861,8 @@
           session_id: sessionID,
           stream: true,
           business_type: businessType,
+          // Where the visit came from, so a meeting the assistant books keeps it.
+          attribution: visitAttribution(),
         }),
       });
 
