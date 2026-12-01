@@ -3,13 +3,14 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
-import { SignInButton, SignUpButton } from "./auth-actions";
+import { HeaderAccountActions } from "./account-cta";
 import { BrandMark } from "./brand-mark";
 
 const LINKS = [
-  { href: "#what-it-does", label: "What it does" },
-  { href: "#how-it-works", label: "How it works" },
+  { href: "#journey", label: "How it works" },
+  { href: "#assistant", label: "Chat assistant" },
   { href: "#pricing", label: "Pricing" },
+  { href: "#faq", label: "Questions" },
 ];
 
 export function SiteNav() {
@@ -41,13 +42,7 @@ export function SiteNav() {
           ))}
         </nav>
         <div className="flex items-center gap-1 sm:gap-2">
-          <SignInButton />
-          <SignUpButton
-            className="inline-flex min-h-11 items-center rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground shadow-soft transition-colors hover:bg-primary-dark"
-          >
-            <span className="sm:hidden">Start</span>
-            <span className="hidden sm:inline">Create your workspace</span>
-          </SignUpButton>
+          <HeaderAccountActions signUpClassName="inline-flex min-h-11 items-center rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground shadow-soft transition-colors hover:bg-primary-dark" />
         </div>
       </div>
     </header>

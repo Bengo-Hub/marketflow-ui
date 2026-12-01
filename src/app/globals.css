@@ -146,6 +146,22 @@
   box-shadow: 0 1px 2px hsl(var(--shadow-tint) / 0.04), 0 12px 32px -14px hsl(var(--shadow-tint) / 0.14);
 }
 
+/* Home page: the rail beside the six chapters fills as they scroll past, where the browser has
+   scroll-driven animations; elsewhere, and with reduced motion, it shows full. */
+@keyframes journey-fill {
+  from { transform: scaleY(0); }
+  to { transform: scaleY(1); }
+}
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .journey-rail {
+      animation: journey-fill linear both;
+      animation-timeline: view();
+      animation-range: cover 10% cover 80%;
+    }
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-rise,
   .animate-fade-in {

@@ -1,123 +1,94 @@
-import { Check, CalendarCheck, MessageCircle, UserPlus, BadgeCheck } from "lucide-react";
-import { SignInButton, SignUpButton } from "./auth-actions";
+import Image from "next/image";
+import { CalendarCheck, MessageCircle, ShieldCheck, Video } from "lucide-react";
+import { WorkspaceCta } from "./account-cta";
+import { AskVeraButton } from "./vera";
+import { SCENES } from "./scenes";
 
-const FACTS = [
-  "Facebook and TikTok lead forms",
-  "Chat on your website and public page",
-  "Email, SMS and WhatsApp follow-ups",
+const CHANNELS = ["Facebook", "Instagram", "WhatsApp", "YouTube", "TikTok", "Google Ads", "Google Calendar"];
+
+/** Glass notes over the hero photo: the three things that just happened in the example workspace. */
+const CHIPS = [
+  { icon: Video, text: "Cake video posted to 4 platforms", place: "sm:-left-6 sm:top-8" },
+  { icon: MessageCircle, text: "Brian asked about prices at 21:40. Vera answered.", place: "sm:-right-4 sm:bottom-24" },
+  { icon: CalendarCheck, text: "Call booked for Friday 10:00", place: "sm:left-10 sm:-bottom-6" },
 ];
 
+/**
+ * The top of the home page: the whole promise in one line (make the ad, post it, answer the
+ * leads), the two ways in (create a workspace, or ask the assistant on this page) and the real
+ * MarketFlow screens on devices (the Codevertex website's scene). The only motion on load is one
+ * staggered rise, skipped with reduced motion.
+ */
 export function Hero() {
+  const scene = SCENES.hero;
   return (
-    <section className="mx-auto grid max-w-6xl items-center gap-12 px-4 pb-16 pt-10 sm:px-6 md:pt-16 lg:grid-cols-[1.05fr_1fr] lg:gap-16 lg:pb-24">
+    <section className="relative mx-auto grid max-w-6xl items-center gap-10 px-4 pb-14 pt-8 sm:px-6 md:pt-14 lg:grid-cols-[1fr_1.05fr] lg:gap-12 lg:pb-20">
       <div>
-        <h1 className="font-display text-[2.6rem] font-semibold leading-[1.05] tracking-[-0.02em] text-foreground sm:text-6xl">
-          Answer every enquiry. Follow up every lead.
-        </h1>
-        <p className="mt-6 max-w-xl text-lg leading-relaxed text-muted-foreground">
-          MarketFlow keeps your public page, lead forms, chat, follow-ups and sales pipeline in one place, so the
-          people who ask about what you sell hear back while they are still interested.
+        <p className="animate-rise inline-flex items-center gap-2 rounded-full bg-accent px-3 py-1 text-sm font-medium text-accent-foreground">
+          For small businesses, by Codevertex
         </p>
-        <div className="mt-8 flex flex-wrap items-center gap-3">
-          <SignUpButton
-            className="inline-flex min-h-12 items-center rounded-2xl bg-primary px-6 text-base font-semibold text-primary-foreground shadow-soft transition-colors hover:bg-primary-dark"
-          >
+        <h1
+          className="animate-rise mt-5 font-display text-[2.45rem] font-semibold leading-[1.04] tracking-[-0.025em] text-foreground sm:text-[3.6rem]"
+          style={{ "--rise-delay": "80ms" } as React.CSSProperties}
+        >
+          Make the ad, post it, and answer every lead it brings in.
+        </h1>
+        <p className="animate-rise mt-5 max-w-xl text-lg leading-relaxed text-muted-foreground" style={{ "--rise-delay": "160ms" } as React.CSSProperties}>
+          MarketFlow writes and makes your video ads, posts them to Facebook, Instagram, YouTube and TikTok at the hours
+          your customers are online, and answers every enquiry on WhatsApp and your website until the sale is closed.
+        </p>
+        <div className="animate-rise mt-7 grid gap-3 min-[420px]:flex min-[420px]:flex-wrap" style={{ "--rise-delay": "240ms" } as React.CSSProperties}>
+          <WorkspaceCta className="inline-flex min-h-12 items-center justify-center rounded-2xl bg-primary px-6 text-base font-semibold text-primary-foreground shadow-soft transition-colors hover:bg-primary-dark">
             Create your workspace
-          </SignUpButton>
-          <SignInButton className="min-h-12 rounded-2xl border border-border bg-background/60 px-6 text-base">
-            Sign in
-          </SignInButton>
+          </WorkspaceCta>
+          <AskVeraButton className="inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl border border-border bg-card/70 px-6 text-base font-semibold text-foreground transition-colors hover:bg-accent">
+            <MessageCircle className="h-4 w-4 text-primary" aria-hidden />
+            Ask Vera a question
+          </AskVeraButton>
         </div>
-        <ul className="mt-8 space-y-2.5">
-          {FACTS.map((f) => (
-            <li key={f} className="flex items-center gap-2.5 text-[15px] text-foreground/85">
-              <span className="flex h-5 w-5 items-center justify-center rounded-full bg-primary/10 text-primary">
-                <Check className="h-3 w-3" strokeWidth={3} />
+        <p className="animate-rise mt-5 flex items-start gap-2 text-sm text-muted-foreground" style={{ "--rise-delay": "320ms" } as React.CSSProperties}>
+          <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden />
+          Nothing is posted or paid for outside the approvals and spending caps you set.
+        </p>
+      </div>
+
+      <div className="animate-rise relative" style={{ "--rise-delay": "200ms" } as React.CSSProperties}>
+        <figure className="relative overflow-hidden rounded-[1.75rem] bg-muted shadow-lift">
+          <Image
+            src={scene.src}
+            alt={scene.alt}
+            width={scene.width}
+            height={scene.height}
+            sizes="(min-width: 1152px) 560px, (min-width: 1024px) 50vw, 100vw"
+            preload
+            className="h-auto w-full"
+          />
+          <figcaption className="absolute right-3 top-3 rounded-full bg-card/90 px-2.5 py-0.5 text-xs font-medium text-muted-foreground">
+            Example workspace
+          </figcaption>
+        </figure>
+        <ul className="mt-4 grid gap-2 sm:mt-0 sm:contents">
+          {CHIPS.map(({ icon: Icon, text, place }) => (
+            <li key={text} className={`glass-strong relative z-10 flex items-center gap-2 rounded-2xl px-3 py-2 text-sm font-medium text-foreground sm:absolute sm:max-w-[15rem] ${place}`}>
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
+                <Icon className="h-4 w-4" aria-hidden />
               </span>
-              {f}
+              {text}
             </li>
           ))}
         </ul>
       </div>
-      <LeadJourney />
-    </section>
-  );
-}
 
-/**
- * One lead's path through MarketFlow, drawn with the app's own surfaces: the enquiry, the reply,
- * the booked call and the won deal. The only animated moment on the page (a single staggered rise
- * on load, skipped when reduced motion is on).
- */
-function LeadJourney() {
-  return (
-    <figure aria-label="Example: a lead from a Facebook form becomes a won deal" className="relative">
-      <div aria-hidden className="absolute bottom-8 left-[1.6rem] top-8 w-px bg-primary/20" />
-      <ol className="relative space-y-4">
-        <Step delay={0} icon={<UserPlus className="h-4 w-4" />} when="9:12">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-full bg-tint/15 font-display text-sm font-semibold text-foreground">AO</div>
-            <div className="min-w-0">
-              <p className="font-semibold text-foreground">Achieng Otieno</p>
-              <p className="text-sm text-muted-foreground">New lead from your Facebook form</p>
-            </div>
-          </div>
-          <p className="mt-3 inline-flex rounded-full bg-accent px-3 py-1 text-xs font-semibold text-accent-foreground">Interested in: bridal package</p>
-        </Step>
-
-        <Step delay={120} icon={<MessageCircle className="h-4 w-4" />} when="9:13">
-          <div className="space-y-2 text-[15px]">
-            <p className="w-fit max-w-[85%] rounded-2xl rounded-bl-md bg-muted px-3.5 py-2 text-foreground">Do you have Saturday slots in December?</p>
-            <p className="ml-auto w-fit max-w-[85%] rounded-2xl rounded-br-md bg-primary px-3.5 py-2 text-primary-foreground">
-              Yes, 6 and 13 December are open. Shall I book a short call with Grace to confirm?
-            </p>
-          </div>
-        </Step>
-
-        <Step delay={240} icon={<CalendarCheck className="h-4 w-4" />} when="9:15">
-          <p className="font-semibold text-foreground">Call booked for Thursday, 10:00</p>
-          <p className="text-sm text-muted-foreground">Added to Grace&apos;s Google Calendar</p>
-        </Step>
-
-        <Step delay={360} icon={<BadgeCheck className="h-4 w-4" />} when="Thu" tone="success">
-          <div className="flex items-baseline justify-between gap-3">
-            <p className="font-semibold text-foreground">Deal won</p>
-            <p className="font-display text-xl font-semibold text-success tabular">KES 18,000</p>
-          </div>
-        </Step>
-      </ol>
-    </figure>
-  );
-}
-
-function Step({
-  children,
-  icon,
-  when,
-  delay,
-  tone = "primary",
-}: {
-  children: React.ReactNode;
-  icon: React.ReactNode;
-  when: string;
-  delay: number;
-  tone?: "primary" | "success";
-}) {
-  return (
-    <li className="animate-rise relative flex gap-4" style={{ "--rise-delay": `${delay}ms` } as React.CSSProperties}>
-      <span
-        className={
-          tone === "success"
-            ? "relative z-10 mt-4 flex h-[3.2rem] w-[3.2rem] shrink-0 items-center justify-center rounded-2xl bg-success text-success-foreground shadow-soft"
-            : "relative z-10 mt-4 flex h-[3.2rem] w-[3.2rem] shrink-0 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-soft"
-        }
-      >
-        {icon}
-      </span>
-      <div className="glass min-w-0 flex-1 rounded-[1.25rem] p-4">
-        <p className="mb-2 text-xs font-medium text-muted-foreground tabular">{when}</p>
-        {children}
+      <div className="lg:col-span-2">
+        <p className="text-sm text-muted-foreground">Connects to the accounts you already use</p>
+        <ul className="mt-3 flex flex-wrap gap-2">
+          {CHANNELS.map((c) => (
+            <li key={c} className="rounded-full border border-border bg-card/60 px-3.5 py-1.5 text-sm font-medium text-foreground">
+              {c}
+            </li>
+          ))}
+        </ul>
       </div>
-    </li>
+    </section>
   );
 }

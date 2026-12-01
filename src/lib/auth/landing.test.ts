@@ -1,5 +1,32 @@
 import { describe, expect, it } from "vitest";
-import { landingAfterSignIn, returnsToWorkspace } from "./landing";
+import { landingAfterSignIn, returnsToWorkspace, savedWorkspaceHref } from "./landing";
+
+const saved = (state: unknown) => JSON.stringify({ state, version: 0 });
+
+describe("signed-in visitor on a public page", () => {
+  const user = { tenantSlug: "codevertex" };
+
+  it("offers the workspace instead of redirecting", () => {
+    expect(savedWorkspaceHref(saved({ user, isAuthenticated: true }))).toBe("/codevertex/dashboard");
+    expect(savedWorkspaceHref(saved({ user: { tenantSlug: "a", preferredSlug: "b" }, isAuthenticated: true }))).toBe("/b/dashboard");
+  });
+
+  it("shows sign-in for a visitor with no usable session", () => {
+    expect(savedWorkspaceHref(null)).toBeNull();
+    expect(savedWorkspaceHref("not json")).toBeNull();
+    expect(savedWorkspaceHref(saved({ user: null, isAuthenticated: false }))).toBeNull();
+    expect(savedWorkspaceHref(saved({ user, isAuthenticated: false }))).toBeNull();
+    expect(savedWorkspaceHref(saved({ user: {}, isAuthenticated: true }))).toBeNull();
+  });
+
+  it("treats an expired token session with no refresh token as signed out", () => {
+    const now = Date.parse("2026-12-01T10:00:00Z");
+    const expired = { accessToken: "x", refreshToken: "", expiresAt: "2026-12-01T09:00:00Z" };
+    expect(savedWorkspaceHref(saved({ user, isAuthenticated: true, session: expired }), now)).toBeNull();
+    const refreshable = { ...expired, refreshToken: "r" };
+    expect(savedWorkspaceHref(saved({ user, isAuthenticated: true, session: refreshable }), now)).toBe("/codevertex/dashboard");
+  });
+});
 
 describe("after sign-in", () => {
   it("lands on the organisation's dashboard", () => {
