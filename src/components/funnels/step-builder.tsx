@@ -17,7 +17,9 @@ const BLOCKS: Record<BlockType, { label: string; hint: string; icon: React.React
   whatsapp: { label: "WhatsApp button", hint: "Opens a chat with your number.", icon: <WhatsAppIcon className="h-4 w-4" /> },
   google_calendar: { label: "Booking", hint: "Free times from your Google Calendar.", icon: <CalendarDays className="h-4 w-4" /> },
   product: { label: "Forever product", hint: "A product that opens in your Forever shop.", icon: <ShoppingBag className="h-4 w-4" />, flp: true },
-  recruit: { label: "Join my team", hint: "Links to the Forever join form.", icon: <Handshake className="h-4 w-4" />, flp: true },
+  // Every business can recruit (Sprint 7): a Forever business links its join form, any other
+  // business its own hiring or sign-up page (the block's button link).
+  recruit: { label: "Join my team", hint: "Links to your join form: the Forever one, or your own hiring or sign-up page.", icon: <Handshake className="h-4 w-4" /> },
 };
 
 export const DEFAULT_FORM: FunnelStep = {
@@ -114,7 +116,7 @@ export function StepBuilder({ steps, onChange, isFLP }: { steps: FunnelStep[]; o
               <Field label="Text" className="sm:col-span-2" htmlFor={`st-d-${i}`}>
                 <Textarea id={`st-d-${i}`} rows={2} value={s.description ?? ""} onChange={(e) => set(i, { description: e.target.value })} />
               </Field>
-              {s.block_type === "content" && (
+              {(s.block_type === "content" || (s.block_type === "recruit" && !isFLP)) && (
                 <Field label="Button link" className="sm:col-span-2" htmlFor={`st-u-${i}`}>
                   <Input id={`st-u-${i}`} inputMode="url" placeholder="https://..." value={s.cta_url ?? ""} onChange={(e) => set(i, { cta_url: e.target.value })} />
                 </Field>

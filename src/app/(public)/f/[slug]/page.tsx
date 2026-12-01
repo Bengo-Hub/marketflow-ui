@@ -426,7 +426,9 @@ function Block({
       </section>
     );
   } else if (type === "recruit" && profile) {
-    const href = flpJoinUrl(profile);
+    // A Forever business sends people to its join form; any other business to the block's own
+    // hiring or sign-up link.
+    const href = flpJoinUrl(profile) ?? safeUrl(step.cta_url);
     if (href) {
       action = (
         <a href={href} target="_blank" rel="noreferrer" className={`${btn} ${wide}`}>
