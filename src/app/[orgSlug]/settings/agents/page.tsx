@@ -5,7 +5,9 @@ import { useParams } from "next/navigation";
 import Link from "next/link";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { customAgentsApi } from "@/lib/api/custom-agents";
+import { customAgentsApi, type PlannerSettings } from "@/lib/api/custom-agents";
+import { ProposalsPanel } from "@/components/agents/proposals-panel";
+import { PlannerDialog } from "@/components/agents/planner-dialog";
 import { apiError, marketingOsApi } from "@/lib/api/marketing-os";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -18,12 +20,13 @@ import {
 } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Plus, Trash2, Pencil, Play, ChevronDown, ChevronRight } from "lucide-react";
+import { Plus, Trash2, Pencil, Play, ChevronDown, ChevronRight, CalendarDays } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 
-// Tools a custom agent may use (marketflow-ai agent registry). Campaign
-// creation and anything that spends money stays with the owner, never a
-// background agent. No tools ticked means the read-only knowledge tools.
+// Tools a custom agent may use (marketflow-ai agent registry). Anything that
+// makes ads, posts or spends is only a suggestion the owner approves on this
+// page, never done by a background agent. No tools ticked means the read-only
+// knowledge tools.
 const TOOL_GROUPS: { label: string; tools: { key: string; label: string }[] }[] = [
   {
     label: "Read",
@@ -34,6 +37,7 @@ const TOOL_GROUPS: { label: string; tools: { key: string; label: string }[] }[] 
       { key: "get_compliance_rules", label: "Read compliance rules" },
       { key: "get_contact_360", label: "Read a contact's history" },
       { key: "web_search", label: "Search the web" },
+      { key: "get_campaign_insights", label: "Read campaign results" },
     ],
   },
   {
@@ -45,6 +49,18 @@ const TOOL_GROUPS: { label: string; tools: { key: string; label: string }[] }[] 
       { key: "create_task", label: "Create a task" },
       { key: "draft_email", label: "Draft an email (not sent)" },
       { key: "move_pipeline_stage", label: "Move a deal stage" },
+    ],
+  },
+  {
+    // Sprint 20 #83: each only suggests; nothing happens until a person approves it on this page.
+    label: "Suggest ads and campaign changes (you approve each one; needs a plan with Autopilot)",
+    tools: [
+      { key: "generate_ad_brief", label: "Suggest an ad brief" },
+      { key: "generate_script", label: "Suggest a video script" },
+      { key: "render_creative", label: "Suggest rendering a video" },
+      { key: "schedule_publish", label: "Suggest posting an ad" },
+      { key: "launch_campaign", label: "Suggest launching a campaign" },
+      { key: "pause_campaign", label: "Suggest pausing a campaign" },
     ],
   },
 ];
@@ -63,6 +79,7 @@ interface Agent {
   run_count?: number;
   last_run_at?: string;
   created_at: string;
+  metadata?: { kind?: string; planner?: Partial<PlannerSettings> };
 }
 
 interface AgentRun {
@@ -142,13 +159,16 @@ function startedBy(triggeredBy?: string): string {
   return ev ? ev.label : "Event";
 }
 
-function AgentCard({ agent, onEdit, onDelete, orgSlug }: {
+function AgentCard({ agent, onEdit, onDelete, orgSlug, autopilots }: {
   agent: Agent;
   onEdit: (a: Agent) => void;
   onDelete: (a: Agent) => void;
   orgSlug: string;
+  autopilots: Agent[];
 }) {
   const [showRuns, setShowRuns] = useState(false);
+  const [planner, setPlanner] = useState(false);
+  const kind = agent.metadata?.kind ?? "";
 
   const runsQ = useQuery({
     queryKey: ["agent-runs", agent.id, orgSlug],
@@ -180,6 +200,9 @@ function AgentCard({ agent, onEdit, onDelete, orgSlug }: {
         <div className="flex items-start justify-between gap-3">
           <div className="flex-1 min-w-0">
             <CardTitle className="text-base">{agent.name}</CardTitle>
+            {kind === "content_planner" && (
+              <Badge variant="outline" className="text-xs mt-1">Weekly content planner</Badge>
+            )}
             {agent.description && (
               <p className="text-sm text-muted-foreground mt-0.5">{agent.description}</p>
             )}
@@ -218,6 +241,12 @@ function AgentCard({ agent, onEdit, onDelete, orgSlug }: {
               <Play className="h-3.5 w-3.5" />
               {triggerMut.isPending ? "Starting…" : "Run now"}
             </Button>
+            {kind !== "ad_autopilot" && (
+              <Button size="sm" variant="outline" onClick={() => setPlanner(true)} className="gap-1.5">
+                <CalendarDays className="h-3.5 w-3.5" />
+                {kind === "content_planner" ? "Planner settings" : "Plan content weekly"}
+              </Button>
+            )}
           </div>
           <div className="flex gap-2">
             <Button
@@ -264,6 +293,9 @@ function AgentCard({ agent, onEdit, onDelete, orgSlug }: {
           </div>
         )}
       </CardContent>
+      {planner && (
+        <PlannerDialog agent={agent} autopilots={autopilots} open={planner} onOpenChange={setPlanner} />
+      )}
     </Card>
   );
 }
@@ -420,6 +452,8 @@ export default function AgentsPage() {
         </Button>
       </div>
 
+      <ProposalsPanel orgSlug={orgSlug} />
+
       {error && (
         <div className="rounded border border-destructive/50 bg-destructive/10 px-3 py-2 text-sm text-destructive">
           {apiError(error, "Could not load agents")}
@@ -446,6 +480,7 @@ export default function AgentsPage() {
                 if (window.confirm(`Delete ${ag.name}? This cannot be undone.`)) deleteMut.mutate(ag.id);
               }}
               orgSlug={orgSlug}
+              autopilots={agents.filter((x) => x.metadata?.kind === "ad_autopilot")}
             />
           ))}
         </div>
