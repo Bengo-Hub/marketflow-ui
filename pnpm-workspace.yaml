@@ -1,3 +1,9 @@
 ignoredBuiltDependencies:
   - sharp
   - unrs-resolver
+
+# Security floors for transitive packages (2026-12-01 audit): proxy-addr (critical, via the shadcn
+# CLI) and follow-redirects (high, via axios, which runs in the app).
+overrides:
+  proxy-addr: ^2.0.8
+  follow-redirects: ^1.16.3
