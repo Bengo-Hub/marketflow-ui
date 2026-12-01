@@ -7,6 +7,7 @@ import {
 } from "@/lib/api/public";
 import { cn } from "@/lib/utils";
 import { currentAttribution } from "@/lib/visit-attribution";
+import { PHONE_HINT, PHONE_PATTERN, contactProblem } from "@/lib/contact";
 
 /** A date as YYYY-MM-DD in the visitor's own timezone (toISOString would give the UTC date). */
 function ymd(d: Date) {
@@ -172,11 +173,17 @@ export function BookingWidget({ tenantSlug, whatsappHref }: { tenantSlug: string
   async function onBook(e: React.FormEvent) {
     e.preventDefault();
     if (!selected) return;
+    // Email AND phone on every booking (owner, 2026-12-01); the API checks the same.
+    const problem = contactProblem(email, phone);
+    if (problem) {
+      setError(problem);
+      return;
+    }
     setSubmitting(true);
     setError(null);
     try {
       const res = await createBooking(tenantSlug, {
-        slot_start: selected.start, name, email, phone: phone || undefined, reason: reason || undefined, notes: note.trim() || undefined,
+        slot_start: selected.start, name, email: email.trim(), phone: phone.trim(), reason: reason || undefined, notes: note.trim() || undefined,
         // The page's utm_* tags and click ids go on the booking's lead.
         ...currentAttribution(),
       });
@@ -346,8 +353,9 @@ export function BookingWidget({ tenantSlug, whatsappHref }: { tenantSlug: string
             <input type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} className={field} />
           </label>
           <label className="block sm:col-span-2">
-            <span className="mb-1.5 block text-sm font-medium">Phone</span>
-            <input type="tel" autoComplete="tel" inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} className={field} />
+            <span className="mb-1.5 block text-sm font-medium">Phone <span className="text-destructive">*</span></span>
+            <input type="tel" required autoComplete="tel" inputMode="tel" pattern={PHONE_PATTERN} title={PHONE_HINT}
+              placeholder={PHONE_HINT} value={phone} onChange={(e) => setPhone(e.target.value)} className={field} />
           </label>
           <label className="block sm:col-span-2">
             <span className="mb-1.5 block text-sm font-medium">What would you like to cover? <span className="text-destructive">*</span></span>

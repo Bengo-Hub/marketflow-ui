@@ -1002,6 +1002,10 @@
         ctl.fail('Please fill in: ' + missing.join(', '));
         return;
       }
+      if (data.phone !== undefined && data.phone && !validPhone(data.phone)) {
+        ctl.fail('Please check the phone number, like 0712 345 678 or +254 712 345 678.');
+        return;
+      }
       if (data.email !== undefined && data.email && !EMAIL_RE.test(data.email)) {
         ctl.fail('Please check the email address.');
         return;
@@ -1019,6 +1023,18 @@
   }
 
   var EMAIL_RE = /^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]{2,}$/;
+
+  // validPhone matches marketflow-api's leads.ValidPhone: a Kenyan number starting with 0 has 10
+  // digits, any other 9 to 15, with optional spaces, dashes, dots, brackets and a leading +.
+  function validPhone(raw) {
+    var p = (raw || '').trim();
+    var plus = p.charAt(0) === '+';
+    if (plus) p = p.slice(1);
+    if (!p || !/^[0-9 ().-]+$/.test(p)) return false;
+    var d = p.replace(/[^0-9]/g, '');
+    if (!plus && d.charAt(0) === '0') return d.length === 10;
+    return d.length >= 9 && d.length <= 15;
+  }
 
   // postForm sends a form to this widget's API host, which forwards it to the service that
   // owns the record (auth-api, ticketing-api or marketflow-api). It resolves to
@@ -1504,6 +1520,8 @@
         fields: [
           { name: 'name',    type: 'text',     label: 'Your name',    required: true, maxLength: 120 },
           { name: 'email',   type: 'email',    label: 'Email',         required: true, maxLength: 254 },
+          // Email AND phone on every sign-up (owner, 2026-12-01).
+          { name: 'phone',   type: 'tel',      label: 'Phone / WhatsApp', required: true, maxLength: 32 },
           { name: 'message', type: 'textarea', label: 'Your message',  required: true, maxLength: 2000 },
         ],
       }, function (data, ctl) {

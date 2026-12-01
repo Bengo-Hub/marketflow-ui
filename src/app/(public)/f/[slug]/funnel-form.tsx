@@ -4,6 +4,7 @@ import { useState } from "react";
 import { CheckCircle2, Loader2, Lock } from "lucide-react";
 import { createPublicLead } from "@/lib/api/public";
 import { currentAttribution } from "@/lib/visit-attribution";
+import { PHONE_PATTERN, contactProblem, withContactFields } from "@/lib/contact";
 import type { FunnelField } from "./types";
 
 const field =
@@ -18,7 +19,7 @@ export function FunnelForm({
   title,
   description,
   ctaText,
-  fields,
+  fields: ownFields,
   variant,
   id,
   prominent = false,
@@ -39,6 +40,8 @@ export function FunnelForm({
   ctaText?: string;
   fields: FunnelField[];
 }) {
+  // Email AND phone on every sign-up (owner, 2026-12-01): a funnel without one gets it added.
+  const fields = withContactFields(ownFields);
   const [values, setValues] = useState<Record<string, string>>({});
   // The lead's own "OK to contact me on WhatsApp" tick: follow-ups go by WhatsApp only with it
   // (Kenya Data Protection Act). Shown only when the form asks for a phone number.
@@ -50,6 +53,11 @@ export function FunnelForm({
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
+    const problem = contactProblem(values.email ?? "", values.phone ?? "");
+    if (problem) {
+      setError(problem);
+      return;
+    }
     setSubmitting(true);
     setError(null);
     // The utm_* tags and ad click ids the visit came with.
@@ -125,6 +133,7 @@ export function FunnelForm({
                   type={type}
                   inputMode={type === "tel" ? "tel" : type === "email" ? "email" : undefined}
                   required={f.required}
+                  pattern={f.key === "phone" ? PHONE_PATTERN : undefined}
                   placeholder={f.placeholder}
                   autoComplete={f.key === "email" ? "email" : f.key === "phone" ? "tel" : f.key === "first_name" ? "given-name" : f.key === "last_name" ? "family-name" : undefined}
                   value={values[f.key] ?? ""}
