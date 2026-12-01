@@ -49,4 +49,10 @@ describe("deleteRecordText", () => {
     expect(deleteRecordText(1, true)).toContain("stays there");
     expect(deleteRecordText(3, false)).toMatch(/^These 3 post records/);
   });
+
+  it("says a TikTok video must be deleted in the TikTok app", () => {
+    expect(deleteRecordText(1, true, true)).toContain("TikTok does not let any app delete a post");
+    expect(deleteRecordText(1, true, false)).not.toContain("TikTok");
+    expect(deleteRecordText(1, false, true)).not.toContain("TikTok");
+  });
 });

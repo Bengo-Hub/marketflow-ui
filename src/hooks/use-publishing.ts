@@ -16,6 +16,21 @@ export function usePublishAccounts(enabled = true) {
 }
 
 /**
+ * Starts the video's 9:16 copy as soon as the publish dialog opens (owner 2026-12-02: post now is
+ * now). A landscape video posted to TikTok, Reels or Shorts needs it, and it takes minutes to
+ * encode; starting it here means "Post now" rarely waits. Fire and forget, once per video.
+ */
+export function usePrepareVideo(assetId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ["publish-prepare", assetId],
+    queryFn: () => publishingApi.prepare(assetId),
+    enabled: enabled && !!assetId,
+    staleTime: 30 * 60_000,
+    retry: false,
+  });
+}
+
+/**
  * The calendar table: one numbered page (shared pagination). It refreshes every 30 s while a post
  * on the page is still on its way, and keeps the last page on screen while the next loads.
  */

@@ -57,6 +57,8 @@ export interface PublishJob {
    * platform's own steps say how to delete it there.
    */
   can_delete_on_platform?: boolean;
+  /** Waiting for its 9:16 copy to finish encoding before the upload starts (no try used). */
+  preparing?: boolean;
   delete_unavailable_reason?: string;
   delete_steps?: string[];
   delete_help_url?: string;
@@ -173,6 +175,9 @@ export const publishingApi = {
   tiktokCreatorInfo: (accountId: string) =>
     apiClient.get<TikTokCreatorInfo>(`${base}/accounts/${accountId}/tiktok-creator-info`).then((r) => r.data),
   schedule: (data: ScheduleInput) => apiClient.post<{ data: PublishJob[] }>(`${base}/jobs`, data).then((r) => r.data.data),
+  /** Starts the video's 9:16 copy in the background; preparing says whether one is needed. */
+  prepare: (assetId: string) =>
+    apiClient.post<{ preparing: boolean }>(`${base}/assets/${assetId}/prepare`).then((r) => r.data),
   list: (params: { from: string; to: string; status?: JobStatus; cursor?: string }) =>
     apiClient.get<JobPage>(`${base}/jobs`, { params: { ...params, limit: 50 } }).then((r) => r.data),
   /** The calendar table: one numbered page with its total. */

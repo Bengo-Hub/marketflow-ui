@@ -199,8 +199,10 @@ function PostsTable() {
       key: "status",
       header: "Status",
       mobileAction: true,
-      accessor: (j) => JOB_STATUS_LABEL[j.status],
-      render: (j) => <ToneBadge tone={TONE[j.status]}>{JOB_STATUS_LABEL[j.status]}</ToneBadge>,
+      accessor: (j) => (j.preparing ? "Preparing 9:16 version" : JOB_STATUS_LABEL[j.status]),
+      render: (j) => (
+        <ToneBadge tone={TONE[j.status]}>{j.preparing ? "Preparing 9:16 version" : JOB_STATUS_LABEL[j.status]}</ToneBadge>
+      ),
     },
     {
       key: "actions",
@@ -282,7 +284,7 @@ function PostsTable() {
         open={bulkConfirm}
         onOpenChange={setBulkConfirm}
         title={`Delete ${selectedRows.length} post${selectedRows.length === 1 ? "" : "s"}?`}
-        description={deleteRecordText(selectedRows.length, selectedRows.some((r) => r.status === "published"))}
+        description={deleteRecordText(selectedRows.length, selectedRows.some((r) => r.status === "published"), selectedRows.some((r) => r.status === "published" && r.platform === "tiktok"))}
         confirmLabel="Delete for good"
         pending={bulkDelete.isPending}
         onConfirm={() =>
@@ -445,7 +447,7 @@ function JobActions({ job: j, restricted }: { job: PublishJob; restricted: boole
         open={dialog === "delete"}
         onOpenChange={(o) => setDialog(o ? "delete" : null)}
         title="Delete this post for good?"
-        description={deleteRecordText(1, j.status === "published")}
+        description={deleteRecordText(1, j.status === "published", j.status === "published" && j.platform === "tiktok")}
         confirmLabel="Delete for good"
         pending={remove.isPending}
         onConfirm={() => remove.mutate(j.id, { onSuccess: () => setDialog(null) })}

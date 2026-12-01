@@ -61,9 +61,12 @@ export function jobActions(j: Pick<PublishJob, "status" | "planned_at">, now = D
 }
 
 /** The delete confirmation: a post on the platform stays there, only MarketFlow's record goes. */
-export function deleteRecordText(count: number, published: boolean): string {
+export function deleteRecordText(count: number, published: boolean, onTikTok = false): string {
   const what = count === 1 ? "This post record is" : `These ${count} post records are`;
-  return published
-    ? `${what} removed from MarketFlow for good. A post already on the platform stays there; use Delete from platform first to remove it there too.`
-    : `${what} removed from MarketFlow for good. This cannot be undone.`;
+  if (!published) return `${what} removed from MarketFlow for good. This cannot be undone.`;
+  // TikTok gives apps no way to delete a post (owner 2026-12-02: the video stayed on TikTok).
+  const tiktok = onTikTok
+    ? " TikTok does not let any app delete a post, so a TikTok video stays on TikTok until you delete it in the TikTok app (open the video, tap the three dots, then Delete)."
+    : "";
+  return `${what} removed from MarketFlow only, for good. A post already on the platform stays there; use Delete from platform first where it is offered.${tiktok}`;
 }

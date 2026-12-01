@@ -12,7 +12,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Field, ToneBadge } from "@/components/ui-kit";
-import { useBestTimes, usePostPlan, usePublishAccounts, useSchedulePost } from "@/hooks/use-publishing";
+import { useBestTimes, usePostPlan, usePrepareVideo, usePublishAccounts, useSchedulePost } from "@/hooks/use-publishing";
 import { useTenantProfile } from "@/hooks/use-tenant-profile";
 import { aiLabelOn } from "@/lib/ai-label";
 import { apiErrorMessage } from "@/lib/api/errors";
@@ -54,6 +54,8 @@ export function PublishDialog({
 }) {
   const { orgSlug } = useParams<{ orgSlug: string }>();
   const accounts = usePublishAccounts(open);
+  // The 9:16 copy a vertical platform needs starts now, so "Post now" does not wait for it.
+  usePrepareVideo(assetId, open);
   const schedule = useSchedulePost();
   // What the post starts with (accounts, caption, AI label, best time): the same server rule the
   // WhatsApp approval shows and posts (owner, 2026-11-25). Anything the person changes wins.
