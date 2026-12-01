@@ -7,7 +7,8 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { CapsuleTabs, ConfirmDialog, EmptyState, ErrorState, Field, GlassPanel, ToneBadge } from "@/components/ui-kit";
+import { useDebouncedSearch } from "@bengo-hub/shared-ui-lib/search";
+import { CapsuleTabs, ConfirmDialog, EmptyState, ErrorState, Field, GlassPanel, ListSearchInput, Pager, ToneBadge } from "@/components/ui-kit";
 import { PublishDialog } from "@/components/studio/publish-dialog";
 import {
   useApproveShare,
@@ -25,6 +26,7 @@ import type { VideoShare } from "@/lib/api/video-shares";
 import { groupShares, looksLikeShareCode, revokeLabel, sharedByLabel, shareStatusLabel, shareTone, untilLabel } from "@/lib/studio/video-shares";
 
 const NOTE_LIMIT = 500;
+const SHARE_PAGE = 20;
 
 /**
  * Asks another business for one of its approved videos (owner, 2026-12-01). The business is named
@@ -307,20 +309,28 @@ function RevokeButton({ share }: { share: VideoShare }) {
 
 /** "Shared with you": live shares to post, and requests or offers waiting on the other side. */
 export function SharedWithYou({ onRequest }: { onRequest?: () => void }) {
-  const list = useVideoShares("received");
+  const [page, setPage] = useState(1);
+  const search = useDebouncedSearch({ onTermChange: () => setPage(1) });
+  const list = useVideoShares("received", "live", true, { page, limit: SHARE_PAGE, q: search.term || undefined });
   const g = groupShares(list.data?.data ?? []);
   if (list.isError) return <ErrorState message={apiErrorMessage(list.error, "Could not load the shared videos.")} onRetry={() => void list.refetch()} />;
-  if (list.isLoading) return <div className="h-40 animate-pulse rounded-[1.25rem] bg-muted" />;
   return (
     <div className="space-y-6">
-      {g.live.length === 0 ? (
+      <ListSearchInput search={search} label="Search shared videos" placeholder="Business name or share code" />
+      {list.isLoading ? (
+        <div className="h-40 animate-pulse rounded-[1.25rem] bg-muted" />
+      ) : g.live.length === 0 ? (
         <GlassPanel>
-          <EmptyState
-            icon={<Inbox />}
-            title="No video is shared with you yet"
-            description="Ask another business for one of its approved videos. Once their admin approves, it shows here ready to post."
-            action={onRequest ? <Button onClick={onRequest}><Handshake /> Request a video</Button> : undefined}
-          />
+          {search.term ? (
+            <EmptyState icon={<Inbox />} title="Nothing matches that search" description="Try another business name or share code." />
+          ) : (
+            <EmptyState
+              icon={<Inbox />}
+              title="No video is shared with you yet"
+              description="Ask another business for one of its approved videos. Once their admin approves, it shows here ready to post."
+              action={onRequest ? <Button onClick={onRequest}><Handshake /> Request a video</Button> : undefined}
+            />
+          )}
         </GlassPanel>
       ) : (
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
@@ -330,6 +340,7 @@ export function SharedWithYou({ onRequest }: { onRequest?: () => void }) {
         </div>
       )}
       {g.waiting.length > 0 && <ShareRows title="Waiting for an answer" rows={g.waiting} />}
+      <Pager page={page} limit={list.data?.limit || SHARE_PAGE} total={list.data?.total ?? 0} onPage={setPage} />
     </div>
   );
 }
@@ -337,33 +348,46 @@ export function SharedWithYou({ onRequest }: { onRequest?: () => void }) {
 /** "Shared": the business's own videos shared with others, its requests waiting, and its share codes, with Revoke. */
 export function SharedByYou() {
   const [state, setState] = useState<"live" | "past">("live");
-  const list = useVideoShares("given", state);
+  const [page, setPage] = useState(1);
+  const search = useDebouncedSearch({ onTermChange: () => setPage(1) });
+  const list = useVideoShares("given", state, true, { page, limit: SHARE_PAGE, q: search.term || undefined });
   const rows = (list.data?.data ?? []).filter((s) => !(state === "live" && s.status === "pending" && s.can_decide));
   if (list.isError) return <ErrorState message={apiErrorMessage(list.error, "Could not load your shares.")} onRetry={() => void list.refetch()} />;
   return (
     <div className="space-y-4">
-      <CapsuleTabs
-        label="Show shares"
-        value={state}
-        onChange={setState}
-        options={[
-          { value: "live" as const, label: "Current" },
-          { value: "past" as const, label: "Ended" },
-        ]}
-      />
+      <div className="flex flex-wrap items-center gap-3">
+        <CapsuleTabs
+          label="Show shares"
+          value={state}
+          onChange={(v) => {
+            setState(v);
+            setPage(1);
+          }}
+          options={[
+            { value: "live" as const, label: "Current" },
+            { value: "past" as const, label: "Ended" },
+          ]}
+        />
+        <ListSearchInput search={search} label="Search your shares" placeholder="Business name or share code" />
+      </div>
       {list.isLoading ? (
         <div className="h-24 animate-pulse rounded-[1.25rem] bg-muted" />
       ) : rows.length === 0 ? (
         <GlassPanel>
-          <EmptyState
-            icon={<Share2 />}
-            title={state === "live" ? "None of your videos is shared" : "Nothing ended yet"}
-            description="Open an approved video and choose Share to offer it to another business or make a share code."
-          />
+          {search.term ? (
+            <EmptyState icon={<Share2 />} title="Nothing matches that search" description="Try another business name or share code." />
+          ) : (
+            <EmptyState
+              icon={<Share2 />}
+              title={state === "live" ? "None of your videos is shared" : "Nothing ended yet"}
+              description="Open an approved video and choose Share to offer it to another business or make a share code."
+            />
+          )}
         </GlassPanel>
       ) : (
         <ShareRows rows={rows} />
       )}
+      <Pager page={page} limit={list.data?.limit || SHARE_PAGE} total={list.data?.total ?? 0} onPage={setPage} />
     </div>
   );
 }
