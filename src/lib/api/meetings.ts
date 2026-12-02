@@ -14,13 +14,18 @@ export interface MeetingListParams {
   date_to?: string;
   /** "asc" lists the soonest first; latest first otherwise. */
   order?: "asc" | "desc";
+  /** "existing": booked by an existing customer; "new": everyone else. */
+  booker?: MeetingBooker;
 }
+
+export type MeetingBooker = "existing" | "new";
 
 /** The page's own filters before the Upcoming or Past boundary is applied. */
 export interface MeetingFilters {
   q?: string;
   status?: string;
   meeting_type?: string;
+  booker?: MeetingBooker | "";
   from?: string;
   to?: string;
 }
@@ -42,7 +47,15 @@ export interface Meeting {
   notes?: string | null;
   created_at: string;
   /** booking_reason is the business's reason the visitor chose; booking_notes their own note. */
-  metadata?: { booking_reason?: { key?: string; label?: string }; booking_notes?: string } | null;
+  metadata?: {
+    booking_reason?: { key?: string; label?: string };
+    booking_notes?: string;
+    /** Set when someone the CRM already knows as a customer booked (no new lead was made). */
+    existing_customer?: boolean;
+    contact_id?: string;
+    /** The business the customer owns, for a tenant owner on the platform CRM. */
+    linked_tenant_slug?: string;
+  } | null;
   /** Set when a cancel or restore could not reach the meeting's Google Calendar event. */
   calendar_warning?: string;
 }
@@ -67,6 +80,7 @@ export function meetingListParams(view: MeetingView, f: MeetingFilters, now: Dat
     q: f.q || undefined,
     status: f.status || undefined,
     meeting_type: f.meeting_type || undefined,
+    booker: f.booker || undefined,
     date_from,
     date_to,
     order: order ?? (view === "upcoming" ? "asc" : "desc"),

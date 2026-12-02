@@ -33,6 +33,8 @@ const MAX_NOTE = 300;
 const noSubscribe = () => () => {};
 const browserZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || "";
 const serverZone = () => "";
+const browserSearch = () => window.location.search;
+const serverSearch = () => "";
 
 /**
  * The calendar could not be reached (a 503 while the booking service restarts, a dropped
@@ -94,9 +96,20 @@ export function BookingWidget({ tenantSlug, whatsappHref }: { tenantSlug: string
   const [slots, setSlots] = useState<Slot[]>([]);
   const [state, setState] = useState<"idle" | "loading" | "ready" | "error">("idle");
   const [selected, setSelected] = useState<Slot | null>(null);
-  const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
-  const [phone, setPhone] = useState("");
+  // A link can prefill the visitor's details (?name=&email=&phone=), e.g. from an email or the app
+  // for a signed-in customer. Each field shows the prefill until the visitor edits it.
+  const search = useSyncExternalStore(noSubscribe, browserSearch, serverSearch);
+  const prefill = useMemo(() => {
+    const q = new URLSearchParams(search);
+    const pick = (k: string, max: number) => (q.get(k) ?? "").trim().slice(0, max);
+    return { name: pick("name", 120), email: pick("email", 254), phone: pick("phone", 32) };
+  }, [search]);
+  const [nameIn, setName] = useState<string | null>(null);
+  const [emailIn, setEmail] = useState<string | null>(null);
+  const [phoneIn, setPhone] = useState<string | null>(null);
+  const name = nameIn ?? prefill.name;
+  const email = emailIn ?? prefill.email;
+  const phone = phoneIn ?? prefill.phone;
   const [note, setNote] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);

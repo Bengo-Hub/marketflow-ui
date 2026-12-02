@@ -22,6 +22,7 @@ import {
   StatusBadge,
   humanize,
 } from "@/components/ui-kit";
+import { ExistingCustomerBadge } from "@/components/crm/existing-customer-badge";
 import { RescheduleDialog } from "@/components/meetings/reschedule-dialog";
 import { BlockTimeDialog, TimeBlocks } from "@/components/meetings/time-blocks";
 import { useAdminLocked } from "@/hooks/use-access";
@@ -91,6 +92,7 @@ export default function MeetingsPage() {
   const [view, setView] = useState<MeetingView>("upcoming");
   const [status, setStatus] = useState("");
   const [meetingType, setMeetingType] = useState("");
+  const [booker, setBooker] = useState("");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [sort, setSort] = useState<SortState | null>(null);
@@ -98,7 +100,10 @@ export default function MeetingsPage() {
   const [booking, setBooking] = useState(false);
   const [blocking, setBlocking] = useState(false);
   const search = useDebouncedSearch({ onTermChange: () => setPage(1) });
-  const filters: MeetingFilters = useMemo(() => ({ q: search.term, status, meeting_type: meetingType, from, to }), [search.term, status, meetingType, from, to]);
+  const filters: MeetingFilters = useMemo(
+    () => ({ q: search.term, status, meeting_type: meetingType, booker: booker as MeetingFilters["booker"], from, to }),
+    [search.term, status, meetingType, booker, from, to],
+  );
   const list = useMeetings(view, filters, page, sort?.key === "scheduled_at" ? sort.dir : undefined);
   const save = useSaveMeeting();
   const del = useDeleteMeeting();
@@ -109,10 +114,11 @@ export default function MeetingsPage() {
   const rows = list.data?.data ?? [];
   const total = list.data?.total ?? 0;
   const who = (m: Meeting) => m.attendee_name || m.attendee_email || "the guest";
-  const hasFilters = !!(search.term || status || meetingType || from || to);
+  const hasFilters = !!(search.term || status || meetingType || booker || from || to);
   const reset = () => {
     setStatus("");
     setMeetingType("");
+    setBooker("");
     setFrom("");
     setTo("");
     search.clear();
@@ -148,6 +154,7 @@ export default function MeetingsPage() {
       render: (m) => (
         <span className="block min-w-0 max-w-md">
           <span className="block font-medium">{m.metadata?.booking_reason?.label || humanize(m.meeting_type)}{m.attendee_name ? ` with ${m.attendee_name}` : ""}</span>
+          <ExistingCustomerBadge meta={m.metadata} className="mt-1" />
           {m.attendee_email && <span className="block truncate text-xs text-muted-foreground">{m.attendee_email}</span>}
           {m.notes && <span className="mt-1 line-clamp-2 block text-sm text-muted-foreground">{m.notes}</span>}
           {m.metadata?.booking_notes && <span className="mt-1 line-clamp-2 block text-sm text-muted-foreground">&ldquo;{m.metadata.booking_notes}&rdquo;</span>}
@@ -212,6 +219,7 @@ export default function MeetingsPage() {
           <ListSearchInput search={search} label="Search meetings" placeholder="Search guest name or email" />
           <ListSelectFilter options={MEETING_STATUSES.map((s) => ({ value: s, label: humanize(s) }))} value={status} onChange={set(setStatus)} placeholder="Any status" />
           <ListSelectFilter options={MEETING_TYPES.map((t) => ({ value: t, label: humanize(t) }))} value={meetingType} onChange={set(setMeetingType)} placeholder="Any type" />
+          <ListSelectFilter options={[{ value: "existing", label: "Existing customers" }, { value: "new", label: "New leads" }]} value={booker} onChange={set(setBooker)} placeholder="Anyone" />
           <ListDateRange from={from} to={to} onFrom={set(setFrom)} onTo={set(setTo)} />
         </ListFilterBar>
       </div>

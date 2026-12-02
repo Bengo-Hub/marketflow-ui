@@ -3,13 +3,14 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
-import { Download, Loader2, Search, Users, X } from "lucide-react";
+import { Download, Loader2, Users, X } from "lucide-react";
 import { toast } from "sonner";
 import { SearchableCombobox } from "@bengo-hub/shared-ui-lib/combobox";
 import type { DataTableColumn } from "@bengo-hub/shared-ui-lib/data-table";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { CapsuleTabs, EmptyState, ListTable, PageHeader, StatusBadge, ToneBadge, humanize } from "@/components/ui-kit";
+import { CapsuleTabs, EmptyState, ListSearchInput, ListTable, PageHeader, StatusBadge, ToneBadge, humanize } from "@/components/ui-kit";
+import { ExistingCustomerBadge } from "@/components/crm/existing-customer-badge";
 import { useDashboard } from "@/hooks/use-analytics";
 import { useDebouncedSearch } from "@bengo-hub/shared-ui-lib/search";
 import { useLeads } from "@/hooks/use-leads";
@@ -74,6 +75,7 @@ export default function LeadsPage() {
         <Link href={`/${orgSlug}/leads/${l.id}`} className="font-medium text-foreground hover:text-primary" onClick={(e) => e.stopPropagation()}>
           {leadName(l)}
           <span className="block text-xs font-normal text-muted-foreground">{[l.email, l.phone].filter(Boolean).join("  ") || "No contact details"}</span>
+          <ExistingCustomerBadge meta={l.metadata} className="mt-1" />
         </Link>
       ),
     },
@@ -156,10 +158,7 @@ export default function LeadsPage() {
           options={[{ value: "all", label: "All" }, ...LEAD_STATUSES.map((s) => ({ value: s, label: humanize(s) }))]}
         />
         <div className="flex flex-wrap items-end gap-3">
-          <div className="relative w-full sm:w-72">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <Input aria-label="Search leads" {...search.inputProps} placeholder="Search name, email or phone" className="pl-9" />
-          </div>
+          <ListSearchInput search={search} label="Search leads" placeholder="Search name, email or phone" />
           <div className="w-full sm:w-48">
             <SearchableCombobox
               options={sourceOptions}

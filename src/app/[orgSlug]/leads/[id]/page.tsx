@@ -9,6 +9,7 @@ import { ArrowLeft, Mail, Phone, Trash2, UserRound } from "lucide-react";
 import { WhatsAppIcon } from "@/components/public-profile/whatsapp-icon";
 import { ActivityTimeline } from "@/components/crm/activity-timeline";
 import { CustomFieldsPanel } from "@/components/crm/custom-fields-panel";
+import { ExistingCustomerBadge } from "@/components/crm/existing-customer-badge";
 import { CapsuleTabs, ConfirmDialog, ErrorState, GlassPanel, ToneBadge, humanize } from "@/components/ui-kit";
 import { useLeadDeals } from "@/hooks/use-deals";
 import { useLead, useUpdateLead } from "@/hooks/use-leads";
@@ -76,6 +77,7 @@ export default function LeadDetailPage() {
                   <div className="mt-1 flex flex-wrap items-center gap-2">
                     <ToneBadge>{humanize(l.source)}</ToneBadge>
                     {l.lead_type === "recruit" && <ToneBadge tone="primary">Recruit</ToneBadge>}
+                    <ExistingCustomerBadge meta={l.metadata} />
                     <span className="text-xs text-muted-foreground">Received {when.format(new Date(l.created_at))}</span>
                   </div>
                 </div>
