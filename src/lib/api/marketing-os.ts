@@ -202,6 +202,35 @@ export interface ReferenceAd {
   notes: string;
 }
 
+/** One marketing move the owner may ask an ad to use, with the limit it keeps. */
+export interface Tactic {
+  key: string;
+  label: string;
+  move: string;
+  line: string;
+}
+
+/** The structure and style of a working ad (marketflow-ai team.RemixStyle). */
+export interface RemixStyle {
+  platform?: string;
+  format?: string;
+  hook_type?: string;
+  pacing?: string;
+  shot_order?: string[];
+  text_style?: string;
+  music_mood?: string;
+  cta_pattern?: string;
+  tactics?: string[];
+  why?: string;
+}
+
+export interface RemixResult {
+  preview: { platform: string; title?: string; caption?: string; image_url?: string; is_video: boolean };
+  style: RemixStyle;
+  /** True when the post could not be read and the labels come from the notes only. */
+  partial: boolean;
+}
+
 /** A draft agent written from the owner's sentence (marketflow-ai agent_draft.go). */
 export interface AgentDraft {
   name: string;
@@ -489,6 +518,11 @@ export const marketingOsApi = {
   /** "Describe your agent": a draft agent from one sentence, using only the tools and events given. */
   agentDraft: (body: { text: string; tools: string[]; events: string[] }) =>
     aiClient.post<AgentDraft>("/api/v1/os/agent-draft", body).then((r) => r.data),
+  /** The honest marketing tactics an ad may use (marketflow-ai team.Tactics). */
+  tactics: () => aiClient.get<{ tactics: Tactic[] }>("/api/v1/os/tactics").then((r) => r.data.tactics),
+  /** Reads a working post's structure and style from its link (labels only, no wording). */
+  remix: (body: { url: string; notes?: string }) =>
+    aiClient.post<RemixResult>("/api/v1/os/remix", body).then((r) => r.data),
   /** A Creative Plan from explicit inputs (budget, days, platforms, output); nothing is made or charged. */
   planQuote: (input: { ad_budget_kes: number; days: number; platforms: string[]; tier: string }) =>
     aiClient.post<CreativePlan>("/api/v1/os/plan/quote", input).then((r) => r.data),

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { SearchableCombobox } from "@bengo-hub/shared-ui-lib/combobox";
 import { BrandImagesRequired } from "@/components/media/brand-images-required";
 import { FacePicker } from "@/components/studio/face-picker";
+import { TacticsRemixFields, type TacticsRemixValue } from "@/components/studio/tactics-remix-fields";
 import { UploadedVideoPicker } from "@/components/studio/uploaded-video-picker";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -36,6 +37,7 @@ export function VideoAdForm({ brief }: { brief: CreativeBrief }) {
   const voices = useVoices();
   const adTemplates = useAdTemplates();
   const [approach, setApproach] = useState("");
+  const [moves, setMoves] = useState<TacticsRemixValue>({ tactics: [] });
   const offerPhotos = (brief.offering?.photo_urls ?? []).filter((u) => /^https?:\/\//.test(u));
   const [kind, setKind] = useState<VideoKind>("template");
   // Vertical 9:16 is the platform default (owner 2026-11-29: Shorts, Reels and TikTok play it
@@ -83,6 +85,8 @@ export function VideoAdForm({ brief }: { brief: CreativeBrief }) {
             music_url: musicURL || undefined,
             music_licensed: musicURL ? musicLicensed : undefined,
             approach: chosen?.key,
+            tactics: moves.tactics.length > 0 ? moves.tactics : undefined,
+            remix: moves.remix,
           });
         }}
       >
@@ -130,6 +134,7 @@ export function VideoAdForm({ brief }: { brief: CreativeBrief }) {
             placeholder={adTemplates.isLoading ? "Loading approaches..." : "Best fit for my brief"}
           />
         </Field>
+        <TacticsRemixFields value={moves} onChange={setMoves} />
         <Field label="Voice" hint="Leave empty to pick the best voice for the delivery.">
           <SearchableCombobox
             options={[

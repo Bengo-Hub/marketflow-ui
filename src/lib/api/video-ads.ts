@@ -1,5 +1,6 @@
 import { aiClient, apiClient } from "./client";
 import type { CreativeVersion, PosterFormat } from "./creative";
+import type { RemixStyle } from "./marketing-os";
 
 /**
  * Video ads in the studio (Sprint 15): a script first, then for a presenter ad the
@@ -34,6 +35,10 @@ export interface VideoAdInput {
   music_licensed?: boolean;
   /** The ad template the script follows (GET /creative/ad-templates); empty lets the writer choose. */
   approach?: string;
+  /** Up to 4 tactic keys (GET /os/tactics). */
+  tactics?: string[];
+  /** The structure and style of a working ad to follow (POST /os/remix). */
+  remix?: RemixStyle;
 }
 
 /** Who reads a line in a two-voice casual (UGC) ad; empty is the ad's one voice. */
