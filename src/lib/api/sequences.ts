@@ -41,7 +41,8 @@ export interface Sequence {
   total_enrolled: number;
   total_completed: number;
   /** inherit: the steps are Codevertex's shared wording until this business saves its own (item 76). */
-  metadata?: { default_follow_up?: boolean; inherit?: boolean } | null;
+  /** default_follow_up: a customised copy of the default follow-up; inherited: the platform default this business uses (response only); default_for_tenants: the platform template itself. */
+  metadata?: { default_follow_up?: boolean; inherit?: boolean; inherited?: boolean; default_for_tenants?: boolean } | null;
   created_at: string;
 }
 
@@ -79,3 +80,12 @@ export const sequencesApi = {
   enrollments: (id: string) => apiClient.get<EnrollmentStats>(`/api/v1/sequences/${id}/analytics`).then((r) => r.data),
   delivery: (id: string) => apiClient.get<DeliveryStats>(`/api/v1/analytics/sequences/${id}`).then((r) => r.data),
 };
+
+/** The wording badge of a sequence: the platform default a business inherits, the platform template, a customised copy of it, or the business's own sequence. */
+export function sequenceWording(s: Pick<Sequence, "metadata">): { label: string; tone: "info" | "neutral" | "primary" } | null {
+  const m = s.metadata;
+  if (m?.inherited) return { label: "MarketFlow default", tone: "info" };
+  if (m?.default_for_tenants) return { label: "Platform template", tone: "primary" };
+  if (m?.default_follow_up) return m.inherit ? { label: "Shared wording", tone: "info" } : { label: "Your wording", tone: "neutral" };
+  return null;
+}

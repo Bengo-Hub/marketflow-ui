@@ -99,6 +99,7 @@ function LeadResponseForm({ data }: { data: LeadResponseResponse }) {
               <span>
                 Messages: <span className="font-medium">{data.sequence.name}</span>, {data.sequence.steps} {data.sequence.steps === 1 ? "step" : "steps"}
               </span>
+              {data.sequence.inherited && <ToneBadge tone="info">MarketFlow default</ToneBadge>}
               {!data.sequence.active && <ToneBadge tone="warning">Paused in Nurture</ToneBadge>}
               <Link href={`/${orgSlug}/sequences`} className="inline-flex items-center gap-1 text-primary hover:underline">
                 Edit the messages <ExternalLink className="h-3.5 w-3.5" />

@@ -23,8 +23,8 @@ export interface LeadResponseResponse {
   /** Only the keys the tenant set itself. */
   tenant: Partial<LeadResponseView>;
   timezone: string;
-  /** The tenant's own lead follow-up sequence, null when it has none. */
-  sequence: { id: string; name: string; active: boolean; steps: number; is_default: boolean } | null;
+  /** The lead follow-up the business uses: its own, or the MarketFlow default it inherits (inherited true); null when there is none. */
+  sequence: { id: string; name: string; active: boolean; steps: number; is_default: boolean; inherited?: boolean } | null;
   can_edit: boolean;
 }
 

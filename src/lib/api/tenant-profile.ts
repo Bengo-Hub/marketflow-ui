@@ -3,6 +3,7 @@ import type { PublicMetadata } from "./public";
 import type { BusinessTypeOption } from "@/lib/business-types";
 import type { LeadFilterResponse, LeadFilterWords } from "@/lib/leads/lead-filter-settings";
 import type { LeadResponseResponse, LeadResponseView } from "@/lib/leads/lead-response-settings";
+import type { LeadScoringResponse, ScoringRule } from "@/lib/leads/lead-scoring";
 import type { RunAdsPatch } from "@/lib/ads/run-ads";
 
 /** GET/PATCH /api/v1/tenant/profile (marketflow-api tenant.Handler). */
@@ -97,6 +98,13 @@ export const tenantProfileApi = {
   leadFilter: () => apiClient.get<LeadFilterResponse>("/api/v1/tenant/profile/lead-filter").then((r) => r.data),
   /** Lead response settings beside the platform defaults, and the follow-up sequence (item 62). */
   leadResponse: () => apiClient.get<LeadResponseResponse>("/api/v1/tenant/profile/lead-response").then((r) => r.data),
+  /** The lead scoring rules the business uses, MarketFlow's defaults and whether they are inherited. */
+  leadScoring: () => apiClient.get<LeadScoringResponse>("/api/v1/tenant/profile/lead-scoring").then((r) => r.data),
+  /** Saves the business's own lead scoring rules (owner or admin). */
+  saveLeadScoring: (rules: ScoringRule[]) =>
+    apiClient.put<LeadScoringResponse>("/api/v1/tenant/profile/lead-scoring", { rules }).then((r) => r.data),
+  /** Goes back to MarketFlow's default lead scoring rules. */
+  resetLeadScoring: () => apiClient.delete<LeadScoringResponse>("/api/v1/tenant/profile/lead-scoring").then((r) => r.data),
   /** KES per unit of currency (default the tenant's); 503 no_rate when treasury has none. */
   kesRate: (currency?: string) =>
     apiClient

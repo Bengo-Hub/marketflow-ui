@@ -13,7 +13,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { WhatsAppIcon } from "@/components/public-profile/whatsapp-icon";
 import { CapsuleTabs, EmptyState, ErrorState, Field, ListFilterBar, ListSearchInput, ListSelectFilter, ListTable, PageHeader, ToneBadge, humanize } from "@/components/ui-kit";
 import { useSaveSequence, useSequenceStats, useSequences } from "@/hooks/use-sequences";
-import { SEQUENCE_TRIGGERS, STEP_CHANNELS, TEMPLATE_VARS, type Sequence, type SequenceFilters, type SequenceInput, type SequenceStep } from "@/lib/api/sequences";
+import { SEQUENCE_TRIGGERS, STEP_CHANNELS, TEMPLATE_VARS, sequenceWording, type Sequence, type SequenceFilters, type SequenceInput, type SequenceStep } from "@/lib/api/sequences";
 import { LIST_PAGE_SIZE } from "@/lib/api/types";
 
 const CHANNEL_ICON = { whatsapp: <WhatsAppIcon className="h-4 w-4" />, sms: <MessageSquare className="h-4 w-4" />, email: <Mail className="h-4 w-4" /> };
@@ -216,9 +216,11 @@ export default function SequencesPage() {
       key: "wording",
       header: "Wording",
       hideBelow: "lg",
-      accessor: (s) => (s.metadata?.default_follow_up ? (s.metadata.inherit ? "Shared wording" : "Your wording") : ""),
-      render: (s) =>
-        s.metadata?.default_follow_up ? <ToneBadge tone={s.metadata.inherit ? "info" : "neutral"}>{s.metadata.inherit ? "Shared wording" : "Your wording"}</ToneBadge> : <span className="text-muted-foreground">Your own</span>,
+      accessor: (s) => sequenceWording(s)?.label ?? "",
+      render: (s) => {
+        const w = sequenceWording(s);
+        return w ? <ToneBadge tone={w.tone}>{w.label}</ToneBadge> : <span className="text-muted-foreground">Your own</span>;
+      },
     },
     {
       key: "enrolled",

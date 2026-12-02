@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import {
-  BellRing, CalendarClock, ChevronRight, CreditCard, FileChartColumn, Filter, Handshake, ListChecks, Megaphone, Palette, PlugZap, Quote, Rocket, ScrollText, Settings, ShieldCheck, SlidersHorizontal, UserCircle, UsersRound, Workflow,
+  BellRing, CalendarClock, ChevronRight, CreditCard, FileChartColumn, Filter, Gauge, Handshake, ListChecks, Megaphone, Palette, PlugZap, Quote, Rocket, ScrollText, Settings, ShieldCheck, SlidersHorizontal, UserCircle, UsersRound, Workflow,
   type LucideIcon,
 } from "lucide-react";
 import { SettingSources } from "@/components/layout/setting-sources";
@@ -41,6 +41,7 @@ const GROUPS: { title: string; tiles: Tile[] }[] = [
       { href: "/settings/sales-follow-up", title: "Sales follow-up", desc: "How your assistant answers leads on WhatsApp, and when you take over.", icon: Handshake },
       { href: "/settings/booking", title: "Booking", desc: "When customers can book a call with you, for what, and how long each call is.", icon: CalendarClock },
       { href: "/settings/lead-response", title: "Lead response", desc: "The automatic follow-up to new leads, and reminders for leads nobody has contacted yet.", icon: BellRing },
+      { href: "/settings/lead-scoring", title: "Lead scoring", desc: "How each new lead is scored from 0 to 100, so the warmest ones come first.", icon: Gauge },
       { href: "/settings/ads-setup", title: "Ads setup", desc: "What each ad account still needs, with one-tap fixes, and what Google, Meta and TikTok may do on their own.", icon: ListChecks },
       { href: "/settings/run-ads", title: "Run ads", desc: "What a new ad plan starts with: platforms, daily budgets, days and a total cap.", icon: Megaphone },
       { href: "/settings/lead-filter", title: "Lead filter", desc: "Messages that are not leads: attachment and job requests, and businesses selling to you.", icon: Filter },
