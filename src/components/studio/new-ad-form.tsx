@@ -268,9 +268,10 @@ export function NewAdForm({ onDone }: { onDone: (briefId?: string) => void }) {
           {/* The brand context's audiences, one tap each to add or remove, and an AI suggestion that
               reads the brand context, knowledge base and the offer chosen above (owner, 2026-11-28). */}
           <div className="mt-2 flex flex-wrap items-center gap-1.5">
-            {(brand.data?.audience ?? []).slice(0, 8).map((a) => (
-              <button key={a} type="button" aria-pressed={audiences.includes(a)} onClick={() => toggleAudience(a)}
-                className={`rounded-full border px-3 py-1 text-xs ${audiences.includes(a) ? "border-primary bg-primary/10 text-primary" : "border-border hover:bg-accent"}`}>
+            {/* A chosen audience shows once, in the chosen list above (owner, 2026-12-02). */}
+            {(brand.data?.audience ?? []).filter((a) => !audiences.includes(a)).slice(0, 8).map((a) => (
+              <button key={a} type="button" disabled={audiences.length >= MAX_AUDIENCES} onClick={() => toggleAudience(a)}
+                className="rounded-full border border-border px-3 py-1 text-xs hover:bg-accent disabled:opacity-50">
                 {a}
               </button>
             ))}

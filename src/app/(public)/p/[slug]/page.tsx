@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { headers } from "next/headers";
-import { CalendarDays, Mail, ShoppingBag, Star } from "lucide-react";
+import { CalendarDays, LogIn, Mail, ShoppingBag, Star } from "lucide-react";
 import { PoweredByBadge } from "@/components/powered-by";
 import { BookingWidget } from "@/components/booking/booking-widget";
 import { AppCanvas } from "@/components/ui-kit";
@@ -108,6 +108,16 @@ export default async function PublicProfilePage({
 
       {/* Hero */}
       <header className="relative">
+        {/* The owner's way back into MarketFlow from their own page (owner, 2026-12-02); sign-in
+            happens there when needed. */}
+        <a
+          href={`${APP_URL}/${encodeURIComponent(profile.slug)}/dashboard`}
+          rel="nofollow"
+          className="absolute right-3 top-[calc(env(safe-area-inset-top)+0.75rem)] z-10 inline-flex min-h-9 items-center gap-1.5 rounded-full border border-border bg-background/80 px-3 text-xs font-semibold text-foreground backdrop-blur hover:border-primary/50"
+        >
+          <LogIn className="h-3.5 w-3.5 text-primary" aria-hidden />
+          Workspace
+        </a>
         {v.cover && (
           <div className="absolute inset-x-0 top-0 h-[22rem] overflow-hidden sm:h-[26rem]">
             {/* eslint-disable-next-line @next/next/no-img-element */}

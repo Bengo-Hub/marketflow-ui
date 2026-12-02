@@ -1,4 +1,4 @@
-import { AI_API_URL, APP_URL, billingHref } from "@/lib/urls";
+import { AI_API_URL, APP_URL, PRICING_URL } from "@/lib/urls";
 
 /**
  * The setup guide's quick start steps (Sprint 6): choose a plan, put the chat widget on the
@@ -7,11 +7,11 @@ import { AI_API_URL, APP_URL, billingHref } from "@/lib/urls";
  */
 
 /**
- * Where plans are chosen: the subscriptions billing page (owner, 2026-11-28: every plan link goes
- * there), the same link as Billing's Change plan, with MarketFlow preselected.
+ * Where plans are compared and chosen: the subscriptions plans page with MarketFlow selected
+ * (owner, 2026-12-02: See plans lands straight on MarketFlow's plans).
  */
 export function plansHref(): string {
-  return billingHref({ service: "marketflow" });
+  return `${PRICING_URL}/plans?service=marketflow`;
 }
 
 /** Only a slug is put into the snippet; anything else is left out rather than escaped. */
