@@ -5,6 +5,7 @@ import Link from "next/link";
 import { toast } from "sonner";
 import { useParams, useSearchParams } from "next/navigation";
 import { apiClient } from "@/lib/api/client";
+import { apiErrorMessage } from "@/lib/api/errors";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -54,6 +55,8 @@ export default function IntegrationsPage() {
       const r = await apiClient.get<{ url: string }>(entry.authorizePath, { withCredentials: true });
       window.location.href = r.data.url;
     },
+    // A new integration past the plan's max_integrations is refused (402 with the limit).
+    onError: (e) => toast.error(apiErrorMessage(e, "Could not start the connection. Try again.")),
   });
 
   const disconnect = useMutation({

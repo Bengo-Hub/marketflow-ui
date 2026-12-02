@@ -64,7 +64,17 @@ export interface ImportResult {
   created: number;
   existing: number;
   failed: number;
-  results: Array<{ external_ref: string; contact_id: string; status: "created" | "existing" | "failed"; error?: string }>;
+  results: Array<{ external_ref: string; contact_id: string; status: "created" | "existing" | "failed" | "skipped_limit"; error?: string }>;
+  /** Rows of new people past the plan's max_contacts, not imported (the import stops at the limit). */
+  skipped?: number;
+  limit_reached?: boolean;
+  limit?: number;
+  message?: string;
+}
+
+/** What the import says when the plan's contact limit stopped it. */
+export function importLimitMessage(created: number, limit: number, skipped: number): string {
+  return `Imported ${created.toLocaleString()} new contacts. Your plan allows ${limit.toLocaleString()} contacts and that limit was reached, so ${skipped.toLocaleString()} rows were not imported. Upgrade your plan in Settings, Billing to import the rest.`;
 }
 
 /** Server limit is 1,000 rows per request (contacts.MaxBulkImportRows); send smaller chunks. */

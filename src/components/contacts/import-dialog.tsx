@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ToneBadge } from "@/components/ui-kit";
 import { apiErrorMessage } from "@/lib/api/errors";
-import { CONTACT_TYPES, IMPORT_CHUNK, contactsApi, type ImportResult, type ImportRow } from "@/lib/api/contacts";
+import { CONTACT_TYPES, IMPORT_CHUNK, contactsApi, importLimitMessage, type ImportResult, type ImportRow } from "@/lib/api/contacts";
 import { parseCsv } from "@/lib/csv";
 
 const COLUMNS = ["first_name", "last_name", "email", "phone", "contact_type"] as const;
@@ -20,7 +20,11 @@ const ALIASES: Record<string, (typeof COLUMNS)[number]> = {
   contact_type: "contact_type", type: "contact_type",
 };
 
-type Summary = Pick<ImportResult, "created" | "existing" | "failed"> & { errors: Array<{ row: string; error: string }> };
+type Summary = Pick<ImportResult, "created" | "existing" | "failed"> & {
+  errors: Array<{ row: string; error: string }>;
+  /** Set when the plan's contact limit stopped the import. */
+  limitNote?: string;
+};
 
 /** Imports contacts from a CSV file. Rows are upserted by phone then email, so a re-run is safe. */
 export function ImportContactsDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
@@ -75,6 +79,12 @@ export function ImportContactsDialog({ open, onOpenChange }: { open: boolean; on
         acc.failed += res.failed;
         for (const r of res.results) if (r.status === "failed") acc.errors.push({ row: r.external_ref, error: r.error || "failed" });
         setProgress({ done: Math.min(total, i + IMPORT_CHUNK), total });
+        if (res.limit_reached) {
+          // The plan's contact limit stops the import: the rows not sent count as not imported.
+          const notSent = Math.max(0, total - (i + IMPORT_CHUNK));
+          acc.limitNote = importLimitMessage(acc.created, res.limit ?? 0, (res.skipped ?? 0) + notSent);
+          break;
+        }
       }
     } catch (e) {
       acc.errors.push({ row: "batch", error: apiErrorMessage(e, "The upload stopped. Rows before this point were saved; run the same file again to finish.") });
@@ -147,6 +157,7 @@ export function ImportContactsDialog({ open, onOpenChange }: { open: boolean; on
               <ToneBadge tone="info">{summary.existing} already there</ToneBadge>
               {summary.failed > 0 && <ToneBadge tone="danger">{summary.failed} failed</ToneBadge>}
             </div>
+            {summary.limitNote && <p className="text-sm text-warning">{summary.limitNote}</p>}
             {summary.errors.length > 0 && (
               <ul className="max-h-40 space-y-1 overflow-y-auto rounded-xl border border-border p-3 text-xs">
                 {summary.errors.slice(0, 50).map((e, i) => (
