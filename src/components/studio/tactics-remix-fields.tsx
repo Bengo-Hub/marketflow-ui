@@ -61,7 +61,7 @@ export function TacticsRemixFields({ value, onChange }: { value: TacticsRemixVal
         </div>
       </Field>
       <Field label="Remix a working ad" htmlFor="va-remix" hint="Optional. Paste the link of a post or ad that performs well (Instagram, Facebook, TikTok, YouTube). Only its structure and style are followed, never its words.">
-        <div className="flex flex-col gap-2 sm:flex-row">
+        <div className="flex flex-col gap-2">
           <Input id="va-remix" value={link} placeholder="https://www.instagram.com/p/..." onChange={(e) => setLink(e.target.value)} />
           <Input aria-label="What makes it work" value={notes} maxLength={300} placeholder="What makes it work (optional)" onChange={(e) => setNotes(e.target.value)} />
           <Button type="button" variant="outline" disabled={!/^https?:\/\//.test(link.trim()) || read.isPending} onClick={() => read.mutate()}>

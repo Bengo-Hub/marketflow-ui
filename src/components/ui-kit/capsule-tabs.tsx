@@ -27,7 +27,8 @@ export function CapsuleTabs<T extends string>({
     <div
       role="tablist"
       aria-label={label}
-      className={cn("inline-flex max-w-full items-center gap-1 overflow-x-auto rounded-2xl bg-accent/60 p-1 scrollbar-hide", className)}
+      // Options wrap onto a second row in a narrow panel instead of scrolling out of sight.
+      className={cn("inline-flex max-w-full flex-wrap items-center gap-1 rounded-2xl bg-accent/60 p-1", className)}
     >
       {options.map((opt) => {
         const active = opt.value === value;

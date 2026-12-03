@@ -21,6 +21,7 @@ import { creativeApi, OBJECTIVES, type Objective, type Offering } from "@/lib/ap
 import { kes } from "@/lib/api/billing";
 import { CreativePlanStep } from "@/components/studio/creative-plan-step";
 import type { BriefPlan } from "@/lib/studio/creative-plan";
+import { rememberBriefPrompt } from "@/lib/studio/prompt-prefill";
 
 function optionOf(o: Offering): ComboboxOption {
   const promo = o.type === "PROMOTION";
@@ -64,6 +65,8 @@ export function NewAdForm({ onDone }: { onDone: (briefId?: string) => void }) {
     mutationFn: studioExtrasApi.createBrief,
     onSuccess: (b) => {
       void qc.invalidateQueries({ queryKey: ["creative-briefs"] });
+      // The owner's words carry into the video ad form for this brief (length, presenter).
+      rememberBriefPrompt(b.id, describe);
       onDone(b.id);
     },
     onError: (e) => toast.error(apiErrorMessage(e, "Could not create the ad")),

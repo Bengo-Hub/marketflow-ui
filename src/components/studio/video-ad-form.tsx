@@ -1,6 +1,11 @@
 "use client";
 
 import { useState } from "react";
+import { useParams } from "next/navigation";
+import { useQuery } from "@tanstack/react-query";
+import { brandImagesKey } from "@/components/media/brand-images-panel";
+import { brandImagesApi } from "@/lib/api/brand-images";
+import { briefPromptPrefill } from "@/lib/studio/prompt-prefill";
 import { SearchableCombobox } from "@bengo-hub/shared-ui-lib/combobox";
 import { FeatureLock, useFeature } from "@bengo-hub/shared-ui-lib/subscription";
 import { BuyCreditsBadge, useAiCreditsOut } from "@/components/billing/buy-credits-badge";
@@ -41,16 +46,18 @@ export function VideoAdForm({ brief }: { brief: CreativeBrief }) {
   const [approach, setApproach] = useState("");
   const [moves, setMoves] = useState<TacticsRemixValue>({ tactics: [] });
   const offerPhotos = (brief.offering?.photo_urls ?? []).filter((u) => /^https?:\/\//.test(u));
-  const [kind, setKind] = useState<VideoKind>("template");
+  // What the owner's words in the Studio box already said for this brief (prompt-prefill.ts).
+  const [prefill] = useState(() => briefPromptPrefill(brief.id));
+  const [kind, setKind] = useState<VideoKind>(prefill.presenter ? "presenter" : "template");
   // Vertical 9:16 is the platform default (owner 2026-11-29: Shorts, Reels and TikTok play it
   // natively); the tenant's own default applies when the owner leaves the size alone.
-  const [format, setFormat] = useState<PosterFormat>("1080x1920");
-  const [formatChosen, setFormatChosen] = useState(false);
-  const [seconds, setSeconds] = useState<number>(30);
+  const [format, setFormat] = useState<PosterFormat>(prefill.format ?? "1080x1920");
+  const [formatChosen, setFormatChosen] = useState(!!prefill.format);
+  const [seconds, setSeconds] = useState<number>(prefill.seconds ?? 30);
   const [language, setLanguage] = useState<"en" | "sw" | "mix">(brief.language === "sw" || brief.language === "mix" ? brief.language : "en");
   const [delivery, setDelivery] = useState<Delivery>("ad");
   const [voice, setVoice] = useState("");
-  const [actor, setActor] = useState("");
+  const [actor, setActor] = useState(prefill.actor ?? "");
   const [face, setFace] = useState("");
   const [photos, setPhotos] = useState(offerPhotos.join("\n"));
   const [clips, setClips] = useState("");
@@ -58,6 +65,12 @@ export function VideoAdForm({ brief }: { brief: CreativeBrief }) {
   const [musicLicensed, setMusicLicensed] = useState(false);
   const photoList = links(photos, MAX_PHOTOS);
   const clipList = links(clips, MAX_CLIPS);
+  // The business's brand pictures join every video ad on the server (creative.CreateVideoAd), so
+  // an offering without photos can still be made from them (owner test 2026-12-03).
+  const { orgSlug } = useParams<{ orgSlug: string }>();
+  const brandImages = useQuery({ queryKey: brandImagesKey(orgSlug), queryFn: brandImagesApi.list, staleTime: 5 * 60_000 });
+  const brandCount = brandImages.data?.images?.length ?? 0;
+  const noPictures = photoList.length + clipList.length + brandCount === 0;
   const musicURL = music.trim();
   const musicBlocked = musicURL !== "" && (!musicURL.startsWith("https://") || !musicLicensed);
   const presenter = kind !== "template";
@@ -191,11 +204,21 @@ export function VideoAdForm({ brief }: { brief: CreativeBrief }) {
         </p>
         <BrandImagesRequired error={create.error} />
         {credits.out && <BuyCreditsBadge />}
+        {photoList.length + clipList.length === 0 && brandCount > 0 && (
+          <p className="text-sm text-muted-foreground">No photos for this offering yet: your {brandCount} brand pictures are used.</p>
+        )}
+        {noPictures && !brandImages.isLoading && (
+          <p className="text-sm text-amber-700 dark:text-amber-400">
+            Add at least one photo or clip above, or add pictures in{" "}
+            <a className="underline" href={`/${orgSlug}/settings/marketing-context`}>Brand images</a>, to write the script.
+          </p>
+        )}
+        {musicBlocked && <p className="text-sm text-amber-700 dark:text-amber-400">Confirm you have the right to use the music, or remove it.</p>}
         {kindInPlan ? (
           <Button
             type="submit"
             className="w-full"
-            disabled={create.isPending || photoList.length + clipList.length === 0 || musicBlocked || credits.out}
+            disabled={create.isPending || noPictures || musicBlocked || credits.out}
           >
             {create.isPending ? "Starting..." : "Write the script"}
           </Button>
