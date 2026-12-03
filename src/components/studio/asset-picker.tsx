@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Globe, ImagePlus, Loader2, Smartphone } from "lucide-react";
+import { Check, Film, Globe, ImagePlus, Loader2, Smartphone } from "lucide-react";
 import { toast } from "sonner";
 import { BrandImagesPanel } from "@/components/media/brand-images-panel";
 import { Button } from "@/components/ui/button";
@@ -16,13 +16,19 @@ import {
   aiPicturesNeeded,
   assetCandidatesApi,
   candidateId,
+  clipLength,
   initialSelection,
-  linksFrom,
+  isClip,
   providerName,
+  selectedClipUrls,
   selectedPhotoUrls,
+  shownCandidates,
   SOURCE_LABELS,
+  tickedClips,
   tileLabel,
   toggleSelection,
+  withinLimits,
+  type AssetCandidate,
   type AssetCandidates,
   type AssetNeedKind,
   type StockCredit,
@@ -91,7 +97,7 @@ export function useAssetPicker(briefId: string, max: number, maxClips = 0) {
   const [chosen, setChosen] = useState<string[] | null>(() => readChoice(briefId));
   const [links, setLinks] = useState("");
   const [clipLinks, setClipLinks] = useState("");
-  const selected = chosen ? keptChoice(list.data, chosen, max) : initialSelection(list.data, max);
+  const selected = chosen ? keptChoice(list.data, chosen, max, maxClips) : initialSelection(list.data, max, maxClips);
   return {
     list,
     max,
@@ -108,7 +114,10 @@ export function useAssetPicker(briefId: string, max: number, maxClips = 0) {
     /** True until the first list arrives (or fails), so a form waits for the preselected pictures. */
     loading: list.isLoading,
     photoUrls: selectedPhotoUrls(list.data, selected, links, max),
-    clipUrls: linksFrom(clipLinks, maxClips),
+    /** The ticked clips, then clip links added by hand: a video ad's footage_urls. */
+    clipUrls: selectedClipUrls(list.data, selected, clipLinks, maxClips),
+    /** Ticks or unticks one candidate within its limit (pictures max, clips maxClips). */
+    toggle: (ids: string[], id: string) => toggleSelection(ids, id, max, list.data, maxClips),
   };
 }
 
@@ -135,11 +144,82 @@ function saveChoice(briefId: string, ids: string[]) {
   }
 }
 
-/** A saved choice limited to pictures still offered (a removed picture drops out), at most max. */
-export function keptChoice(list: AssetCandidates | undefined, chosen: string[], max: number): string[] {
-  if (!list) return chosen.slice(0, max);
-  const offered = new Set(list.candidates.map(candidateId));
-  return chosen.filter((id) => offered.has(id)).slice(0, max);
+/**
+ * A saved choice limited to candidates still offered (a removed one drops out), at most max
+ * pictures and maxClips clips.
+ */
+export function keptChoice(list: AssetCandidates | undefined, chosen: string[], max: number, maxClips = 0): string[] {
+  if (!list) return chosen.slice(0, max + maxClips);
+  return withinLimits(list, chosen, max, maxClips);
+}
+
+/**
+ * One tile of the picker, a picture or a video clip. A clip plays muted while pointed at or
+ * focused and shows its length; the tile carries no source-specific wording (the label comes from
+ * tileLabel), so every source of clips uses it.
+ */
+export function CandidateTile({
+  c,
+  on,
+  disabled,
+  onToggle,
+}: {
+  c: AssetCandidate;
+  on: boolean;
+  disabled: boolean;
+  onToggle: () => void;
+}) {
+  const clip = isClip(c);
+  const video = useRef<HTMLVideoElement>(null);
+  const play = () => void video.current?.play().catch(() => undefined);
+  const stop = () => video.current?.pause();
+  const what = clip ? "clip" : "picture";
+  const length = clip ? clipLength(c.duration_s) : "";
+  return (
+    <button
+      type="button"
+      aria-pressed={on}
+      aria-label={`${on ? "Don't use" : "Use"} this ${what} (${c.from || SOURCE_LABELS[c.source]}${length ? `, ${length}` : ""})`}
+      disabled={disabled}
+      onClick={onToggle}
+      onMouseEnter={clip ? play : undefined}
+      onMouseLeave={clip ? stop : undefined}
+      onFocus={clip ? play : undefined}
+      onBlur={clip ? stop : undefined}
+      className={cn(
+        "relative aspect-square w-full overflow-hidden rounded-xl border-2 transition",
+        on ? "border-primary" : "border-transparent opacity-60 hover:opacity-100",
+        disabled && "cursor-not-allowed hover:opacity-60",
+      )}
+    >
+      {clip ? (
+        <video ref={video} src={c.url} muted loop playsInline preload="metadata" className="size-full bg-black object-cover" />
+      ) : (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={c.url} alt="" className="size-full object-cover" loading="lazy" />
+      )}
+      {clip && (
+        <span className="absolute left-1 top-1 flex items-center gap-0.5 rounded bg-black/65 px-1 py-0.5 text-[10px] text-white">
+          <Film className="size-3" aria-hidden />
+          {length || "Clip"}
+        </span>
+      )}
+      <span
+        className={cn(
+          "absolute inset-x-0 bottom-0 truncate px-1.5 py-0.5 text-left text-[10px] text-white",
+          c.fits ? "bg-primary/85" : "bg-black/55",
+        )}
+        title={c.from || SOURCE_LABELS[c.source]}
+      >
+        {tileLabel(c)}
+      </span>
+      {on && (
+        <span className="absolute right-1 top-1 flex size-5 items-center justify-center rounded-full bg-primary text-primary-foreground">
+          <Check className="size-3" />
+        </span>
+      )}
+    </button>
+  );
 }
 
 /**
@@ -162,7 +242,9 @@ export function AssetPicker({
   const qc = useQueryClient();
   const [uploading, setUploading] = useState(false);
   const data = state.list.data;
-  const candidates = data?.candidates ?? [];
+  const candidates = shownCandidates(data, state.maxClips);
+  const clipsTicked = tickedClips(data, state.selected);
+  const photosTicked = state.selected.length - clipsTicked;
   const job = data?.ai_job;
   const making = job?.status === "running";
   const need = aiPicturesNeeded(data, kind, state.selected, state.max);
@@ -178,9 +260,9 @@ export function AssetPicker({
     let next = state.selected;
     for (const c of after.candidates) {
       const id = candidateId(c);
-      if (!known.has(id) && !next.includes(id)) next = toggleSelection(next, id, state.max);
+      if (!known.has(id) && !next.includes(id)) next = toggleSelection(next, id, state.max, after, state.maxClips);
     }
-    if (next.length === 0) next = initialSelection(after, state.max);
+    if (next.length === 0) next = initialSelection(after, state.max, state.maxClips);
     if (next !== state.selected) state.setSelected(next);
   };
 
@@ -208,7 +290,7 @@ export function AssetPicker({
       for (const c of after.candidates) {
         const id = candidateId(c);
         const mine = (c.brand_image_id && made.has(c.brand_image_id)) || (c.stock_id && stock.has(c.stock_id));
-        if (mine && !next.includes(id)) next = toggleSelection(next, id, state.max);
+        if (mine && !next.includes(id)) next = toggleSelection(next, id, state.max, after, state.maxClips);
       }
       if (next !== state.selected) state.setSelected(next);
       toast.success(jobSummary(j.stock ?? 0, j.made));
@@ -278,39 +360,11 @@ export function AssetPicker({
             {candidates.map((c) => {
               const id = candidateId(c);
               const on = state.selected.includes(id);
-              const full = !on && state.selected.length >= state.max;
+              const full = !on && (isClip(c) ? clipsTicked >= state.maxClips : photosTicked >= state.max);
               return (
                 <div key={id} className="space-y-0.5">
-                <button
-                  type="button"
-                  aria-pressed={on}
-                  aria-label={`${on ? "Don't use" : "Use"} this picture (${c.from || SOURCE_LABELS[c.source]})`}
-                  disabled={full}
-                  onClick={() => state.setSelected(toggleSelection(state.selected, id, state.max))}
-                  className={cn(
-                    "relative aspect-square w-full overflow-hidden rounded-xl border-2 transition",
-                    on ? "border-primary" : "border-transparent opacity-60 hover:opacity-100",
-                    full && "cursor-not-allowed hover:opacity-60",
-                  )}
-                >
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={c.url} alt="" className="size-full object-cover" loading="lazy" />
-                  <span
-                    className={cn(
-                      "absolute inset-x-0 bottom-0 truncate px-1.5 py-0.5 text-left text-[10px] text-white",
-                      c.fits ? "bg-primary/85" : "bg-black/55",
-                    )}
-                    title={c.from || SOURCE_LABELS[c.source]}
-                  >
-                    {tileLabel(c)}
-                  </span>
-                  {on && (
-                    <span className="absolute right-1 top-1 flex size-5 items-center justify-center rounded-full bg-primary text-primary-foreground">
-                      <Check className="size-3" />
-                    </span>
-                  )}
-                </button>
-                {c.credit && <StockCreditLine credit={c.credit} />}
+                  <CandidateTile c={c} on={on} disabled={full} onToggle={() => state.setSelected(state.toggle(state.selected, id))} />
+                  {c.credit && <StockCreditLine credit={c.credit} />}
                 </div>
               );
             })}
@@ -332,7 +386,9 @@ export function AssetPicker({
         )}
 
         <p className="text-xs text-muted-foreground" aria-live="polite">
-          {state.selected.length} of {state.max} chosen
+          {state.maxClips > 0 && candidates.some(isClip)
+            ? `${photosTicked} of ${state.max} pictures and ${clipsTicked} of ${state.maxClips} clips chosen`
+            : `${photosTicked} of ${state.max} chosen`}
         </p>
 
         {making && job && (

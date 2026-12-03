@@ -7,7 +7,10 @@ import { apiClient } from "./client";
  * Instagram pictures, then the stored brand pictures.
  */
 
-export type AssetSource = "offering" | "official" | "offering_page" | "website" | "social" | "brand" | "ai" | "stock";
+export type AssetSource = "offering" | "official" | "flp_pool" | "offering_page" | "website" | "social" | "brand" | "ai" | "stock";
+
+/** A candidate is a picture unless kind says "clip" (a video clip, sent as a video ad's footage). */
+export type AssetKind = "clip";
 
 /**
  * Who took a free stock photo and under which licence (marketflow-api creative/asset_stock.go).
@@ -56,6 +59,27 @@ export interface AssetCandidate {
   /** Set for a free stock photo: its id and the credit its tile shows. */
   stock_id?: string;
   credit?: StockCredit;
+  /** "clip" for a video clip; absent for a picture. */
+  kind?: AssetKind;
+  /** A clip's length in seconds, when known. */
+  duration_s?: number;
+}
+
+/** True for a video clip candidate. */
+export function isClip(c: Pick<AssetCandidate, "kind">): boolean {
+  return c.kind === "clip";
+}
+
+/** A clip's length as m:ss ("0:14"), or "" when unknown. */
+export function clipLength(seconds?: number): string {
+  if (!seconds || !Number.isFinite(seconds) || seconds <= 0) return "";
+  const s = Math.round(seconds);
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+}
+
+/** The candidates a form shows: clips only when it takes clips (a video ad), never on a poster. */
+export function shownCandidates(list: AssetCandidates | undefined, maxClips: number): AssetCandidate[] {
+  return (list?.candidates ?? []).filter((c) => maxClips > 0 || !isClip(c));
 }
 
 export interface AssetCandidates {
@@ -114,6 +138,7 @@ export const assetCandidatesApi = {
 export const SOURCE_LABELS: Record<AssetSource, string> = {
   offering: "Product photo",
   official: "Official Forever photo",
+  flp_pool: "Forever resource",
   offering_page: "Product page",
   website: "Your website",
   social: "Your social pages",
@@ -123,7 +148,7 @@ export const SOURCE_LABELS: Record<AssetSource, string> = {
 };
 
 /** Sources whose tile always says where the picture came from, even when it fits. */
-const LABELLED = new Set<AssetSource>(["ai", "stock", "official", "social"]);
+const LABELLED = new Set<AssetSource>(["ai", "stock", "official", "flp_pool", "social"]);
 
 /**
  * The words on a picture's tile. A picture from the business's own Facebook or Instagram says which
@@ -149,7 +174,7 @@ export function providerName(p: StockCredit["provider"]): string {
 export function aiPicturesNeeded(list: AssetCandidates | undefined, kind: AssetNeedKind, selected: string[], max: number): number {
   if (!list) return 0;
   const chosen = new Set(selected);
-  const tickedFits = list.candidates.filter((c) => c.fits && chosen.has(candidateId(c))).length;
+  const tickedFits = list.candidates.filter((c) => c.fits && !isClip(c) && chosen.has(candidateId(c))).length;
   const mine = Math.max(max - tickedFits, 0);
   const server = list.ai_need?.[kind];
   return typeof server === "number" ? Math.min(mine, server) : mine;
@@ -163,12 +188,36 @@ export function candidateId(c: AssetCandidate): string {
   return c.brand_image_id ? `brand:${c.brand_image_id}` : c.url;
 }
 
-/** The pictures ticked when the picker opens: the server's preselected ones, at most max. */
-export function initialSelection(list: AssetCandidates | undefined, max: number): string[] {
-  return (list?.candidates ?? [])
-    .filter((c) => c.preselected)
-    .map(candidateId)
-    .slice(0, max);
+/**
+ * The ticks within the limits: at most max pictures and maxClips clips, in order. Ids no longer
+ * offered are kept only while the list is unknown.
+ */
+export function withinLimits(list: AssetCandidates | undefined, ids: string[], max: number, maxClips = 0): string[] {
+  if (!list) return ids.slice(0, max + maxClips);
+  const byId = new Map(list.candidates.map((c) => [candidateId(c), c] as const));
+  let photos = 0;
+  let clips = 0;
+  const out: string[] = [];
+  for (const id of ids) {
+    const c = byId.get(id);
+    if (!c || out.includes(id)) continue;
+    if (isClip(c)) {
+      if (clips < maxClips) {
+        clips++;
+        out.push(id);
+      }
+    } else if (photos < max) {
+      photos++;
+      out.push(id);
+    }
+  }
+  return out;
+}
+
+/** The pictures (and, for a video ad, clips) ticked when the picker opens: the server's preselected ones. */
+export function initialSelection(list: AssetCandidates | undefined, max: number, maxClips = 0): string[] {
+  const ids = (list?.candidates ?? []).filter((c) => c.preselected).map(candidateId);
+  return list ? withinLimits(list, ids, max, maxClips) : ids.slice(0, max);
 }
 
 /** Links typed one per line (or separated by spaces), kept only when they are http(s). */
@@ -189,7 +238,7 @@ export function selectedPhotoUrls(list: AssetCandidates | undefined, selected: s
   const chosen = new Set(selected);
   const out: string[] = [];
   for (const c of list?.candidates ?? []) {
-    if (chosen.has(candidateId(c)) && !out.includes(c.url)) out.push(c.url);
+    if (!isClip(c) && chosen.has(candidateId(c)) && !out.includes(c.url)) out.push(c.url);
   }
   for (const u of linksFrom(linkText, max)) {
     if (!out.includes(u)) out.push(u);
@@ -197,8 +246,36 @@ export function selectedPhotoUrls(list: AssetCandidates | undefined, selected: s
   return out.slice(0, max);
 }
 
-/** Ticks or unticks one picture, never past max. */
-export function toggleSelection(selected: string[], id: string, max: number): string[] {
+/**
+ * The footage_urls a video ad sends: the ticked clips in the picker's order, then clip links added
+ * by hand, without repeats, at most maxClips.
+ */
+export function selectedClipUrls(list: AssetCandidates | undefined, selected: string[], clipLinkText: string, maxClips: number): string[] {
+  const chosen = new Set(selected);
+  const out: string[] = [];
+  for (const c of list?.candidates ?? []) {
+    if (isClip(c) && chosen.has(candidateId(c)) && !out.includes(c.url)) out.push(c.url);
+  }
+  for (const u of linksFrom(clipLinkText, maxClips)) {
+    if (!out.includes(u)) out.push(u);
+  }
+  return out.slice(0, maxClips);
+}
+
+/** How many ticked ids are clips. */
+export function tickedClips(list: AssetCandidates | undefined, selected: string[]): number {
+  const clips = new Set((list?.candidates ?? []).filter(isClip).map(candidateId));
+  return selected.filter((id) => clips.has(id)).length;
+}
+
+/**
+ * Ticks or unticks one candidate, never past its limit: max for pictures, maxClips for clips.
+ * Without the list (or for a picture) only the picture limit counts.
+ */
+export function toggleSelection(selected: string[], id: string, max: number, list?: AssetCandidates, maxClips = 0): string[] {
   if (selected.includes(id)) return selected.filter((x) => x !== id);
-  return selected.length < max ? [...selected, id] : selected;
+  const c = list?.candidates.find((x) => candidateId(x) === id);
+  if (c && isClip(c)) return tickedClips(list, selected) < maxClips ? [...selected, id] : selected;
+  const photos = selected.length - tickedClips(list, selected);
+  return photos < max ? [...selected, id] : selected;
 }
