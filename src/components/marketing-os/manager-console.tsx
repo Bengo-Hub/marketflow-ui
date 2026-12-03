@@ -25,6 +25,7 @@ import {
   type TeamStep,
 } from "@/lib/api/marketing-os";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { BuyCreditsBadge } from "@/components/billing/buy-credits-badge";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -145,13 +146,11 @@ function OptionRow({
 
 function PlanView({
   plan,
-  orgSlug,
   approving,
   onApprove,
   onRequote,
 }: {
   plan: CreativePlan;
-  orgSlug: string;
   approving: boolean;
   onApprove: () => void;
   onRequote: (tier: string) => void;
@@ -196,16 +195,14 @@ function PlanView({
       ))}
 
       {plan.shortfall > 0 ? (
-        <div className="rounded-lg border border-amber-500/50 bg-amber-500/10 p-4 text-sm space-y-2">
-          <p>
-            This plan needs {plan.shortfall} more credits than you have.
-            {plan.suggested_bundle &&
-              ` The ${plan.suggested_bundle.units}-credit bundle (KES ${plan.suggested_bundle.price_kes.toLocaleString()}) covers it.`}
-          </p>
-          <Link href={`/${orgSlug}/settings/billing`} className={buttonVariants({ size: "sm", variant: "outline" })}>
-            Buy credits
-          </Link>
-        </div>
+        <BuyCreditsBadge
+          message={
+            `This plan needs ${plan.shortfall} more credits than you have.` +
+            (plan.suggested_bundle
+              ? ` The ${plan.suggested_bundle.units}-credit bundle (KES ${plan.suggested_bundle.price_kes.toLocaleString()}) covers it.`
+              : "")
+          }
+        />
       ) : (
         <div className="space-y-2">
           <p className="text-xs text-muted-foreground">
@@ -518,7 +515,6 @@ export function ManagerConsole({
         {result?.route === "quote" && result.plan && (
           <PlanView
             plan={result.plan}
-            orgSlug={orgSlug}
             approving={ask.isPending}
             onApprove={() => ask.mutate({ approve: true, tier })}
             onRequote={(t) => {

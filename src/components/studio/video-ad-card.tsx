@@ -3,6 +3,7 @@
 import { DeleteVersionButton, RestoreVersionButton } from "@/components/studio/delete-version-button";
 import { useState } from "react";
 import { Check, Clapperboard, Film, LoaderCircle, Pencil, Play, RefreshCw, Rocket, Send, Share2, Trash2, TriangleAlert } from "lucide-react";
+import { BuyCreditsBadge } from "@/components/billing/buy-credits-badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -384,9 +385,9 @@ function ScriptReview({ briefId, version }: { briefId: string; version: Creative
                 {!!q.plan?.cached_scenes && <span className="text-muted-foreground">. {q.plan.cached_scenes} unchanged scenes are reused for free</span>}
               </p>
               {!q.enough && q.suggested_bundle && (
-                <p className="text-sm text-destructive">
-                  Not enough credits: {q.shortfall} short. Buy {q.suggested_bundle.units} credits for {kes(q.suggested_bundle.price_kes)} in Billing.
-                </p>
+                <BuyCreditsBadge
+                  message={`Not enough credits: ${q.shortfall} short. The ${q.suggested_bundle.units} credit bundle (${kes(q.suggested_bundle.price_kes)}) covers it.`}
+                />
               )}
               <GenerationPlan
                 quote={q}

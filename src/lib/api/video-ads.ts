@@ -275,6 +275,13 @@ export const VIDEO_KINDS: { value: VideoKind; label: string; hint: string }[] = 
   { value: "presenter_premium", label: "Premium presenter", hint: "Sharper presenter video at 720p. Priced scene by scene." },
 ];
 
+/** The plan feature each kind of video needs (marketflow-api creative.VideoFeature). */
+export const VIDEO_KIND_FEATURE: Record<VideoKind, string> = {
+  template: "ai_video_template",
+  presenter: "ai_video_presenter",
+  presenter_premium: "ai_video_presenter_premium",
+};
+
 export const SHOT_LABEL: Record<Shot, string> = {
   presenter: "Presenter",
   product_clip: "Product",

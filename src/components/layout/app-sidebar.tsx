@@ -55,7 +55,10 @@ export const navGroups: NavGroup[] = [
       { label: "Inbox", icon: Inbox, href: "/inbox" },
       { label: "Funnels", icon: Globe, href: "/funnels", feature: "funnel_builder" },
       { label: "Sequences", icon: Mail, href: "/sequences", feature: "email_sequences" },
-      { label: "Chat", icon: MessageSquare, href: "/chat", feature: "ai_chat_agent" },
+      // Not plan-locked: chatting with the marketing team is metered by the daily free chat
+      // allowance and AI credits on every plan (Starter gets 10 turns a day). ai_chat_agent is
+      // the website chat assistant for customers, not this page.
+      { label: "Chat", icon: MessageSquare, href: "/chat" },
       { label: "Meetings", icon: Calendar, href: "/meetings" },
       { label: "Short links", icon: Link2, href: "/short-links", feature: "shortlinks" },
       { label: "Knowledge base", icon: BookOpen, href: "/knowledge", feature: "knowledge_base" },

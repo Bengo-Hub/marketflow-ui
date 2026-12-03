@@ -12,6 +12,7 @@ import { CapsuleTabs, Field, ToneBadge } from "@/components/ui-kit";
 import { toast } from "sonner";
 import { useAdAccounts, useAdQuote, useBoost, useBoostAction, useBoostOtp, useBoostPreset, useLaunchBoost } from "@/hooks/use-ads";
 import { useAdminLocked, useIsRestricted } from "@/hooks/use-access";
+import { BuyCreditsBadge, useAiCreditsOut } from "@/components/billing/buy-credits-badge";
 import { useTenantCurrency } from "@/hooks/use-tenant-profile";
 import { MoneyInput } from "@bengo-hub/shared-ui-lib/payments";
 import { formatMoneyText } from "@/lib/money";
@@ -142,7 +143,10 @@ export function BoostDialog({
   const [needsPhone, setNeedsPhone] = useState(false);
 
   const q = quote.data;
-  const blocked = !q || (q.blockers?.length ?? 0) > 0;
+  // A launch that costs credits cannot start at 0 credits (the api answers 402 credits_exhausted).
+  const credits = useAiCreditsOut();
+  const noCredits = !!q && q.launch_credits > 0 && credits.out;
+  const blocked = !q || (q.blockers?.length ?? 0) > 0 || noCredits;
 
   const requestCode = (body: BoostInput, limit: number) => {
     setOtpError(null);
@@ -370,6 +374,7 @@ export function BoostDialog({
                   </p>
                 )}
                 <p>MarketFlow launch: <strong>{q.launch_credits === 0 ? "included in your plan" : `${q.launch_credits} AI credits`}</strong></p>
+                {noCredits && <BuyCreditsBadge />}
                 {q.blockers?.map((b) => (
                   <p key={b} className="text-destructive">{b}</p>
                 ))}

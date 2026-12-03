@@ -2,6 +2,7 @@ import axios, { type AxiosError, type InternalAxiosRequestConfig } from "axios";
 import type { RefreshOutcome } from "@bengo-hub/shared-ui-lib/auth";
 
 import { isCookieSessionEnabled } from "@/lib/auth/session-mode";
+import { creditsExhaustedMessage, isCreditsExhausted, reportCreditsExhausted } from "./credits-exhausted";
 import { AI_API_URL, API_URL } from "@/lib/urls";
 
 // Service addresses live in lib/urls.ts; re-exported for existing imports.
@@ -228,4 +229,13 @@ const handle401 = async (error: AxiosError & { config?: RetriableConfig }) => {
 
 apiClient.interceptors.response.use((r) => r, handle401);
 aiClient.interceptors.response.use((r) => r, handle401);
+
+// The one handler for "no AI credits": every refused request tells the shell, which shows the
+// Buy AI credits prompt (components/billing/buy-credits-badge.tsx). The error still reaches the caller.
+const reportCredits = (error: unknown) => {
+  if (isCreditsExhausted(error)) reportCreditsExhausted(creditsExhaustedMessage(error));
+  return Promise.reject(error);
+};
+apiClient.interceptors.response.use((r) => r, reportCredits);
+aiClient.interceptors.response.use((r) => r, reportCredits);
 subscriptionsClient.interceptors.response.use((r) => r, handle401);

@@ -14,6 +14,7 @@ import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Field, ToneBadge, type Tone } from "@/components/ui-kit";
 import { codeErrorText } from "@/components/studio/boost-dialog";
+import { BuyCreditsBadge, useAiCreditsOut } from "@/components/billing/buy-credits-badge";
 import {
   markTikTokDone,
   MAX_OTP_TRIES,
@@ -209,6 +210,9 @@ export function RunAdsDialog({ open, onOpenChange, versionId }: { open: boolean;
 
   const busy = run.isPending || sendOtp.isPending;
   const cur = p?.currency ?? "";
+  // A launch that costs credits cannot start at 0 credits (the api answers 402 credits_exhausted).
+  const credits = useAiCreditsOut();
+  const noCredits = credits.out && (p?.platforms ?? []).some((x) => (x.launch_credits ?? 0) > 0);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -364,9 +368,13 @@ export function RunAdsDialog({ open, onOpenChange, versionId }: { open: boolean;
         )}
         {!outcome && !otp && p && (
           <DialogFooter className="sm:items-center">
-            <p className="text-xs text-muted-foreground sm:mr-auto">Nothing is spent until you confirm.</p>
+            {noCredits ? (
+              <BuyCreditsBadge inline className="sm:mr-auto" />
+            ) : (
+              <p className="text-xs text-muted-foreground sm:mr-auto">Nothing is spent until you confirm.</p>
+            )}
             <Button variant="outline" onClick={() => onOpenChange(false)} disabled={busy}>Cancel</Button>
-            <Button onClick={submit} disabled={busy || !current || !p.ready || needsChange(p.budget)}>
+            <Button onClick={submit} disabled={busy || noCredits || !current || !p.ready || needsChange(p.budget)}>
               {sendOtp.isPending ? "Sending code..." : run.isPending ? "Starting..." : confirmLabel(p.total, cur)}
             </Button>
           </DialogFooter>

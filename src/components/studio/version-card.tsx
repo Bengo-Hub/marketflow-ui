@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { CapsuleTabs, Field, ToneBadge, humanize, type Tone } from "@/components/ui-kit";
 import { DiscardDialog } from "@/components/studio/discard-dialog";
+import { BuyCreditsBadge, useAiCreditsOut } from "@/components/billing/buy-credits-badge";
 import { DeleteVersionButton, RestoreVersionButton } from "@/components/studio/delete-version-button";
 import { useApprove, useExtend, useMotion, useRevise, useDownloadAsset } from "@/hooks/use-creative";
 import { useIsRestricted } from "@/hooks/use-access";
@@ -264,10 +265,12 @@ function MotionForm({ briefId, version: v, onDone }: { briefId: string; version:
   const [prompt, setPrompt] = useState("");
   const [seconds, setSeconds] = useState("5");
   const [tier, setTier] = useState<Tier>("standard");
+  const credits = useAiCreditsOut();
   return (
     <>
       <div className="space-y-4">
         <p className="text-sm text-muted-foreground">A short clip of version {v.version_no} for Reels, Stories and Status. It takes a few minutes and uses AI credits.</p>
+        {credits.out && <BuyCreditsBadge />}
         <Field label="Movement" htmlFor="mo-p" hint="Optional. For example: slow push in, steam rising from the cup.">
           <Textarea id="mo-p" rows={2} value={prompt} maxLength={500} onChange={(e) => setPrompt(e.target.value)} />
         </Field>
@@ -280,7 +283,7 @@ function MotionForm({ briefId, version: v, onDone }: { briefId: string; version:
       </div>
       <DialogFooter>
         <Button variant="outline" onClick={onDone}>Cancel</Button>
-        <Button disabled={motion.isPending} onClick={() => motion.mutate({ id: v.id, data: { prompt: prompt.trim() || undefined, seconds: Number(seconds), tier } }, { onSuccess: onDone })}>
+        <Button disabled={motion.isPending || credits.out} onClick={() => motion.mutate({ id: v.id, data: { prompt: prompt.trim() || undefined, seconds: Number(seconds), tier } }, { onSuccess: onDone })}>
           {motion.isPending ? "Starting..." : "Make motion poster"}
         </Button>
       </DialogFooter>

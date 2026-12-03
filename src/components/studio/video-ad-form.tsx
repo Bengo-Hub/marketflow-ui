@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import { SearchableCombobox } from "@bengo-hub/shared-ui-lib/combobox";
+import { FeatureLock, useFeature } from "@bengo-hub/shared-ui-lib/subscription";
+import { BuyCreditsBadge, useAiCreditsOut } from "@/components/billing/buy-credits-badge";
 import { BrandImagesRequired } from "@/components/media/brand-images-required";
 import { FacePicker } from "@/components/studio/face-picker";
 import { TacticsRemixFields, type TacticsRemixValue } from "@/components/studio/tactics-remix-fields";
@@ -13,7 +15,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { CapsuleTabs, Field, GlassPanel } from "@/components/ui-kit";
 import { useAdTemplates, useCreateVideoAd, useVoices } from "@/hooks/use-video-ads";
 import { FORMATS, type CreativeBrief, type PosterFormat } from "@/lib/api/creative";
-import { DELIVERIES, VIDEO_KINDS, templateKind, templatesFor, type Delivery, type VideoKind } from "@/lib/api/video-ads";
+import { DELIVERIES, VIDEO_KIND_FEATURE, VIDEO_KINDS, templateKind, templatesFor, type Delivery, type VideoKind } from "@/lib/api/video-ads";
 
 const LENGTHS = [15, 30, 45, 60] as const;
 const MAX_PHOTOS = 8;
@@ -60,6 +62,11 @@ export function VideoAdForm({ brief }: { brief: CreativeBrief }) {
   const musicBlocked = musicURL !== "" && (!musicURL.startsWith("https://") || !musicLicensed);
   const presenter = kind !== "template";
   const hint = VIDEO_KINDS.find((k) => k.value === kind)?.hint;
+  // The api refuses a kind of video the plan leaves out (creative.CheckVideoFeature, 403) and
+  // any paid step at 0 AI credits (402): both are shown here before the script is asked for.
+  const kindFeature = VIDEO_KIND_FEATURE[kind];
+  const kindInPlan = useFeature(kindFeature);
+  const credits = useAiCreditsOut();
   const fitting = templatesFor(adTemplates.data?.templates ?? [], kind, delivery);
   // A pick that no longer suits the type or delivery falls back to the writer's choice.
   const chosen = fitting.find((t) => t.key === approach);
@@ -183,9 +190,22 @@ export function VideoAdForm({ brief }: { brief: CreativeBrief }) {
           The script is written first for 1 credit. You check and change it, see the price, and only then render.
         </p>
         <BrandImagesRequired error={create.error} />
-        <Button type="submit" className="w-full" disabled={create.isPending || photoList.length + clipList.length === 0 || musicBlocked}>
-          {create.isPending ? "Starting..." : "Write the script"}
-        </Button>
+        {credits.out && <BuyCreditsBadge />}
+        {kindInPlan ? (
+          <Button
+            type="submit"
+            className="w-full"
+            disabled={create.isPending || photoList.length + clipList.length === 0 || musicBlocked || credits.out}
+          >
+            {create.isPending ? "Starting..." : "Write the script"}
+          </Button>
+        ) : (
+          <FeatureLock feature={kindFeature} mode="block">
+            <Button type="button" className="w-full" disabled>
+              Write the script
+            </Button>
+          </FeatureLock>
+        )}
       </form>
     </GlassPanel>
   );

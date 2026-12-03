@@ -1,13 +1,13 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import Link from "next/link";
 import { useParams } from "next/navigation";
+import { BuyCreditsBadge } from "@/components/billing/buy-credits-badge";
 import { toast } from "sonner";
 import { SafeMarkdown } from "@/components/safe-markdown";
 import { ReviewNotes } from "@/components/review-notes";
 import { Check, Copy, Eraser, MessageSquare, RotateCcw, Send, Square, ThumbsDown, ThumbsUp, Trash2 } from "lucide-react";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { BrandMark } from "@/components/landing/brand-mark";
 import { ConfirmDialog, PageHeader, ToneBadge } from "@/components/ui-kit";
@@ -45,7 +45,6 @@ const GENERIC_PROMPTS = [
 ];
 
 function Answer({ m, onRetry, onDelete, onRate }: { m: Message; onRetry: () => void; onDelete: () => void; onRate: (helpful: boolean) => void }) {
-  const { orgSlug } = useParams<{ orgSlug: string }>();
   const [copied, setCopied] = useState(false);
   const copy = () => {
     void navigator.clipboard.writeText(m.content);
@@ -62,7 +61,7 @@ function Answer({ m, onRetry, onDelete, onRate }: { m: Message; onRetry: () => v
               <p className="text-destructive">{m.error.text}</p>
               <div className="flex flex-wrap gap-2">
                 {m.error.credits ? (
-                  <Link href={`/${orgSlug}/settings/billing`} className={buttonVariants({ size: "sm", variant: "outline" })}>Buy AI credits</Link>
+                  <BuyCreditsBadge inline />
                 ) : (
                   <Button size="sm" variant="outline" onClick={onRetry}><RotateCcw /> Try again</Button>
                 )}

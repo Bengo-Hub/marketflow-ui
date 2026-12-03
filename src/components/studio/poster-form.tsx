@@ -1,9 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
-import { useParams } from "next/navigation";
 import { Check } from "lucide-react";
+import { BuyCreditsBadge } from "@/components/billing/buy-credits-badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -35,7 +34,6 @@ function defaults(brief: CreativeBrief) {
 }
 
 export function PosterForm({ brief, base, onStarted }: { brief: CreativeBrief; base: CreativeVersion | null; onStarted: () => void }) {
-  const { orgSlug } = useParams<{ orgSlug: string }>();
   const start = base?.copy ?? defaults(brief);
   const offerPhotos = (brief.offering?.photo_urls ?? []).filter((u) => /^https?:\/\//.test(u));
   const [prompt, setPrompt] = useState(start.prompt ?? "");
@@ -150,13 +148,13 @@ export function PosterForm({ brief, base, onStarted }: { brief: CreativeBrief; b
             </>
           )}
           {short && (
-            <>
-              This poster needs {q.credits_needed} AI credits and you have {Math.max(0, q.balance)}.{" "}
-              {q.suggested_bundle && <>The {q.suggested_bundle.units.toLocaleString()} credit bundle ({kes(q.suggested_bundle.price_kes)}) covers it. </>}
-              <Link href={`/${orgSlug}/settings/billing`} className="font-medium underline underline-offset-2">
-                Buy credits
-              </Link>
-            </>
+            <BuyCreditsBadge
+              inline
+              message={
+                `This poster needs ${q.credits_needed} AI credits and you have ${Math.max(0, q.balance)}.` +
+                (q.suggested_bundle ? ` The ${q.suggested_bundle.units.toLocaleString()} credit bundle (${kes(q.suggested_bundle.price_kes)}) covers it.` : "")
+              }
+            />
           )}
         </div>
 

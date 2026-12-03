@@ -1,4 +1,5 @@
 import { AI_API_URL, aiClient, apiClient, authorizationHeader, tenantHeaders } from "./client";
+import { creditsExhaustedMessage, isCreditsExhausted, reportCreditsExhausted } from "./credits-exhausted";
 
 // Marketing OS: the team runtime lives in marketflow-ai (/api/v1/os/*); brand
 // context, team overrides and switches are owned by marketflow-api.
@@ -432,8 +433,14 @@ type AskBody = {
 export const TEAM_SETUP_TEXT = "Set up my marketing team";
 
 /** An error shaped like axios's, so apiError() reads it the same way. */
-function streamError(status: number, error: string) {
-  return Object.assign(new Error(error), { response: { status, data: { error } } });
+/**
+ * An error shaped like axios's, so the callers' handlers read it the same way. The stream runs on
+ * fetch, outside the axios interceptors, so a credits refusal is reported to the shell here.
+ */
+function streamError(status: number, error: string, extra: { code?: string; message?: string } = {}) {
+  const err = Object.assign(new Error(extra.message || error), { response: { status, data: { error, ...extra } } });
+  if (isCreditsExhausted(err)) reportCreditsExhausted(creditsExhaustedMessage(err));
+  return err;
 }
 
 /**
@@ -465,8 +472,8 @@ async function askStream(body: AskBody, onProgress: (p: TeamProgress) => void): 
     }
     if (resp.status === 401) return marketingOsApi.ask(body); // axios refreshes the token
     if (!resp.ok) {
-      const data = await resp.json().catch(() => ({}));
-      throw streamError(resp.status, (data as { error?: string }).error || `Request failed (${resp.status})`);
+      const data = (await resp.json().catch(() => ({}))) as { error?: string; code?: string; message?: string };
+      throw streamError(resp.status, data.error || `Request failed (${resp.status})`, { code: data.code, message: data.message });
     }
     if (!resp.headers.get("content-type")?.includes("text/event-stream") || !resp.body) {
       return (await resp.json()) as AskResponse; // a server that answered with plain JSON
@@ -489,10 +496,10 @@ async function askStream(body: AskBody, onProgress: (p: TeamProgress) => void): 
         const msg = JSON.parse(data) as
           | { type: "progress"; data: TeamProgress }
           | { type: "result"; data: AskResponse }
-          | { type: "error"; status: number; error: string };
+          | { type: "error"; status: number; error: string; code?: string };
         if (msg.type === "progress") onProgress(msg.data);
         else if (msg.type === "result") return msg.data;
-        else if (msg.type === "error") throw streamError(msg.status, msg.error);
+        else if (msg.type === "error") throw streamError(msg.status, msg.error, { code: msg.code });
       }
     }
     // The stream ended without a result. The request may have been charged, so

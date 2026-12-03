@@ -12,6 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { EmptyState, ErrorState, Field, GlassPanel, PageHeader, ToneBadge, type Tone } from "@/components/ui-kit";
 import { AdminNotice } from "@/components/layout/admin-only";
+import { BuyCreditsBadge } from "@/components/billing/buy-credits-badge";
 import { useAdminLocked } from "@/hooks/use-access";
 import { useCanApprove, useOfferingSearch } from "@/hooks/use-creative";
 import { useBestTimes, usePublishAccounts } from "@/hooks/use-publishing";
@@ -414,9 +415,7 @@ function AgentCard({ agent: a, plan, onEdit, onChange }: { agent: AutopilotAgent
               <p className="mt-1 text-xs text-muted-foreground">
                 The last draft was skipped.{" "}
                 {latest.data.trace?.skip === "credits" ? (
-                  <>
-                    Your AI credits are low. <Link href={`/${orgSlug}/settings/billing`} className="font-medium text-primary hover:underline">Buy credits</Link> and it runs again on its next schedule.
-                  </>
+                  <BuyCreditsBadge inline message="Your AI credits ran out. Buy AI credits and it runs again on its next schedule." />
                 ) : latest.data?.trace?.skip === "ad_ceiling" ? (
                   "Its ads reached this month's ad ceiling. It makes paid ads again next month, or sooner if you raise the ceiling in Settings."
                 ) : latest.data?.trace?.skip === "ad_funds" ? (

@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { MultiSelectCombobox, SearchableCombobox } from "@bengo-hub/shared-ui-lib/combobox";
@@ -105,6 +106,15 @@ export function TemplateFillDialog({
                 <MultiSelectCombobox options={platformOptions} values={platforms} onChange={setPlatforms} placeholder="Choose the platforms" />
               ) : (
                 <Input value={values[f] ?? ""} onChange={(e) => set(f, e.target.value)} aria-label={fieldLabel(f)} />
+              )}
+              {f === "platforms" && !accounts.isLoading && platformOptions.length === 0 && (
+                <p className="text-xs text-amber-700 dark:text-amber-400">
+                  No social account is connected yet, so type the platforms here.{" "}
+                  <Link href={`/${orgSlug}/settings/integrations`} className="font-medium underline underline-offset-2">
+                    Connect one in Settings, Integrations
+                  </Link>{" "}
+                  to choose from your own accounts.
+                </p>
               )}
             </div>
           ))}
