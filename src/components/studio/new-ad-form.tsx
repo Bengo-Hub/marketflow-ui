@@ -24,17 +24,9 @@ import { kes } from "@/lib/api/billing";
 import { CreativePlanStep } from "@/components/studio/creative-plan-step";
 import type { BriefPlan } from "@/lib/studio/creative-plan";
 import { rememberBriefPrompt } from "@/lib/studio/prompt-prefill";
-import { adNameFor, audiencesFor, fullOfferingName, matchOffering, searchTerms } from "@/lib/studio/offering-match";
+import { adNameFor, audiencesFor, fullOfferingName, matchOffering, offeringOption, searchTerms } from "@/lib/studio/offering-match";
 
-function optionOf(o: Offering): ComboboxOption {
-  const promo = o.type === "PROMOTION";
-  return {
-    value: `${o.source}:${o.source_id}`,
-    label: o.name,
-    hint: promo ? "Promotion" : o.price != null ? kes(o.price) : o.sku,
-    description: promo && o.ends_at ? `Ends ${new Date(o.ends_at).toLocaleDateString("en-KE", { dateStyle: "medium" })}` : o.description,
-  };
-}
+const optionOf = (o: Offering): ComboboxOption => offeringOption(o);
 
 /** The brief keeps a snapshot of the offering; inventory, pos or the website stay its owner. */
 function snapshot(o: Offering): Record<string, unknown> {

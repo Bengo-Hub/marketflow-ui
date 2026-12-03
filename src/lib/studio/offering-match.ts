@@ -1,4 +1,5 @@
 import type { Offering } from "@/lib/api/creative";
+import { kes } from "@/lib/api/billing";
 
 /**
  * Finds the catalogue item an owner means when they describe an ad in their own words
@@ -250,4 +251,31 @@ export function audiencesFor(audiences: string[], offering: { name?: unknown; de
     .filter((s) => s.score > 0)
     .sort((x, y) => y.score - x.score || x.i - y.i)
     .map((s) => s.a);
+}
+
+/**
+ * The one way a catalogue item is shown in an offering picker (the Studio's ad form and the
+ * marketing team's template dialog): the name, the price or "Promotion" as the hint, and the
+ * description or end date as the second line. The value is "source:source_id".
+ */
+export function offeringOption(o: Offering): { value: string; label: string; hint?: string; description?: string } {
+  const promo = o.type === "PROMOTION";
+  return {
+    value: offeringKey(o),
+    label: o.name,
+    hint: promo ? "Promotion" : o.price != null ? kes(o.price) : o.sku,
+    description: promo && o.ends_at ? `Ends ${new Date(o.ends_at).toLocaleDateString("en-KE", { dateStyle: "medium" })}` : o.description,
+  };
+}
+
+/** The picker value of a catalogue item. */
+export function offeringKey(o: Offering): string {
+  return `${o.source}:${o.source_id}`;
+}
+
+/** A catalogue item as the words a request carries: "Name (KES 8,000): description". */
+export function offeringText(o: Offering): string {
+  const price = o.type !== "PROMOTION" && o.price != null ? ` (${kes(o.price)})` : "";
+  const desc = (o.description ?? "").replace(/\s+/g, " ").trim();
+  return desc ? `${o.name}${price}: ${desc.length > 240 ? `${desc.slice(0, 240).replace(/\s+\S*$/, "")}...` : desc}` : `${o.name}${price}`;
 }

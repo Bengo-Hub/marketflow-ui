@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
@@ -13,6 +13,9 @@ import { Label } from "@/components/ui/label";
 import { usePublishAccounts } from "@/hooks/use-publishing";
 import { useTenantCurrency } from "@/hooks/use-tenant-profile";
 import { marketingOsApi, type Template } from "@/lib/api/marketing-os";
+import { creativeApi, type Offering } from "@/lib/api/creative";
+import { useOfferingSearch } from "@/hooks/use-creative";
+import { offeringKey, offeringOption, offeringText } from "@/lib/studio/offering-match";
 import { PLATFORM_LABEL } from "@/lib/api/publishing";
 import { formatMoneyText } from "@/lib/money";
 import { fieldLabel, fillTemplate, isMoneyField, templateFields } from "@/lib/templates/fill";
@@ -75,7 +78,20 @@ export function TemplateFillDialog({
 
   // An offer reads "Name: description"; the list and the chosen value show the name, the
   // description stays as the option's second line (and the request still carries the whole text).
-  const offerOptions = (ctx.data?.offers ?? []).filter(Boolean).map((o) => ({ value: o, label: offerName(o), description: offerDetail(o) }));
+  // The offering choices are the live catalogue, the same list and search as the Studio's ad form
+  // (owner, 2026-12-03: the brand context's offers were a stale copy and missed the kids courses).
+  // The brand context's offers are kept as a fallback when the catalogue cannot be read.
+  const catalogue = useOfferingSearch(!!template && wantsOffering ? "" : null);
+  // Items found by typing (remote search), kept so a picked one becomes its words.
+  const known = useRef(new Map<string, Offering>());
+  const offerOptions = catalogue.isError || (catalogue.isSuccess && (catalogue.data ?? []).length === 0)
+    ? (ctx.data?.offers ?? []).filter(Boolean).map((o) => ({ value: o, label: offerName(o), description: offerDetail(o) }))
+    : (catalogue.data ?? []).map(offeringOption);
+  // The request carries the item's words; a typed or fallback value is used as written.
+  const offeringValue = (v: string) => {
+    const o = (catalogue.data ?? []).find((x) => offeringKey(x) === v) ?? known.current.get(v);
+    return o ? offeringText(o) : v;
+  };
   const platformOptions = [...new Set((accounts.data ?? []).filter((a) => a.enabled && !a.needs_reconnect).map((a) => a.platform))].map(
     (p) => ({ value: PLATFORM_LABEL[p] ?? p, label: PLATFORM_LABEL[p] ?? p }),
   );
@@ -110,12 +126,18 @@ export function TemplateFillDialog({
           {fields.map((f) => (
             <div key={f} className="min-w-0 space-y-1.5" title={f === "offering" ? values.offering : undefined}>
               <Label>{fieldLabel(f)}</Label>
-              {f === "offering" && offerOptions.length > 0 ? (
+              {f === "offering" && (offerOptions.length > 0 || catalogue.isLoading) ? (
                 <SearchableCombobox
                   options={offerOptions}
                   value={values.offering ?? ""}
                   valueLabel={values.offering ? offerName(values.offering) : undefined}
-                  onChange={(v: string) => set("offering", v)}
+                  loading={catalogue.isLoading}
+                  onChange={(v: string) => set("offering", offeringValue(v))}
+                  onRemoteSearch={async (q: string) => {
+                    const found = await creativeApi.offerings(q).catch(() => [] as Offering[]);
+                    for (const o of found) known.current.set(offeringKey(o), o);
+                    return found.map(offeringOption);
+                  }}
                   onCreate={(text: string) => {
                     set("offering", text);
                     return { value: text, label: text };

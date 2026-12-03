@@ -49,10 +49,12 @@ export function useBrief(id: string) {
   });
 }
 
-export function useOfferingSearch(q: string) {
+/** The catalogue (inventory, pos and website offerings); null leaves the query off. */
+export function useOfferingSearch(q: string | null) {
   return useQuery({
     queryKey: ["creative-offerings", q],
-    queryFn: () => creativeApi.offerings(q),
+    queryFn: () => creativeApi.offerings(q ?? ""),
+    enabled: q !== null,
     staleTime: 60_000,
     retry: false,
   });
