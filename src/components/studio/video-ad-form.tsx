@@ -12,11 +12,11 @@ import { BuyCreditsBadge, useAiCreditsOut } from "@/components/billing/buy-credi
 import { BrandImagesRequired } from "@/components/media/brand-images-required";
 import { FacePicker } from "@/components/studio/face-picker";
 import { TacticsRemixFields, type TacticsRemixValue } from "@/components/studio/tactics-remix-fields";
+import { AssetPicker, useAssetPicker } from "@/components/studio/asset-picker";
 import { UploadedVideoPicker } from "@/components/studio/uploaded-video-picker";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
 import { CapsuleTabs, Field, GlassPanel } from "@/components/ui-kit";
 import { useAdTemplates, useCreateVideoAd, useVoices } from "@/hooks/use-video-ads";
 import { FORMATS, type CreativeBrief, type PosterFormat } from "@/lib/api/creative";
@@ -25,15 +25,6 @@ import { DELIVERIES, VIDEO_KIND_FEATURE, VIDEO_KINDS, templateKind, templatesFor
 const LENGTHS = [15, 30, 45, 60] as const;
 const MAX_PHOTOS = 8;
 const MAX_CLIPS = 4;
-
-/** Links typed one per line, kept only when they are http(s). */
-function links(text: string, max: number) {
-  return text
-    .split(/\s+/)
-    .map((s) => s.trim())
-    .filter((s) => /^https?:\/\//.test(s))
-    .slice(0, max);
-}
 
 /**
  * Starts a video ad: the script is written first (1 credit) and waits for the owner's
@@ -45,7 +36,8 @@ export function VideoAdForm({ brief }: { brief: CreativeBrief }) {
   const adTemplates = useAdTemplates();
   const [approach, setApproach] = useState("");
   const [moves, setMoves] = useState<TacticsRemixValue>({ tactics: [] });
-  const offerPhotos = (brief.offering?.photo_urls ?? []).filter((u) => /^https?:\/\//.test(u));
+  // Pictures are gathered and the best few ticked for the owner (asset-picker.tsx): no links to paste.
+  const pictures = useAssetPicker(brief.id, MAX_PHOTOS, MAX_CLIPS);
   // What the owner's words in the Studio box already said for this brief (prompt-prefill.ts).
   const [prefill] = useState(() => briefPromptPrefill(brief.id));
   const [kind, setKind] = useState<VideoKind>(prefill.presenter ? "presenter" : "template");
@@ -59,12 +51,11 @@ export function VideoAdForm({ brief }: { brief: CreativeBrief }) {
   const [voice, setVoice] = useState("");
   const [actor, setActor] = useState(prefill.actor ?? "");
   const [face, setFace] = useState("");
-  const [photos, setPhotos] = useState(offerPhotos.join("\n"));
-  const [clips, setClips] = useState("");
+  const [uploadedClips, setUploadedClips] = useState<string[]>([]);
   const [music, setMusic] = useState("");
   const [musicLicensed, setMusicLicensed] = useState(false);
-  const photoList = links(photos, MAX_PHOTOS);
-  const clipList = links(clips, MAX_CLIPS);
+  const photoList = pictures.photoUrls;
+  const clipList = [...new Set([...uploadedClips, ...pictures.clipUrls])].slice(0, MAX_CLIPS);
   // The business's brand pictures join every video ad on the server (creative.CreateVideoAd), so
   // an offering without photos can still be made from them (owner test 2026-12-03).
   const { orgSlug } = useParams<{ orgSlug: string }>();
@@ -172,19 +163,18 @@ export function VideoAdForm({ brief }: { brief: CreativeBrief }) {
           </Field>
         )}
         {presenter && <FacePicker value={face} onChange={setFace} />}
-        <Field label="Your photos" htmlFor="va-photos" hint={`Links, one per line, up to ${MAX_PHOTOS}. Product scenes always show your own photos.`}>
-          <Textarea id="va-photos" rows={3} value={photos} onChange={(e) => setPhotos(e.target.value)} />
-        </Field>
-        <Field label="Your clips" htmlFor="va-clips" hint={`Optional. Video links, one per line, up to ${MAX_CLIPS}.`}>
-          <div className="space-y-2">
-            <Textarea id="va-clips" rows={2} value={clips} onChange={(e) => setClips(e.target.value)} />
-            <UploadedVideoPicker
-              use="scene"
-              picked={(v) => clipList.includes(v.url)}
-              onPick={(v) => clipList.length < MAX_CLIPS && setClips((c) => (c.trim() ? `${c.trim()}\n${v.url}` : v.url))}
-            />
-          </div>
-        </Field>
+        <AssetPicker briefId={brief.id} state={pictures} label="Your pictures" />
+        <UploadedVideoPicker
+          use="scene"
+          label="Optional: add your own video clips"
+          picked={(v) => clipList.includes(v.url)}
+          onPick={(v) => clipList.length < MAX_CLIPS && setUploadedClips((c) => [...c, v.url])}
+        />
+        {uploadedClips.length > 0 && (
+          <Button type="button" variant="ghost" size="sm" onClick={() => setUploadedClips([])}>
+            Remove the {uploadedClips.length} clip{uploadedClips.length === 1 ? "" : "s"} you added
+          </Button>
+        )}
         <Field
           label="Music"
           htmlFor="va-music"
@@ -204,12 +194,13 @@ export function VideoAdForm({ brief }: { brief: CreativeBrief }) {
         </p>
         <BrandImagesRequired error={create.error} />
         {credits.out && <BuyCreditsBadge />}
-        {photoList.length + clipList.length === 0 && brandCount > 0 && (
-          <p className="text-sm text-muted-foreground">No photos for this offering yet: your {brandCount} brand pictures are used.</p>
+        {photoList.length + clipList.length === 0 && brandCount > 0 && !pictures.loading && (
+          <p className="text-sm text-muted-foreground">No pictures ticked: your {brandCount} brand pictures are used.</p>
         )}
-        {noPictures && !brandImages.isLoading && (
+        {pictures.loading && <p className="text-sm text-muted-foreground">Gathering your pictures...</p>}
+        {noPictures && !brandImages.isLoading && !pictures.loading && (
           <p className="text-sm text-amber-700 dark:text-amber-400">
-            Add at least one photo or clip above, or add pictures in{" "}
+            Tick at least one picture above, upload one from your phone, or add pictures in{" "}
             <a className="underline" href={`/${orgSlug}/settings/marketing-context`}>Brand images</a>, to write the script.
           </p>
         )}
@@ -218,7 +209,7 @@ export function VideoAdForm({ brief }: { brief: CreativeBrief }) {
           <Button
             type="submit"
             className="w-full"
-            disabled={create.isPending || noPictures || musicBlocked || credits.out}
+            disabled={create.isPending || pictures.loading || noPictures || musicBlocked || credits.out}
           >
             {create.isPending ? "Starting..." : "Write the script"}
           </Button>

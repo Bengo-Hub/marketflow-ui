@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { Check } from "lucide-react";
 import { BuyCreditsBadge } from "@/components/billing/buy-credits-badge";
+import { AssetPicker, useAssetPicker } from "@/components/studio/asset-picker";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -35,7 +35,8 @@ function defaults(brief: CreativeBrief) {
 
 export function PosterForm({ brief, base, onStarted }: { brief: CreativeBrief; base: CreativeVersion | null; onStarted: () => void }) {
   const start = base?.copy ?? defaults(brief);
-  const offerPhotos = (brief.offering?.photo_urls ?? []).filter((u) => /^https?:\/\//.test(u));
+  // Pictures are gathered and the best few ticked for the owner (asset-picker.tsx).
+  const pictures = useAssetPicker(brief.id, MAX_PHOTOS);
   const [prompt, setPrompt] = useState(start.prompt ?? "");
   const [format, setFormat] = useState<PosterFormat>(base?.format ?? readSeed(brief.metadata)?.format ?? "1080x1350");
   const [tier, setTier] = useState<Tier>(base?.tier ?? "standard");
@@ -43,16 +44,13 @@ export function PosterForm({ brief, base, onStarted }: { brief: CreativeBrief; b
   const [subline, setSubline] = useState(start.subline ?? "");
   const [price, setPrice] = useState(start.price ?? "");
   const [cta, setCta] = useState(start.cta ?? "");
-  const [photos, setPhotos] = useState<string[]>(offerPhotos.slice(0, MAX_PHOTOS));
+  const photos = pictures.photoUrls;
   const quote = useCreativeQuote(brief.tenant_id, tier);
   const make = useMakePoster(brief.id);
 
   const q = quote.data;
   const short = q && !q.enough;
   const valid = prompt.trim().length > 0 && prompt.length <= 2000;
-
-  const toggle = (u: string) =>
-    setPhotos((p) => (p.includes(u) ? p.filter((x) => x !== u) : p.length < MAX_PHOTOS ? [...p, u] : p));
 
   const submit = () =>
     make.mutate(
@@ -77,33 +75,7 @@ export function PosterForm({ brief, base, onStarted }: { brief: CreativeBrief; b
           <Textarea id="pf-prompt" rows={4} value={prompt} maxLength={2000} onChange={(e) => setPrompt(e.target.value)} />
         </Field>
 
-        {offerPhotos.length > 0 && (
-          <Field label="Your photos" hint={`Up to ${MAX_PHOTOS}. The poster is built around them.`}>
-            <div className="grid grid-cols-4 gap-2">
-              {offerPhotos.map((u) => {
-                const on = photos.includes(u);
-                return (
-                  <button
-                    key={u}
-                    type="button"
-                    aria-pressed={on}
-                    aria-label={on ? "Don't use this photo" : "Use this photo"}
-                    onClick={() => toggle(u)}
-                    className={cn("relative aspect-square overflow-hidden rounded-xl border-2 transition", on ? "border-primary" : "border-transparent opacity-60 hover:opacity-100")}
-                  >
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={u} alt="" className="size-full object-cover" loading="lazy" />
-                    {on && (
-                      <span className="absolute right-1 top-1 flex size-5 items-center justify-center rounded-full bg-primary text-primary-foreground">
-                        <Check className="size-3" />
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-          </Field>
-        )}
+        <AssetPicker briefId={brief.id} state={pictures} label="Your pictures" />
 
         <Field label="Size">
           <CapsuleTabs label="Poster size" value={format} onChange={setFormat} options={FORMATS.map((f) => ({ value: f.value, label: f.label }))} />
@@ -164,7 +136,7 @@ export function PosterForm({ brief, base, onStarted }: { brief: CreativeBrief; b
               Cancel
             </Button>
           )}
-          <Button className="flex-1" disabled={!valid || make.isPending || !!short} onClick={submit}>
+          <Button className="flex-1" disabled={!valid || make.isPending || pictures.loading || !!short} onClick={submit}>
             {make.isPending ? "Starting..." : "Make poster"}
           </Button>
         </div>

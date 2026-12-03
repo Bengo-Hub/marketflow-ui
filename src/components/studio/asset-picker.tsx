@@ -1,0 +1,229 @@
+"use client";
+
+import { useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Check, Globe, Smartphone } from "lucide-react";
+import { toast } from "sonner";
+import { BrandImagesPanel } from "@/components/media/brand-images-panel";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Textarea } from "@/components/ui/textarea";
+import { Field } from "@/components/ui-kit";
+import {
+  assetCandidatesApi,
+  candidateId,
+  initialSelection,
+  linksFrom,
+  selectedPhotoUrls,
+  SOURCE_LABELS,
+  toggleSelection,
+  type AssetCandidates,
+} from "@/lib/api/asset-candidates";
+import { apiErrorMessage } from "@/lib/api/errors";
+import { cn } from "@/lib/utils";
+
+export const assetCandidatesKey = (briefId: string) => ["creative-asset-candidates", briefId] as const;
+
+/**
+ * The picture picker's state for one form: the gathered candidates, which are ticked (the best few
+ * at first, so a business with a website, product photos or brand pictures needs no picture step),
+ * and the links added by hand.
+ */
+export function useAssetPicker(briefId: string, max: number, maxClips = 0) {
+  const list = useQuery({
+    queryKey: assetCandidatesKey(briefId),
+    queryFn: () => assetCandidatesApi.list(briefId),
+    staleTime: 5 * 60_000,
+    // Brand picture links expire after some minutes; the list is read again before they do.
+    refetchInterval: 10 * 60_000,
+  });
+  const [chosen, setChosen] = useState<string[] | null>(null);
+  const [links, setLinks] = useState("");
+  const [clipLinks, setClipLinks] = useState("");
+  const selected = chosen ?? initialSelection(list.data, max);
+  return {
+    list,
+    max,
+    maxClips,
+    selected,
+    setSelected: (ids: string[]) => setChosen(ids),
+    links,
+    setLinks,
+    clipLinks,
+    setClipLinks,
+    /** True until the first list arrives (or fails), so a form waits for the preselected pictures. */
+    loading: list.isLoading,
+    photoUrls: selectedPhotoUrls(list.data, selected, links, max),
+    clipUrls: linksFrom(clipLinks, maxClips),
+  };
+}
+
+export type AssetPickerState = ReturnType<typeof useAssetPicker>;
+
+/**
+ * One gallery for a poster's or video's pictures, filled for the owner: the offering's photos,
+ * its page, the website and the brand pictures, ticked best first. "Find more pictures" reads the
+ * website once more; "Upload from phone" adds brand pictures; links are an advanced option only.
+ */
+export function AssetPicker({ briefId, state, label = "Pictures" }: { briefId: string; state: AssetPickerState; label?: string }) {
+  const qc = useQueryClient();
+  const [uploading, setUploading] = useState(false);
+  const data = state.list.data;
+  const candidates = data?.candidates ?? [];
+
+  // Pictures the owner just added are ticked, as far as there is room.
+  const tickNew = (before: AssetCandidates | undefined, after: AssetCandidates, onlyWhenEmpty: boolean) => {
+    if (onlyWhenEmpty && state.selected.length > 0) return;
+    const known = new Set((before?.candidates ?? []).map(candidateId));
+    let next = state.selected;
+    for (const c of after.candidates) {
+      const id = candidateId(c);
+      if (!known.has(id) && !next.includes(id)) next = toggleSelection(next, id, state.max);
+    }
+    if (next.length === 0) next = initialSelection(after, state.max);
+    if (next !== state.selected) state.setSelected(next);
+  };
+
+  const findMore = useMutation({
+    mutationFn: () => assetCandidatesApi.findMore(briefId),
+    onSuccess: (r) => {
+      const before = qc.getQueryData<AssetCandidates>(assetCandidatesKey(briefId));
+      qc.setQueryData(assetCandidatesKey(briefId), r);
+      tickNew(before, r, true);
+      const n = r.found ?? 0;
+      if (n > 0) toast.success(`Found ${n} new picture${n === 1 ? "" : "s"}.`);
+      else toast.info(r.notes?.at(-1) ?? "No new pictures were found.");
+    },
+    onError: (e) => toast.error(apiErrorMessage(e, "Pictures could not be fetched just now.")),
+  });
+
+  const closeUpload = async () => {
+    setUploading(false);
+    const before = qc.getQueryData<AssetCandidates>(assetCandidatesKey(briefId));
+    const r = await qc.fetchQuery({ queryKey: assetCandidatesKey(briefId), queryFn: () => assetCandidatesApi.list(briefId), staleTime: 0 });
+    tickNew(before, r, false);
+  };
+
+  return (
+    <Field
+      label={label}
+      hint={`We gathered these from your product, your website and your brand pictures. Tap a picture to add or remove it, up to ${state.max}.`}
+    >
+      <div className="space-y-3">
+        {state.list.isLoading ? (
+          <div className="grid grid-cols-3 gap-2 sm:grid-cols-4" aria-label="Gathering your pictures">
+            {Array.from({ length: 4 }, (_, i) => (
+              <Skeleton key={i} className="aspect-square rounded-xl" />
+            ))}
+          </div>
+        ) : candidates.length > 0 ? (
+          <div className="grid grid-cols-3 gap-2 sm:grid-cols-4" role="group" aria-label="Pictures to use">
+            {candidates.map((c) => {
+              const id = candidateId(c);
+              const on = state.selected.includes(id);
+              const full = !on && state.selected.length >= state.max;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  aria-pressed={on}
+                  aria-label={`${on ? "Don't use" : "Use"} this picture (${c.from || SOURCE_LABELS[c.source]})`}
+                  disabled={full}
+                  onClick={() => state.setSelected(toggleSelection(state.selected, id, state.max))}
+                  className={cn(
+                    "relative aspect-square overflow-hidden rounded-xl border-2 transition",
+                    on ? "border-primary" : "border-transparent opacity-60 hover:opacity-100",
+                    full && "cursor-not-allowed hover:opacity-60",
+                  )}
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={c.url} alt="" className="size-full object-cover" loading="lazy" />
+                  <span className="absolute inset-x-0 bottom-0 truncate bg-black/55 px-1.5 py-0.5 text-left text-[10px] text-white">
+                    {SOURCE_LABELS[c.source]}
+                  </span>
+                  {on && (
+                    <span className="absolute right-1 top-1 flex size-5 items-center justify-center rounded-full bg-primary text-primary-foreground">
+                      <Check className="size-3" />
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        ) : (
+          <p className="rounded-xl bg-muted px-3 py-2.5 text-sm text-muted-foreground">
+            {state.list.isError
+              ? "Your pictures could not be gathered just now. Upload some from your phone, or try again."
+              : "No pictures yet. Upload some from your phone, or press Find more pictures to bring them from your website."}
+          </p>
+        )}
+
+        {(data?.notes ?? []).length > 0 && (
+          <ul className="space-y-1 text-xs text-muted-foreground">
+            {[...new Set(data?.notes)].map((n) => (
+              <li key={n}>{n}</li>
+            ))}
+          </ul>
+        )}
+
+        <p className="text-xs text-muted-foreground" aria-live="polite">
+          {state.selected.length} of {state.max} chosen
+        </p>
+
+        <div className="flex flex-wrap gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={findMore.isPending || (!!data && !data.can_find_more)}
+            title={data && !data.can_find_more ? "Add your website or shop link in Settings first" : undefined}
+            onClick={() => findMore.mutate()}
+          >
+            <Globe className="size-4" />
+            {findMore.isPending ? "Looking..." : "Find more pictures"}
+          </Button>
+          <Button type="button" variant="outline" size="sm" onClick={() => setUploading(true)}>
+            <Smartphone className="size-4" />
+            Upload from phone
+          </Button>
+        </div>
+
+        <details className="rounded-xl border px-3 py-2 text-sm">
+          <summary className="cursor-pointer text-muted-foreground">Add by link (advanced)</summary>
+          <div className="mt-2 space-y-2">
+            <Textarea
+              aria-label="Picture links"
+              rows={2}
+              placeholder="https://... one per line"
+              value={state.links}
+              onChange={(e) => state.setLinks(e.target.value)}
+            />
+            {state.maxClips > 0 && (
+              <Textarea
+                aria-label="Video clip links"
+                rows={2}
+                placeholder={`Video clip links, one per line, up to ${state.maxClips}`}
+                value={state.clipLinks}
+                onChange={(e) => state.setClipLinks(e.target.value)}
+              />
+            )}
+          </div>
+        </details>
+      </div>
+
+      <Dialog open={uploading} onOpenChange={(o) => !o && void closeUpload()}>
+        <DialogContent size="lg">
+          <DialogHeader>
+            <DialogTitle>Upload from your phone</DialogTitle>
+            <DialogDescription>Pictures you add here are kept as your brand pictures and ticked for this ad.</DialogDescription>
+          </DialogHeader>
+          <BrandImagesPanel />
+          <Button type="button" onClick={() => void closeUpload()}>
+            Done
+          </Button>
+        </DialogContent>
+      </Dialog>
+    </Field>
+  );
+}
