@@ -60,7 +60,19 @@ export function useSchedulePost() {
   return useMutation({
     mutationFn: (d: ScheduleInput) => publishingApi.schedule(d),
     onSuccess: (jobs, d) => {
-      toast.success(d.scheduled_at || d.best_time ? `Scheduled for ${jobs.length} account${jobs.length === 1 ? "" : "s"}` : "Posting now. It shows on the calendar.");
+      // A video already on the YouTube channel is never posted twice (one video once): the API
+      // answers with the existing post, so it is named here instead of counted as scheduled.
+      const already = jobs.filter((j) => j.platform === "youtube" && j.status === "published");
+      const queued = jobs.length - already.length;
+      if (queued > 0) {
+        toast.success(d.scheduled_at || d.best_time ? `Scheduled for ${queued} account${queued === 1 ? "" : "s"}` : "Posting now. It shows on the calendar.");
+      }
+      for (const j of already) {
+        toast.info("This video is already on your YouTube channel, so it was not posted again.", {
+          action: j.permalink ? { label: "Open", onClick: () => window.open(j.permalink, "_blank", "noopener") } : undefined,
+          duration: 10_000,
+        });
+      }
       void qc.invalidateQueries({ queryKey: ["publish-jobs"] });
     },
     // The dialog shows the reason inline (preflight problems are long), so no toast here.
