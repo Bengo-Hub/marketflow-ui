@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
+import { useMutation } from "@tanstack/react-query";
 import { BuyCreditsBadge } from "@/components/billing/buy-credits-badge";
 import { toast } from "sonner";
 import { SafeMarkdown } from "@/components/safe-markdown";
@@ -12,6 +13,15 @@ import { Textarea } from "@/components/ui/textarea";
 import { BrandMark } from "@/components/landing/brand-mark";
 import { ConfirmDialog, PageHeader, ToneBadge } from "@/components/ui-kit";
 import { useTenantProfile } from "@/hooks/use-tenant-profile";
+import { BrandImagesRequired } from "@/components/media/brand-images-required";
+import { isBrandImagesRequired } from "@/lib/api/brand-images";
+import { useCreateBrief } from "@/hooks/use-creative";
+import { marketingOsApi, type AskResponse } from "@/lib/api/marketing-os";
+import { isCreditsExhausted } from "@/lib/api/credits-exhausted";
+import { apiErrorMessage } from "@/lib/api/errors";
+import { studioHref } from "@/lib/studio/handoff";
+import { postSeed, posterSeedFromPost, splitNeeds } from "@/lib/studio/post-seed";
+import { teamHandoff } from "@/lib/studio/team-handoff";
 import { ChatError, INTENT_LABEL, MAX_QUESTION, clearSession, deleteTurn, phaseFor, rateTurn, teamChat, type ChatMeta } from "@/lib/api/chat";
 
 interface Message {
@@ -29,6 +39,91 @@ interface Message {
   rating?: "up" | "down";
   /** What the marketing team is doing on this turn ("Reading your request"), while it works. */
   progress?: string;
+  /** The team's answer, for its Studio hand-offs. */
+  result?: AskResponse;
+}
+
+/**
+ * The chat's way into the Studio (item 38): the same hand-offs as the Marketing team page, each
+ * landing on the brief with the right tab open and the steps shown. Nothing is posted here.
+ */
+function StudioActions({ orgSlug, res }: { orgSlug: string; res: AskResponse }) {
+  const router = useRouter();
+  const createBrief = useCreateBrief();
+  const h = teamHandoff(res);
+  const open = (id: string, make: "poster" | "video") => {
+    toast.success("Opening in the Studio");
+    router.push(studioHref(orgSlug, id, { make, from: "chat" }));
+  };
+  const video = useMutation({
+    mutationFn: (runId: string) => marketingOsApi.makeMedia(runId),
+    onSuccess: (m) => {
+      toast.success("Opening in the Studio. The storyboard is being drawn.");
+      router.push(studioHref(orgSlug, m.studio_path, { make: "video", from: "chat" }));
+    },
+  });
+  const drafts = useMutation({
+    mutationFn: async () => {
+      const ids: string[] = [];
+      for (const p of h.posts) {
+        const seed = postSeed(p);
+        if (!seed) continue;
+        const hook = typeof p.hook === "string" ? p.hook : "";
+        const b = await createBrief.mutateAsync({
+          title: (splitNeeds(hook).body || seed.caption.split("
+")[0]).slice(0, 120) || "Post from the marketing team",
+          objective: "awareness",
+          metadata: { post_seed: seed, poster_seed: posterSeedFromPost(seed, hook) },
+        });
+        ids.push(b.id);
+      }
+      return ids;
+    },
+    onSuccess: (ids) => {
+      if (ids.length === 0) return;
+      if (ids.length > 1) toast.info(`${ids.length} posts are drafts in the Studio. This is the first; the others are in the Studio list.`);
+      open(ids[0], "poster");
+    },
+  });
+  if (!h.videoRunId && !h.poster && h.posts.length === 0) return null;
+  const err = video.error ?? drafts.error;
+  return (
+    <div className="mt-2 space-y-2">
+      <div className="flex flex-wrap gap-2">
+        {h.videoRunId && (
+          <Button size="sm" disabled={video.isPending} onClick={() => video.mutate(h.videoRunId!)}>
+            {video.isPending ? "Opening..." : "Make the video in the Studio"}
+          </Button>
+        )}
+        {h.poster && (
+          <Button
+            size="sm"
+            variant={h.videoRunId ? "outline" : "default"}
+            disabled={createBrief.isPending}
+            onClick={() =>
+              createBrief.mutate(
+                { title: h.poster!.headline || "Poster from the marketing team", objective: "awareness", metadata: { poster_seed: h.poster } },
+                { onSuccess: (b) => open(b.id, "poster") },
+              )
+            }
+          >
+            Make this poster in the Studio
+          </Button>
+        )}
+        {h.posts.length > 0 && (
+          <Button size="sm" variant={h.videoRunId || h.poster ? "outline" : "default"} disabled={drafts.isPending} onClick={() => drafts.mutate()}>
+            {drafts.isPending ? "Making drafts..." : "Schedule these posts"}
+          </Button>
+        )}
+      </div>
+      {/* No dead ends: credits and pictures each say what to do. */}
+      {isCreditsExhausted(err) && <BuyCreditsBadge inline message="Making the video needs AI credits." />}
+      <BrandImagesRequired error={video.error} />
+      {err && !isCreditsExhausted(err) && !isBrandImagesRequired(err) && (
+        <p className="text-xs text-destructive">{apiErrorMessage(err, "Could not open it in the Studio")}</p>
+      )}
+    </div>
+  );
 }
 
 const FLP_PROMPTS = [
@@ -44,7 +139,19 @@ const GENERIC_PROMPTS = [
   "Write a follow-up message for a customer who went quiet",
 ];
 
-function Answer({ m, onRetry, onDelete, onRate }: { m: Message; onRetry: () => void; onDelete: () => void; onRate: (helpful: boolean) => void }) {
+function Answer({
+  m,
+  orgSlug,
+  onRetry,
+  onDelete,
+  onRate,
+}: {
+  m: Message;
+  orgSlug: string;
+  onRetry: () => void;
+  onDelete: () => void;
+  onRate: (helpful: boolean) => void;
+}) {
   const [copied, setCopied] = useState(false);
   const copy = () => {
     void navigator.clipboard.writeText(m.content);
@@ -72,6 +179,7 @@ function Answer({ m, onRetry, onDelete, onRate }: { m: Message; onRetry: () => v
             <div className="prose prose-sm max-w-none leading-relaxed dark:prose-invert [&_a]:text-primary [&_p]:my-1.5 [&_pre]:rounded-lg [&_pre]:bg-muted">
               <SafeMarkdown>{m.content}</SafeMarkdown>
               {!m.streaming && <ReviewNotes notes={m.reviewNotes} />}
+              {!m.streaming && m.result && <StudioActions orgSlug={orgSlug} res={m.result} />}
             </div>
           ) : (
             <p className="text-muted-foreground" aria-live="polite">{m.progress ?? phaseFor(m.meta?.intent)}...</p>
@@ -156,6 +264,7 @@ export default function ChatPage() {
           onProgress: (progress) => patch(aid, { progress }),
           onText: (content) => patch(aid, { content }),
           onReview: (reviewNotes) => patch(aid, { reviewNotes }),
+          onResult: (result) => patch(aid, { result }),
         },
         controller.signal,
       );
@@ -263,7 +372,7 @@ export default function ChatPage() {
                   <p className="max-w-[80%] whitespace-pre-wrap rounded-2xl rounded-tr-md bg-primary px-4 py-2.5 text-sm text-primary-foreground">{m.content}</p>
                 </div>
               ) : (
-                <Answer key={m.id} m={m} onRetry={() => retry(m.id)} onDelete={() => remove(m.id)} onRate={(helpful) => rate(m.id, helpful)} />
+                <Answer key={m.id} m={m} orgSlug={orgSlug} onRetry={() => retry(m.id)} onDelete={() => remove(m.id)} onRate={(helpful) => rate(m.id, helpful)} />
               ),
             )
           )}

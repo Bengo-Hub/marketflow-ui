@@ -40,7 +40,7 @@ describe("autopilot dashboard", () => {
   it("says what a pending draft waits for and links it to the Studio", () => {
     expect(draftStep({ status: "script_ready" })).toBe("Script to review");
     expect(draftStep({ status: "ready" })).toBe("Ready to approve and post");
-    expect(draftHref("acme", { brief_id: "b-1" })).toBe("/acme/studio/b-1");
+    expect(draftHref("acme", { brief_id: "b-1" })).toBe("/acme/studio/b-1?from=autopilot");
   });
 
   it("treats a week with no ads, credits, spend or leads as empty", () => {

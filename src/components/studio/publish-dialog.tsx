@@ -23,6 +23,7 @@ import { studioExtrasApi, type PostPlanExtras, type YouTubePostOptions } from "@
 
 const bestFmt = new Intl.DateTimeFormat(undefined, { weekday: "short", hour: "2-digit", minute: "2-digit" });
 import { reconnectToDeleteHint } from "@/lib/studio/delete-from-platform";
+import { mergeCaption } from "@/lib/studio/post-seed";
 
 /** The local date and time a datetime-local input shows, for a Date. */
 export function toLocalInput(d: Date) {
@@ -41,6 +42,8 @@ export function PublishDialog({
   assetId,
   versionId,
   defaultCaption,
+  seedCaption,
+  photo = false,
   videoSeconds = 0,
 }: {
   open: boolean;
@@ -49,13 +52,17 @@ export function PublishDialog({
   versionId: string;
   /** The ad's own words, shown until the server's caption (contacts, lead page link) loads. */
   defaultCaption?: string;
+  /** A team post's own caption (metadata.post_seed): it leads, followed by the plan's contact lines. */
+  seedCaption?: string;
+  /** An approved poster: it posts as a picture to Facebook and Instagram; YouTube and TikTok take videos only. */
+  photo?: boolean;
   /** The video's length, checked against the TikTok account's limit (0 when unknown; the server checks it too). */
   videoSeconds?: number;
 }) {
   const { orgSlug } = useParams<{ orgSlug: string }>();
   const accounts = usePublishAccounts(open);
   // The 9:16 copy a vertical platform needs starts now, so "Post now" does not wait for it.
-  usePrepareVideo(assetId, open);
+  usePrepareVideo(assetId, open && !photo);
   const schedule = useSchedulePost();
   // What the post starts with (accounts, caption, AI label, best time): the same server rule the
   // WhatsApp approval shows and posts (owner, 2026-11-25). Anything the person changes wins.
@@ -63,7 +70,8 @@ export function PublishDialog({
   const [pickedByHand, setPicked] = useState<string[] | null>(null);
   const picked = useMemo(() => pickedByHand ?? presetAccounts(preset.data), [pickedByHand, preset.data]);
   const [edited, setCaption] = useState<string | null>(null);
-  const caption = edited ?? preset.data?.caption ?? defaultCaption ?? "";
+  const planned = preset.data?.caption ?? defaultCaption;
+  const caption = edited ?? (seedCaption ? mergeCaption(seedCaption, planned) : planned ?? "");
   const profile = useTenantProfile();
   const [aiTick, setAITick] = useState<boolean | null>(null);
   const ai = aiTick ?? preset.data?.ai_generated ?? aiLabelOn(profile.data?.metadata);
@@ -168,7 +176,7 @@ export function PublishDialog({
       {/* Wide on a desktop so the destinations sit two to a row; full width (less the gutter) on a phone. */}
       <DialogContent className="sm:max-w-2xl lg:max-w-3xl">
         <DialogHeader>
-          <DialogTitle>Post this video</DialogTitle>
+          <DialogTitle>{photo ? "Post this poster" : "Post this video"}</DialogTitle>
           <DialogDescription>It goes to your own pages and channels.</DialogDescription>
         </DialogHeader>
 
@@ -190,7 +198,9 @@ export function PublishDialog({
             ))}
             <div className="grid gap-2 sm:grid-cols-2">
             {list.map((a) => {
-              const blocked = !a.enabled || a.needs_reconnect;
+              // A poster goes to Facebook and Instagram only; video platforms say so instead of hiding.
+              const videoOnly = photo && (a.platform === "youtube" || a.platform === "tiktok");
+              const blocked = !a.enabled || a.needs_reconnect || videoOnly;
               return (
                 <label
                   key={a.id}
@@ -211,8 +221,10 @@ export function PublishDialog({
                     <span className="block truncate text-sm font-medium">{a.display_name || PLATFORM_LABEL[a.platform]}</span>
                     <PlatformTag platform={a.platform} />
                   </span>
-                  {!a.enabled ? (
-                    <ToneBadge tone="neutral">Coming soon</ToneBadge>
+                  {videoOnly ? (
+                    <span className="text-xs text-muted-foreground">Videos only. Make it move to post here.</span>
+                  ) : !a.enabled ? (
+                    <ToneBadge tone="neutral">Not switched on yet</ToneBadge>
                   ) : a.needs_reconnect ? (
                     <ToneBadge tone="warning">Reconnect</ToneBadge>
                   ) : reconnectToDeleteHint(a) ? (

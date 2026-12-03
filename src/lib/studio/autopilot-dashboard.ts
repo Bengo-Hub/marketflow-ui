@@ -1,5 +1,6 @@
 import type { AgentRun, AutopilotWeek, PendingDraft } from "@/lib/api/autopilot";
 import type { Tone } from "@/components/ui-kit";
+import { studioHref } from "@/lib/studio/handoff";
 
 /** A run's status in words and its badge tone. */
 export function runStatus(run: Pick<AgentRun, "status">): { label: string; tone: Tone } {
@@ -60,7 +61,7 @@ export function draftStep(d: Pick<PendingDraft, "status">): string {
 
 /** The Studio page of a pending draft. */
 export function draftHref(orgSlug: string, d: Pick<PendingDraft, "brief_id">): string {
-  return `/${orgSlug}/studio/${d.brief_id}`;
+  return studioHref(orgSlug, d.brief_id, { from: "autopilot" });
 }
 
 /** True when the week has nothing to show yet. */

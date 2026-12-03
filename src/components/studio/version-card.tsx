@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Check, Clock, Copy, Download, Film, MoreVertical, PenLine, Repeat2, Share2, TriangleAlert, X } from "lucide-react";
+import { Check, Clock, Copy, Download, Film, MoreVertical, PenLine, Repeat2, Send, Share2, TriangleAlert, X } from "lucide-react";
 import { toast } from "sonner";
 import { useMutation } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
@@ -14,7 +14,9 @@ import { DiscardDialog } from "@/components/studio/discard-dialog";
 import { BuyCreditsBadge, useAiCreditsOut } from "@/components/billing/buy-credits-badge";
 import { DeleteVersionButton, RestoreVersionButton } from "@/components/studio/delete-version-button";
 import { useApprove, useExtend, useMotion, useRevise, useDownloadAsset } from "@/hooks/use-creative";
-import { useIsRestricted } from "@/hooks/use-access";
+import { useCanPublish, useIsRestricted } from "@/hooks/use-access";
+import { PublishDialog } from "@/components/studio/publish-dialog";
+import { adWords } from "@/lib/studio/post-caption";
 import { apiErrorMessage } from "@/lib/api/errors";
 import { creativeApi, expiresAt, IN_PROGRESS, mainAsset, posterFrame, STATUS_LABEL, type CreativeVersion, type Tier, type VersionStatus } from "@/lib/api/creative";
 import { API_URL } from "@/lib/urls";
@@ -34,7 +36,7 @@ const TONE: Record<VersionStatus, Tone> = {
 const ASPECT: Record<string, string> = { "1080x1080": "aspect-square", "1080x1350": "aspect-[4/5]", "1080x1920": "aspect-[9/16]" };
 const when = new Intl.DateTimeFormat("en-KE", { dateStyle: "medium", timeStyle: "short" });
 
-type Open = "revise" | "motion" | "share" | "discard" | null;
+type Open = "revise" | "motion" | "share" | "discard" | "post" | null;
 
 export function VersionCard({
   briefId,
@@ -42,14 +44,18 @@ export function VersionCard({
   canApprove,
   archived,
   onRemake,
+  seedCaption,
 }: {
   briefId: string;
   version: CreativeVersion;
   canApprove: boolean;
   archived: boolean;
   onRemake: () => void;
+  /** A team post's own caption (metadata.post_seed), which the publish dialog starts from. */
+  seedCaption?: string;
 }) {
   const [open, setOpen] = useState<Open>(null);
+  const canPublish = useCanPublish();
   const approve = useApprove(briefId);
   const download = useDownloadAsset();
   const extend = useExtend(briefId);
@@ -130,8 +136,18 @@ export function VersionCard({
 
         <div className="mt-auto flex flex-wrap items-center gap-2">
           {v.status === "ready" && canApprove && !archived && (
-            <Button size="sm" disabled={approve.isPending} onClick={() => approve.mutate(v.id)}>
+            // The publish dialog opens straight after approving (item 38: the journey moves on).
+            <Button
+              size="sm"
+              disabled={approve.isPending}
+              onClick={() => approve.mutate(v.id, { onSuccess: () => isPoster && canPublish && asset && setOpen("post") })}
+            >
               <Check /> Approve
+            </Button>
+          )}
+          {v.status === "approved" && isPoster && asset && canPublish && !archived && (
+            <Button size="sm" onClick={() => setOpen("post")}>
+              <Send /> Post
             </Button>
           )}
           {(v.status === "ready" || v.status === "failed") && !archived && !reviewer && (
@@ -187,6 +203,18 @@ export function VersionCard({
           )}
         </div>
       </div>
+
+      {open === "post" && asset && (
+        <PublishDialog
+          open
+          onOpenChange={(o) => !o && setOpen(null)}
+          assetId={asset.id}
+          versionId={v.id}
+          photo
+          defaultCaption={adWords(v.copy as Record<string, unknown> | undefined)}
+          seedCaption={seedCaption}
+        />
+      )}
 
       <DiscardDialog
         open={open === "discard"}

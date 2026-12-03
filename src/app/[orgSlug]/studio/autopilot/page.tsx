@@ -60,6 +60,7 @@ import { RULE_TRIGGERS, ruleTriggers } from "@/lib/autopilot-triggers";
 import { HoldCategoriesEditor } from "@/components/studio/hold-categories-editor";
 import { AutopilotActivity } from "@/components/studio/autopilot-activity";
 import { PostingPlanCard } from "@/components/studio/posting-plan-card";
+import { draftHref } from "@/lib/studio/autopilot-dashboard";
 
 const KEY = ["autopilot-agents"];
 const when = new Intl.DateTimeFormat("en-KE", { dateStyle: "medium", timeStyle: "short" });
@@ -297,7 +298,7 @@ function ScheduledPosts() {
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <ToneBadge tone={postTone[p.state] ?? "neutral"}>{postStateLabel(p.state)}</ToneBadge>
-                <Link href={`/${orgSlug}/studio/${p.brief_id}`} className={buttonVariants({ size: "sm", variant: "ghost" })}>
+                <Link href={draftHref(orgSlug, p)} className={buttonVariants({ size: "sm", variant: "ghost" })}>
                   Open
                 </Link>
                 {canCancel && isCancellable(p, now) && (

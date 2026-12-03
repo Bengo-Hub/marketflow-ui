@@ -6,6 +6,10 @@ import { useRouter } from "next/navigation";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useCreateBrief } from "@/hooks/use-creative";
 import { posterSeed } from "@/lib/studio/poster-seed";
+import { postSeed, posterSeedFromPost, splitNeeds } from "@/lib/studio/post-seed";
+import { studioHref } from "@/lib/studio/handoff";
+import { blockedAction } from "@/lib/studio/blocked-action";
+import { isCreditsExhausted } from "@/lib/api/credits-exhausted";
 import { SafeMarkdown } from "@/components/safe-markdown";
 import { ReviewNotes } from "@/components/review-notes";
 import { toast } from "sonner";
@@ -349,14 +353,6 @@ function StepOutput({ step, shortlist }: { step: TeamStep; shortlist: Set<string
   return <ReadableValue value={out} />;
 }
 
-// "[NEED: ...]" marks a fact the writer could not confirm; it is shown apart as a question.
-const needRe = /\[NEED:\s*([^\]]+)\]/g;
-
-function splitNeeds(text: string): { body: string; needs: string[] } {
-  const needs = [...text.matchAll(needRe)].map((m) => m[1].trim());
-  return { body: text.replace(needRe, "").trim(), needs };
-}
-
 function PostCard({ post }: { post: Record<string, unknown> }) {
   const str = (k: string) => (typeof post[k] === "string" ? (post[k] as string) : "");
   const text = splitNeeds(str("text"));
@@ -431,6 +427,26 @@ function ReadableValue({ value, depth = 0 }: { value: unknown; depth?: number })
         </div>
       ))}
     </div>
+  );
+}
+
+/** An action that cannot run here: shown dimmed, with the reason and a link to the fix. */
+function BlockedAction({ label, why, fix }: { label: string; why: string; fix?: { href: string; label: string } }) {
+  return (
+    <span className="inline-flex max-w-xs flex-col gap-0.5 rounded-lg border border-dashed px-3 py-1.5 text-sm">
+      <span className="font-medium text-muted-foreground">{label}</span>
+      <span className="text-xs text-muted-foreground">
+        {why}
+        {fix && (
+          <>
+            {" "}
+            <Link href={fix.href} className="font-medium text-primary hover:underline">
+              {fix.label}
+            </Link>
+          </>
+        )}
+      </span>
+    </span>
   );
 }
 
@@ -535,10 +551,39 @@ export function ManagerConsole({
     mutationFn: (runId: string) => marketingOsApi.makeMedia(runId),
     onSuccess: (m) => {
       setMade(m);
-      toast.success("Sent to the Studio. The storyboard is being drawn.");
+      toast.success("Opening in the Studio. The storyboard is being drawn.");
+      router.push(studioHref(orgSlug, m.studio_path, { make: "video", from: "team" }));
     },
     onError: (e) => {
-      if (!isBrandImagesRequired(e)) toast.error(apiError(e, "Could not make the video"));
+      if (!isBrandImagesRequired(e) && !isCreditsExhausted(e)) toast.error(apiError(e, "Could not make the video"));
+    },
+  });
+
+  // "Schedule these posts" (item 36): each post becomes a Studio draft with its caption and picture
+  // idea. Nothing is posted here; the owner pictures and schedules each one in the Studio.
+  const [drafts, setDrafts] = useState<{ id: string; title: string; platform?: string }[] | null>(null);
+  const makeDrafts = useMutation({
+    mutationFn: async (posts: Record<string, unknown>[]) => {
+      const out: { id: string; title: string; platform?: string }[] = [];
+      for (const p of posts) {
+        const seed = postSeed(p);
+        if (!seed) continue;
+        const hook = typeof p.hook === "string" ? p.hook : "";
+        const title = (splitNeeds(hook).body || seed.caption.split("\n")[0]).slice(0, 120) || "Post from the marketing team";
+        const b = await createBrief.mutateAsync({
+          title,
+          objective: "awareness",
+          language: adLanguageOf(result?.spec?.entities?.language) ?? "en",
+          metadata: { post_seed: seed, poster_seed: posterSeedFromPost(seed, hook) },
+        });
+        out.push({ id: b.id, title, platform: seed.platform });
+      }
+      return out;
+    },
+    onSuccess: (list) => {
+      setDrafts(list);
+      if (list.length === 0) toast.error("These posts have no words to post yet. Ask the team to write them again.");
+      else toast.success(`${list.length} ${list.length === 1 ? "post is" : "posts are"} ready in the Studio. Open each one to add the picture and choose when it goes out.`);
     },
   });
 
@@ -555,6 +600,11 @@ export function ManagerConsole({
   const posterStep = result?.steps?.find((s) => s.contract === "poster_brief" && posterSeed(s.output));
   // The first available media action makes the Studio draft; the others open it afterwards.
   const mediaKey = result?.next_actions?.find((a) => MEDIA_ACTIONS.has(a.key) && a.available)?.key;
+  // The team's posts, for "Schedule these posts".
+  const posts = result?.steps?.flatMap((s) => {
+    const out = s.output as Record<string, unknown> | undefined;
+    return Array.isArray(out?.posts) ? (out.posts as Record<string, unknown>[]) : [];
+  }) ?? [];
 
   const reset = () => {
     setSpec(null);
@@ -562,6 +612,7 @@ export function ManagerConsole({
     setTier("");
     setMade(null);
     makeMedia.reset();
+    setDrafts(null);
   };
 
   return (
@@ -755,7 +806,12 @@ export function ManagerConsole({
                             language: adLanguageOf(result.spec?.entities?.language) ?? "en",
                             metadata: { poster_seed: seed, source: "marketing_team", run_id: res?.run_id },
                           },
-                          { onSuccess: (b) => router.push(`/${orgSlug}/studio/${b.id}`) },
+                          {
+                            onSuccess: (b) => {
+                              toast.success("Opening in the Studio");
+                              router.push(studioHref(orgSlug, b.id, { make: "poster", from: "team" }));
+                            },
+                          },
                         );
                       }}
                       disabled={createBrief.isPending}
@@ -768,15 +824,13 @@ export function ManagerConsole({
                     made ? (
                       <Link
                         key={a.key}
-                        href={`/${orgSlug}${made.studio_path}`}
+                        href={studioHref(orgSlug, made.studio_path, { make: "video", from: "team" })}
                         className={buttonVariants({ size: "sm", variant: a.key === mediaKey ? "default" : "outline" })}
                       >
                         {a.key === mediaKey ? "Open in the Studio" : a.label}
                       </Link>
                     ) : a.key !== mediaKey ? (
-                      <Button key={a.key} size="sm" variant="outline" disabled title="In the Studio, after the storyboard">
-                        {a.label}
-                      </Button>
+                      <BlockedAction key={a.key} label={a.label} why="This step is in the Studio, after the storyboard. Press the first button to start." />
                     ) : (
                       <Button
                         key={a.key}
@@ -789,12 +843,47 @@ export function ManagerConsole({
                         {a.label}
                       </Button>
                     )
-                  ) : (
-                    <Button key={a.key} size="sm" variant="outline" disabled title="Coming soon">
+                  ) : a.key === "schedule" && posts.length > 0 ? (
+                    <Button
+                      key={a.key}
+                      size="sm"
+                      onClick={() => makeDrafts.mutate(posts)}
+                      disabled={makeDrafts.isPending || drafts !== null}
+                      className="gap-2"
+                    >
+                      {makeDrafts.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
                       {a.label}
                     </Button>
+                  ) : (
+                    // No dead buttons (item 38): an action that cannot run here says why and where to go.
+                    <BlockedAction key={a.key} label={a.label} {...blockedAction(a.key, { orgSlug, made: !!made, hasPosts: posts.length > 0 })} />
                   ),
                 )}
+              </div>
+            )}
+            {drafts && drafts.length > 0 && (
+              <div className="space-y-2 rounded-lg border p-3">
+                <p className="text-sm font-medium">Your posts are drafts in the Studio</p>
+                <p className="text-xs text-muted-foreground">
+                  Open each one: the pictures are picked for you, then press Make the poster, Approve and Post. You choose the
+                  pages and the time; nothing goes out until you press Post.
+                </p>
+                <ul className="space-y-1.5">
+                  {drafts.map((d, i) => (
+                    <li key={d.id} className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                      <span className="min-w-0 flex-1 truncate">
+                        {d.platform && <Badge variant="secondary" className="mr-2 text-[10px] capitalize">{d.platform}</Badge>}
+                        {d.title}
+                      </span>
+                      <Link
+                        href={studioHref(orgSlug, d.id, { make: "poster", from: "team" })}
+                        className={buttonVariants({ size: "sm", variant: i === 0 ? "default" : "outline" })}
+                      >
+                        Open in the Studio
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
               </div>
             )}
             {made && (
@@ -805,6 +894,7 @@ export function ManagerConsole({
               </p>
             )}
             <BrandImagesRequired error={makeMedia.error} />
+            {isCreditsExhausted(makeMedia.error) && <BuyCreditsBadge message="Making the video needs AI credits." />}
           </div>
         )}
 

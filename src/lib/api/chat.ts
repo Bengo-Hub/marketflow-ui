@@ -1,6 +1,6 @@
 import { aiClient } from "./client";
 import { apiErrorMessage } from "./errors";
-import { marketingOsApi } from "./marketing-os";
+import { marketingOsApi, type AskResponse } from "./marketing-os";
 
 /** What marketflow-ai says about an answer before the text arrives (the "meta" event). */
 export interface ChatMeta {
@@ -27,6 +27,8 @@ export interface ChatHandlers {
   onText: (text: string) => void;
   /** Marketing-law notes on the finished answer: advice for the owner, sent once at the end. */
   onReview?: (notes: string[]) => void;
+  /** The team's whole answer, for its Studio hand-offs (a video, a poster, posts to schedule). */
+  onResult?: (res: AskResponse) => void;
 }
 
 /** Thrown for a refused or failed turn; `status` 402 means the AI credits are used up. */
@@ -108,4 +110,5 @@ export async function teamChat(turn: ChatTurn, h: ChatHandlers & { onProgress?: 
   if (res.session_id) h.onMeta?.({ session_id: res.session_id });
   h.onText(res.reply || res.answer || "Your marketing team finished. Open the Marketing team page to see it.");
   if (res.answer_review_notes?.length) h.onReview?.(res.answer_review_notes);
+  h.onResult?.(res);
 }

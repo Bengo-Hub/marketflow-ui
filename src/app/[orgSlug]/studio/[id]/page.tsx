@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useSearchParams } from "next/navigation";
+import { toast } from "sonner";
 import { Archive, ArchiveRestore, ArrowLeft, ExternalLink, ImageIcon, TriangleAlert } from "lucide-react";
 import { funnelUrl, publicProfileUrl } from "@/lib/urls";
 import { useTenantProfile } from "@/hooks/use-tenant-profile";
@@ -21,6 +22,19 @@ import { OBJECTIVES, type CreativeVersion } from "@/lib/api/creative";
 import { cn } from "@/lib/utils";
 import { boostAlternatives } from "@/lib/studio/boost-alternatives";
 import { DRAFTS_ANCHOR, showNewDraft } from "@/lib/studio/show-new-draft";
+import { JourneyBar } from "@/components/studio/journey-bar";
+import { deriveJourney, stepIndex, type JourneyKey } from "@/lib/studio/journey";
+import { handoffMessage, readHandoff } from "@/lib/studio/handoff";
+import { readPostSeed } from "@/lib/studio/post-seed";
+
+/** Scrolls to a version's card, or to the form when there is none yet. */
+function goTo(versionId?: string) {
+  // After the tab switch has rendered.
+  window.setTimeout(() => {
+    const el = (versionId && document.getElementById(`version-${versionId}`)) || document.getElementById("studio-form");
+    el?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, 50);
+}
 
 export default function AdPage() {
   const { orgSlug, id } = useParams<{ orgSlug: string; id: string }>();
@@ -34,7 +48,32 @@ export default function AdPage() {
   const restricted = useIsRestricted();
   // A poster to start from: "Make another like this" fills the form from it.
   const [base, setBase] = useState<CreativeVersion | null>(null);
-  const [make, setMake] = useState<"poster" | "video">("poster");
+  // A hand-off link opens the right tab and says where the owner came from (item 38).
+  const handoff = readHandoff(useSearchParams());
+  const [chosen, setMake] = useState<"poster" | "video" | null>(handoff.make ?? null);
+  // The journey's last step, to notice when it moves forward (render done, script saved).
+  const lastStep = useRef<{ key: JourneyKey; versionId?: string } | null>(null);
+  const versionsNow = brief.data?.edges?.versions ?? [];
+  // With no choice made, the tab follows what the brief already has: a video ad and no poster opens the video tab.
+  const make: "poster" | "video" =
+    chosen ?? (versionsNow.some((v) => v.kind === "video_ad") && !versionsNow.some((v) => v.kind === "poster") ? "video" : "poster");
+  const journey = brief.data ? deriveJourney(brief.data, make) : null;
+  const journeyKey = journey?.current;
+  const journeyVersion = journey?.versionId;
+  useEffect(() => {
+    if (!journeyKey) return;
+    const prev = lastStep.current;
+    lastStep.current = { key: journeyKey, versionId: journeyVersion };
+    if (!prev || prev.versionId !== journeyVersion || stepIndex(journeyKey) <= stepIndex(prev.key)) return;
+    // The journey moved on by itself: take the owner to the next step.
+    if (prev.key === "make" && journeyKey === "approve") {
+      toast.success(make === "video" ? "Your video is ready. Watch it, then press Approve." : "Your poster is ready. Look at it, then press Approve.", {
+        action: { label: "Show me", onClick: () => goTo(journeyVersion) },
+        duration: 15_000,
+      });
+    }
+    goTo(journeyVersion);
+  }, [journeyKey, journeyVersion, make]);
 
   const back = (
     <Link href={`/${orgSlug}/studio`} className={buttonVariants({ variant: "ghost", size: "sm" })}>
@@ -65,6 +104,8 @@ export default function AdPage() {
   const archived = b.status === "archived";
   const goal = OBJECTIVES.find((o) => o.value === b.objective)?.label ?? b.objective;
   const live = versions.filter((v) => v.status !== "rejected" && v.status !== "superseded");
+  // A team post opened here (item 36): its caption goes to the publish dialog, its open questions show here.
+  const post = readPostSeed(b.metadata);
   const old = versions.filter((v) => v.status === "rejected" || v.status === "superseded");
 
   return (
@@ -118,12 +159,35 @@ export default function AdPage() {
         </GlassPanel>
       )}
 
+      {journey && !archived && !restricted && (
+        <JourneyBar
+          journey={journey}
+          notice={handoff.from ? handoffMessage(handoff.from) : undefined}
+          onGo={() => {
+            setMake(journey.tab);
+            goTo(journey.versionId);
+          }}
+        />
+      )}
+
+      {post?.needs && post.needs.length > 0 && (
+        <GlassPanel>
+          <p className="flex gap-2 text-sm">
+            <TriangleAlert className="mt-0.5 size-4 shrink-0 text-warning" />
+            <span>
+              <span className="font-medium">Please confirm before posting: </span>
+              {post.needs.join("; ")}. These are left out of the caption until you add them.
+            </span>
+          </p>
+        </GlassPanel>
+      )}
+
       {/* A pharmacy's medicine ad needs its PPB advert approval reference before it can be approved. */}
       {!archived && <PPBApprovalCard briefId={b.id} canApprove={canApprove && !restricted} />}
 
       <div className={cn("grid grid-cols-1 gap-6", !restricted && "lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]")}>
         {/* On a phone the posters to review come first once there are some. */}
-        <div className={cn("min-w-0 lg:sticky lg:top-24 lg:self-start", live.length > 0 && "order-2 lg:order-0", restricted && "hidden")}>
+        <div id="studio-form" className={cn("min-w-0 scroll-mt-24 lg:sticky lg:top-24 lg:self-start", live.length > 0 && "order-2 lg:order-0", restricted && "hidden")}>
           {restricted ? null : archived ? (
             <GlassPanel title="Archived">
               <p className="text-sm text-muted-foreground">Restore this ad to make new posters for it.</p>
@@ -169,7 +233,7 @@ export default function AdPage() {
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               {live.map((v) =>
                 v.kind === "video_ad" ? (
-                  <div key={v.id} className="sm:col-span-2">
+                  <div key={v.id} id={`version-${v.id}`} className="scroll-mt-24 sm:col-span-2">
                     <VideoAdCard
                       briefId={b.id}
                       version={v}
@@ -177,10 +241,13 @@ export default function AdPage() {
                       archived={archived}
                       funnelSlug={typeof b.metadata?.funnel_slug === "string" ? b.metadata.funnel_slug : undefined}
                       otherVideos={boostAlternatives(live, v.id)}
+                      seedCaption={post?.caption}
                     />
                   </div>
                 ) : (
-                  <VersionCard key={v.id} briefId={b.id} version={v} canApprove={canApprove} archived={archived} onRemake={() => setBase(v)} />
+                  <div key={v.id} id={`version-${v.id}`} className="scroll-mt-24">
+                    <VersionCard briefId={b.id} version={v} canApprove={canApprove} archived={archived} onRemake={() => setBase(v)} seedCaption={post?.caption} />
+                  </div>
                 ),
               )}
             </div>

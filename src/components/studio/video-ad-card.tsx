@@ -68,6 +68,7 @@ export function VideoAdCard({
   archived,
   funnelSlug,
   otherVideos,
+  seedCaption,
 }: {
   briefId: string;
   version: CreativeVersion;
@@ -77,6 +78,8 @@ export function VideoAdCard({
   archived: boolean;
   /** The ad's own lead page; posts and boosts link to it by default. */
   funnelSlug?: string;
+  /** A team post's caption (metadata.post_seed), which the publish dialog starts from. */
+  seedCaption?: string;
 }) {
   const parts = videoParts(version);
   // The app reviewer does not write scripts, storyboards or renders.
@@ -117,7 +120,15 @@ export function VideoAdCard({
         </div>
       )}
       {(version.status === "ready" || version.status === "approved") && (
-        <Finished briefId={briefId} version={version} canApprove={canApprove} archived={archived} funnelSlug={funnelSlug} otherVideos={otherVideos} />
+        <Finished
+          briefId={briefId}
+          version={version}
+          canApprove={canApprove}
+          archived={archived}
+          funnelSlug={funnelSlug}
+          otherVideos={otherVideos}
+          seedCaption={seedCaption}
+        />
       )}
     </GlassPanel>
   );
@@ -310,14 +321,25 @@ function ScriptReview({ briefId, version }: { briefId: string; version: Creative
         <Button
           variant="outline"
           disabled={save.isPending}
-          onClick={() => save.mutate({ id: version.id, script, endCard: card }, { onSuccess: () => setDirty(false) })}
+          onClick={() =>
+            save.mutate(
+              { id: version.id, script, endCard: card },
+              {
+                onSuccess: () => {
+                  setDirty(false);
+                  // The script is saved: the next step is the preview (the storyboard).
+                  window.setTimeout(() => document.getElementById(`storyboard-${version.id}`)?.scrollIntoView({ behavior: "smooth", block: "center" }), 50);
+                },
+              },
+            )
+          }
         >
           <Pencil /> {save.isPending ? "Saving..." : "Save changes"}
         </Button>
       )}
 
       {!dirty && (
-        <div className="space-y-2 rounded-xl border p-3">
+        <div id={`storyboard-${version.id}`} className="space-y-2 rounded-xl border p-3">
           <p className="flex items-center gap-2 text-sm font-medium">
             <Clapperboard className="size-4" aria-hidden /> Storyboard
           </p>
@@ -543,6 +565,7 @@ function Finished({
   archived,
   funnelSlug,
   otherVideos,
+  seedCaption,
 }: {
   briefId: string;
   version: CreativeVersion;
@@ -550,6 +573,7 @@ function Finished({
   archived: boolean;
   funnelSlug?: string;
   otherVideos?: { assetId: string; label: string }[];
+  seedCaption?: string;
 }) {
   const video = mainAsset(version);
   const approve = useApprove(briefId);
@@ -590,10 +614,11 @@ function Finished({
       {!archived && (
         <div className="flex flex-wrap gap-2">
           {ready && canApprove && (
-            // Run ads opens straight after approving, for the roles that can run ads.
+            // The publish dialog opens straight after approving, prefilled with the connected pages
+            // and the best time (item 38: the journey moves on by itself). Run ads stays one tap away.
             <Button disabled={approve.isPending} onClick={() => approve.mutate(version.id, {
                 onSuccess: () => {
-                  if (canPublish && video) setRunning(true);
+                  if (canPublish && video) setPosting(true);
                 },
               })}>
               <Check /> Approve
@@ -640,6 +665,7 @@ function Finished({
           assetId={video.id}
           versionId={version.id}
           defaultCaption={caption}
+          seedCaption={seedCaption}
           videoSeconds={videoLengthSeconds(measured, videoParts(version).script)}
         />
       )}
