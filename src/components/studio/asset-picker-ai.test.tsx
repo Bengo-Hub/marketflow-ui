@@ -14,7 +14,7 @@ vi.mock("@/lib/api/asset-candidates", async (orig) => {
   return { ...real, assetCandidatesApi: { list: (id: string) => list(id), findMore: vi.fn(), generate: (id: string, b: { for: string; count: number }) => generate(id, b) } };
 });
 
-import { AssetPicker, useAssetPicker } from "./asset-picker";
+import { AssetPicker, jobSummary, useAssetPicker } from "./asset-picker";
 import { aiPicturesNeeded } from "@/lib/api/asset-candidates";
 
 const base: AssetCandidates = {
@@ -95,6 +95,49 @@ describe("Make pictures with AI", () => {
     });
     show();
     expect(await screen.findByText("Made with AI")).toBeTruthy();
+  });
+});
+
+describe("Stock photos before AI", () => {
+  it("says it looks for stock first and labels stock tiles with their credit", async () => {
+    list.mockResolvedValue({
+      ...base,
+      can_find_stock: true,
+      candidates: [
+        {
+          url: "https://images.unsplash.com/photo-u1",
+          source: "stock",
+          stock_id: "unsplash:u1",
+          preselected: true,
+          fits: true,
+          credit: {
+            photographer: "Wanjiru K",
+            photographer_url: "https://unsplash.com/@wanjiru?utm_source=marketflow&utm_medium=referral",
+            provider: "unsplash",
+            page_url: "https://unsplash.com/photos/u1?utm_source=marketflow&utm_medium=referral",
+            licence: "Unsplash License",
+            licence_url: "https://unsplash.com/license",
+          },
+        },
+        { url: "https://shop.example.com/gel.jpg", source: "official", preselected: true, fits: true },
+      ],
+      ai_need: { poster: 2, video: 6 },
+    });
+    show();
+    expect(await screen.findByText("Stock photo")).toBeTruthy();
+    expect(screen.getByText("Official Forever photo")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Wanjiru K" }).getAttribute("href")).toContain("utm_source=marketflow");
+    expect(screen.getByRole("link", { name: "Unsplash" }).getAttribute("href")).toContain("unsplash.com/photos/u1");
+    const btn = screen.getByRole("button", { name: /Find 2 pictures \(stock, then AI\)/ });
+    expect(btn.getAttribute("title")).toMatch(/Free stock photos first/);
+  });
+});
+
+describe("jobSummary", () => {
+  it("says what stock found and what AI made", () => {
+    expect(jobSummary(2, 1)).toBe("Found 2 free stock photos and made 1 picture with AI. They are ticked.");
+    expect(jobSummary(1, 0)).toBe("Found 1 free stock photo. It is ticked.");
+    expect(jobSummary(0, 3)).toBe("3 pictures made with AI and ticked.");
   });
 });
 

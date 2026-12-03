@@ -18,16 +18,63 @@ import {
   candidateId,
   initialSelection,
   linksFrom,
+  providerName,
   selectedPhotoUrls,
   SOURCE_LABELS,
   toggleSelection,
   type AssetCandidates,
   type AssetNeedKind,
+  type AssetSource,
+  type StockCredit,
 } from "@/lib/api/asset-candidates";
 import { apiErrorMessage } from "@/lib/api/errors";
 import { cn } from "@/lib/utils";
 
 export const assetCandidatesKey = (briefId: string) => ["creative-asset-candidates", briefId] as const;
+
+/** Sources whose tile always says where the picture came from, even when it fits. */
+const LABELLED = new Set<AssetSource>(["ai", "stock", "official"]);
+
+/** What a finished picture job found and made, in one plain sentence. */
+export function jobSummary(stock: number, made: number): string {
+  const s = (n: number) => (n === 1 ? "" : "s");
+  if (stock > 0 && made > 0) return `Found ${stock} free stock photo${s(stock)} and made ${made} picture${s(made)} with AI. They are ticked.`;
+  if (stock > 0) return `Found ${stock} free stock photo${s(stock)}. ${stock === 1 ? "It is" : "They are"} ticked.`;
+  return `${made} picture${s(made)} made with AI and ticked.`;
+}
+
+/**
+ * The credit a stock photo's licence asks for, under its tile: "Photo: name on Pexels", each part
+ * a link (Unsplash requires the photographer and Unsplash to be named and linked).
+ */
+export function StockCreditLine({ credit }: { credit: StockCredit }) {
+  const where = providerName(credit.provider);
+  const link = "underline underline-offset-2 hover:text-foreground";
+  return (
+    <p className="truncate text-[10px] leading-tight text-muted-foreground">
+      Photo:{" "}
+      {credit.photographer ? (
+        credit.photographer_url ? (
+          <a href={credit.photographer_url} target="_blank" rel="noopener noreferrer" className={link}>
+            {credit.photographer}
+          </a>
+        ) : (
+          credit.photographer
+        )
+      ) : (
+        "unknown"
+      )}{" "}
+      on{" "}
+      {credit.page_url ? (
+        <a href={credit.page_url} target="_blank" rel="noopener noreferrer" className={link}>
+          {where}
+        </a>
+      ) : (
+        where
+      )}
+    </p>
+  );
+}
 
 /**
  * The picture picker's state for one form: the gathered candidates, which are ticked (the best few
@@ -159,13 +206,15 @@ export function AssetPicker({
     if (!j) return;
     if (j.status === "done") {
       const made = new Set(j.image_ids ?? []);
+      const stock = new Set(j.stock_ids ?? []);
       let next = state.selected;
       for (const c of after.candidates) {
         const id = candidateId(c);
-        if (c.brand_image_id && made.has(c.brand_image_id) && !next.includes(id)) next = toggleSelection(next, id, state.max);
+        const mine = (c.brand_image_id && made.has(c.brand_image_id)) || (c.stock_id && stock.has(c.stock_id));
+        if (mine && !next.includes(id)) next = toggleSelection(next, id, state.max);
       }
       if (next !== state.selected) state.setSelected(next);
-      toast.success(`${j.made} picture${j.made === 1 ? "" : "s"} made with AI and ticked.`);
+      toast.success(jobSummary(j.stock ?? 0, j.made));
       if (j.note) toast.info(j.note);
     } else {
       toast.error(j.note ?? "The pictures could not be made just now. Nothing was charged.");
@@ -234,15 +283,15 @@ export function AssetPicker({
               const on = state.selected.includes(id);
               const full = !on && state.selected.length >= state.max;
               return (
+                <div key={id} className="space-y-0.5">
                 <button
-                  key={id}
                   type="button"
                   aria-pressed={on}
                   aria-label={`${on ? "Don't use" : "Use"} this picture (${c.from || SOURCE_LABELS[c.source]})`}
                   disabled={full}
                   onClick={() => state.setSelected(toggleSelection(state.selected, id, state.max))}
                   className={cn(
-                    "relative aspect-square overflow-hidden rounded-xl border-2 transition",
+                    "relative aspect-square w-full overflow-hidden rounded-xl border-2 transition",
                     on ? "border-primary" : "border-transparent opacity-60 hover:opacity-100",
                     full && "cursor-not-allowed hover:opacity-60",
                   )}
@@ -256,7 +305,7 @@ export function AssetPicker({
                     )}
                     title={c.from || SOURCE_LABELS[c.source]}
                   >
-                    {c.source === "ai" ? SOURCE_LABELS.ai : c.fits ? "Fits this ad" : SOURCE_LABELS[c.source]}
+                    {LABELLED.has(c.source) ? SOURCE_LABELS[c.source] : c.fits ? "Fits this ad" : SOURCE_LABELS[c.source]}
                   </span>
                   {on && (
                     <span className="absolute right-1 top-1 flex size-5 items-center justify-center rounded-full bg-primary text-primary-foreground">
@@ -264,6 +313,8 @@ export function AssetPicker({
                     </span>
                   )}
                 </button>
+                {c.credit && <StockCreditLine credit={c.credit} />}
+                </div>
               );
             })}
           </div>
@@ -292,7 +343,9 @@ export function AssetPicker({
             <Loader2 className="size-4 shrink-0 animate-spin" />
             {gaveUp
               ? "This is taking longer than usual. Open this ad again in a few minutes to see the pictures."
-              : `Making ${job.asked} picture${job.asked === 1 ? "" : "s"} with AI. This takes about a minute; they will appear here, ticked.`}
+              : data?.can_find_stock
+                ? `Finding ${job.asked} picture${job.asked === 1 ? "" : "s"}: free stock photos first, then AI for the rest. This takes about a minute; they will appear here, ticked.`
+                : `Making ${job.asked} picture${job.asked === 1 ? "" : "s"} with AI. This takes about a minute; they will appear here, ticked.`}
           </p>
         )}
 
@@ -315,15 +368,25 @@ export function AssetPicker({
               size="sm"
               data-highlight={nothingFits && need > 0 ? "true" : undefined}
               disabled={making || generate.isPending || need === 0}
-              title={need === 0 ? "You already have enough pictures that fit this ad" : "Uses AI credits"}
+              title={
+                need === 0
+                  ? "You already have enough pictures that fit this ad"
+                  : data.can_find_stock
+                    ? "Free stock photos first; AI makes the rest and uses AI credits"
+                    : "Uses AI credits"
+              }
               onClick={() => generate.mutate()}
             >
               {making || generate.isPending ? <Loader2 className="size-4 animate-spin" /> : <ImagePlus className="size-4" />}
               {making || generate.isPending
-                ? "Making pictures..."
+                ? data.can_find_stock
+                  ? "Finding pictures..."
+                  : "Making pictures..."
                 : need === 0
                   ? "Enough pictures fit"
-                  : `Make ${need} picture${need === 1 ? "" : "s"} with AI`}
+                  : data.can_find_stock
+                    ? `Find ${need} picture${need === 1 ? "" : "s"} (stock, then AI)`
+                    : `Make ${need} picture${need === 1 ? "" : "s"} with AI`}
             </Button>
           )}
           <Button type="button" variant="outline" size="sm" onClick={() => setUploading(true)}>

@@ -6,7 +6,20 @@ import { apiClient } from "./client";
  * the offering's photos, its own web page, the business's website, then the stored brand pictures.
  */
 
-export type AssetSource = "offering" | "offering_page" | "website" | "brand" | "ai";
+export type AssetSource = "offering" | "official" | "offering_page" | "website" | "brand" | "ai" | "stock";
+
+/**
+ * Who took a free stock photo and under which licence (marketflow-api creative/asset_stock.go).
+ * Unsplash asks that the photographer and Unsplash are named on the photo, with these links.
+ */
+export interface StockCredit {
+  photographer?: string;
+  photographer_url?: string;
+  provider: "pexels" | "unsplash";
+  page_url?: string;
+  licence: string;
+  licence_url: string;
+}
 
 /** Which ad the pictures are for: it decides how many pictures it needs. */
 export type AssetNeedKind = "poster" | "video";
@@ -24,6 +37,9 @@ export interface AIPictureJob {
   /** The brand pictures this job made; they are ticked when it finishes. */
   image_ids?: string[];
   credits?: number;
+  /** Free stock photos the job found before making any with AI, and their ids. */
+  stock?: number;
+  stock_ids?: string[];
 }
 
 export interface AssetCandidate {
@@ -36,6 +52,9 @@ export interface AssetCandidate {
   preselected: boolean;
   /** True when the picture matches the ad's offering (its description, file or page); these come first. */
   fits?: boolean;
+  /** Set for a free stock photo: its id and the credit its tile shows. */
+  stock_id?: string;
+  credit?: StockCredit;
 }
 
 export interface AssetCandidates {
@@ -50,6 +69,8 @@ export interface AssetCandidates {
   found?: number;
   /** True when "Make pictures with AI" can run. */
   can_make_with_ai?: boolean;
+  /** True when free stock photos are searched first (they need no plan feature or credits). */
+  can_find_stock?: boolean;
   /** How many pictures each kind of ad still needs (its limit minus the pictures that fit). */
   ai_need?: Partial<Record<AssetNeedKind, number>>;
   ai_job?: AIPictureJob;
@@ -91,11 +112,20 @@ export const assetCandidatesApi = {
 /** Labels for where a picture came from, shown on its tile. */
 export const SOURCE_LABELS: Record<AssetSource, string> = {
   offering: "Product photo",
+  official: "Official Forever photo",
   offering_page: "Product page",
   website: "Your website",
   brand: "Your pictures",
   ai: "Made with AI",
+  stock: "Stock photo",
 };
+
+const PROVIDER_NAMES: Record<StockCredit["provider"], string> = { pexels: "Pexels", unsplash: "Unsplash" };
+
+/** The plain name of a stock photo library ("Pexels"). */
+export function providerName(p: StockCredit["provider"]): string {
+  return PROVIDER_NAMES[p] ?? p;
+}
 
 /**
  * How many pictures to ask AI for: the ad's limit minus the ticked pictures that fit, never more
