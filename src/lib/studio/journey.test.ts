@@ -29,7 +29,7 @@ describe("deriveJourney", () => {
     const j = deriveJourney(brief([], ["https://x/a.jpg"]), "video");
     expect(j.current).toBe("script");
     expect(j.next).toContain("Write the script");
-    expect(j.steps[4].label).toBe("Video");
+    expect(j.steps[4].label).toBe("Video or poster");
   });
 
   it("follows a video ad from script to post, one current step at a time", () => {

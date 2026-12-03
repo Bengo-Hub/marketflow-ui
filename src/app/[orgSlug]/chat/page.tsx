@@ -70,8 +70,7 @@ function StudioActions({ orgSlug, res }: { orgSlug: string; res: AskResponse }) 
         if (!seed) continue;
         const hook = typeof p.hook === "string" ? p.hook : "";
         const b = await createBrief.mutateAsync({
-          title: (splitNeeds(hook).body || seed.caption.split("
-")[0]).slice(0, 120) || "Post from the marketing team",
+          title: (splitNeeds(hook).body || seed.caption.split("\n")[0]).slice(0, 120) || "Post from the marketing team",
           objective: "awareness",
           metadata: { post_seed: seed, poster_seed: posterSeedFromPost(seed, hook) },
         });
