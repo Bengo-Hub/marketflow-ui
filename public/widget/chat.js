@@ -663,6 +663,13 @@
       .then(function (cfg) {
         clearTimeout(timer);
         badge.hidden = !!(cfg && cfg.white_label === true);
+        // The assistant on the business's own website needs a plan with it (owner, 2026-12-03);
+        // MarketFlow's own pages (/p and the rest) always keep it. Only an explicit false hides it.
+        if (cfg && cfg.site_chat === false && !/(^|\.)codevertexafrica\.com$/i.test(location.hostname)) {
+          fab.hidden = true;
+          panel.hidden = true;
+          return;
+        }
         // A page that passes no logo shows the tenant's own (owner, 2026-11-28: Codevertex and
         // Urban Loft showed the initial). Same https-only rule as data-logo-url.
         var fromProfile = cfg && typeof cfg.logo_url === 'string' ? cfg.logo_url : '';
