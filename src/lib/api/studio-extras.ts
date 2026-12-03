@@ -16,7 +16,7 @@ export interface TeaserSeriesInput {
   title: string;
   offering: Record<string, unknown>;
   audiences?: string[];
-  language?: "en" | "sw";
+  language?: "en" | "sw" | "mix";
   /** 3 to 5 ads: the clues and the reveal. */
   parts: number;
   /** The first ad's post time (ISO); each next one follows interval_days later. */

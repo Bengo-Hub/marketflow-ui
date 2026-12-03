@@ -19,7 +19,7 @@ export interface VideoAdInput {
   /** Omitted: the tenant's default video size, else the platform's (1920x1080). */
   format?: PosterFormat;
   seconds: number;
-  language: "en" | "sw";
+  language: "en" | "sw" | "mix";
   voice?: string;
   delivery?: Delivery;
   voice_gender?: "female" | "male";

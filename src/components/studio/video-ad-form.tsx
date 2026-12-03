@@ -45,7 +45,7 @@ export function VideoAdForm({ brief }: { brief: CreativeBrief }) {
   const [format, setFormat] = useState<PosterFormat>("1080x1920");
   const [formatChosen, setFormatChosen] = useState(false);
   const [seconds, setSeconds] = useState<number>(30);
-  const [language, setLanguage] = useState<"en" | "sw">(brief.language === "sw" ? "sw" : "en");
+  const [language, setLanguage] = useState<"en" | "sw" | "mix">(brief.language === "sw" || brief.language === "mix" ? brief.language : "en");
   const [delivery, setDelivery] = useState<Delivery>("ad");
   const [voice, setVoice] = useState("");
   const [actor, setActor] = useState("");
@@ -113,7 +113,7 @@ export function VideoAdForm({ brief }: { brief: CreativeBrief }) {
           />
         </Field>
         <Field label="Language">
-          <CapsuleTabs label="Language" options={[{ value: "en" as const, label: "English" }, { value: "sw" as const, label: "Swahili" }]} value={language} onChange={setLanguage} />
+          <CapsuleTabs label="Language" options={[{ value: "en" as const, label: "English" }, { value: "sw" as const, label: "Swahili" }, { value: "mix" as const, label: "English + Swahili" }]} value={language} onChange={setLanguage} />
         </Field>
         <Field label="Delivery" hint="How the voice reads: an advert, casual, for kids, a story or an explainer.">
           <CapsuleTabs label="Delivery" options={DELIVERIES} value={delivery} onChange={setDelivery} />

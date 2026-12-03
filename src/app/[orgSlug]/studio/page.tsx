@@ -35,6 +35,7 @@ type StudioTab = "all" | "active" | "archived" | "shared" | "given";
 const LANGUAGES = [
   { value: "en", label: "English" },
   { value: "sw", label: "Swahili" },
+  { value: "mix", label: "English + Swahili" },
 ];
 const SOURCES = [
   { value: "promotion", label: "Promotion" },
@@ -113,7 +114,7 @@ export default function StudioPage() {
       accessor: (b) => OBJECTIVES.find((o) => o.value === b.objective)?.label ?? b.objective,
       render: (b) => <ToneBadge>{OBJECTIVES.find((o) => o.value === b.objective)?.label ?? b.objective}</ToneBadge>,
     },
-    { key: "language", header: "Language", hideBelow: "md", accessor: (b) => (b.language === "sw" ? "Swahili" : "English") },
+    { key: "language", header: "Language", hideBelow: "md", accessor: (b) => (b.language === "sw" ? "Swahili" : b.language === "mix" ? "English + Swahili" : "English") },
     {
       key: "offering",
       header: "From",
@@ -175,7 +176,7 @@ export default function StudioPage() {
                 </Button>
               )}
               <Button onClick={() => setCreating(true)}>
-                <Plus /> New ad
+                <Plus /> Create video or poster
               </Button>
             </>
           )
@@ -231,7 +232,7 @@ export default function StudioPage() {
               icon={<ImageIcon />}
               title="No ads yet"
               description="Pick a product, service or promotion and Studio makes a poster you can post on WhatsApp, Facebook or Instagram."
-              action={restricted ? undefined : <Button onClick={() => setCreating(true)}><Plus /> New ad</Button>}
+              action={restricted ? undefined : <Button onClick={() => setCreating(true)}><Plus /> Create video or poster</Button>}
             />
           ) : (
             <EmptyState icon={<ImageIcon />} title="Nothing archived" description="Ads you archive show here, with their approved posters." />
@@ -244,7 +245,7 @@ export default function StudioPage() {
       <Dialog open={creating} onOpenChange={setCreating}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>New ad</DialogTitle>
+            <DialogTitle>Create a video or poster</DialogTitle>
           </DialogHeader>
           {creating && <NewAdForm onDone={(id) => (id ? router.push(`/${orgSlug}/studio/${id}`) : setCreating(false))} />}
         </DialogContent>

@@ -52,7 +52,7 @@ export interface BrandContext {
   voice_examples: string[];
   banned_claims: string[];
   /** The default language of the business's ads (en or sw); empty is English. */
-  ad_language?: "en" | "sw" | "";
+  ad_language?: "en" | "sw" | "mix" | "";
   /** The shared claims this business inherits, read only; banned_claims are its own (item 76). */
   shared_banned_claims?: string[];
   learnings: string[];
@@ -527,7 +527,7 @@ export const marketingOsApi = {
   planQuote: (input: { ad_budget_kes: number; days: number; platforms: string[]; tier: string }) =>
     aiClient.post<CreativePlan>("/api/v1/os/plan/quote", input).then((r) => r.data),
   /** "Generate with AI" for one profile or brand-context field (marketflow-ai team.FieldSpecs). */
-  suggestField: (field: string, form: Record<string, string>, language?: "en" | "sw") =>
+  suggestField: (field: string, form: Record<string, string>, language?: "en" | "sw" | "mix") =>
     aiClient.post<FieldSuggestion>("/api/v1/os/field-suggest", { field, form, language }).then((r) => r.data),
   ask: (body: AskBody) => aiClient.post<AskResponse>("/api/v1/os/ask", body).then((r) => r.data),
   askStream,

@@ -73,7 +73,7 @@ export interface CreativeBrief {
   offering?: Partial<Offering> & { name?: string };
   objective: Objective;
   audience?: string;
-  language: "en" | "sw";
+  language: "en" | "sw" | "mix";
   status: "active" | "archived";
   metadata?: Record<string, unknown>;
   created_at: string;
@@ -86,7 +86,7 @@ export interface BriefInput {
   offering?: Record<string, unknown>;
   objective?: Objective;
   audience?: string;
-  language?: "en" | "sw";
+  language?: "en" | "sw" | "mix";
   status?: "active" | "archived";
   /** Kept on the brief; the Studio form sends only `plan` (lib/studio/creative-plan.ts). */
   metadata?: Record<string, unknown>;

@@ -218,11 +218,12 @@ function BrandForm({ saved, orgSlug }: { saved: BrandContext; orgSlug: string })
             <Textarea id="bc-voice" rows={4} value={form.voice} placeholder="Warm, plain and local. Mixes Swahili greetings with English. Never pushy." onChange={(e) => setForm({ ...form, voice: e.target.value })} />
           </Field>
           <Field label="Your ads' language" hint="New ads start in this language; you can change it on each ad.">
-            <Select value={form.ad_language || "en"} onValueChange={(v) => setForm({ ...form, ad_language: v as "en" | "sw" })}>
+            <Select value={form.ad_language || "en"} onValueChange={(v) => setForm({ ...form, ad_language: v as "en" | "sw" | "mix" })}>
               <SelectTrigger aria-label="Your ads' language"><SelectValue /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="en">English</SelectItem>
                 <SelectItem value="sw">Swahili</SelectItem>
+                <SelectItem value="mix">English + Swahili</SelectItem>
               </SelectContent>
             </Select>
           </Field>

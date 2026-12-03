@@ -79,16 +79,16 @@ export function NewAdForm({ onDone }: { onDone: (briefId?: string) => void }) {
     audiences.includes(a) ? setAudiences(audiences.filter((x) => x !== a)) : addAudience(a);
   const { orgSlug } = useParams<{ orgSlug: string }>();
   const brand = useQuery({ queryKey: ["os-brand-context", orgSlug], queryFn: marketingOsApi.brandContext, staleTime: 5 * 60_000 });
-  const [language, setLanguageState] = useState<"en" | "sw">("en");
+  const [language, setLanguageState] = useState<"en" | "sw" | "mix">("en");
   // The business's default ad language (brand context) until the owner picks one here.
   const languagePicked = useRef(false);
-  const setLanguage = (l: "en" | "sw") => {
+  const setLanguage = (l: "en" | "sw" | "mix") => {
     languagePicked.current = true;
     setLanguageState(l);
   };
   const brandLanguage = brand.data?.ad_language;
   useEffect(() => {
-    if (!languagePicked.current && (brandLanguage === "en" || brandLanguage === "sw")) setLanguageState(brandLanguage);
+    if (!languagePicked.current && (brandLanguage === "en" || brandLanguage === "sw" || brandLanguage === "mix")) setLanguageState(brandLanguage);
   }, [brandLanguage]);
   const [planning, setPlanning] = useState(false);
   const [plan, setPlan] = useState<BriefPlan | null>(null);
@@ -291,6 +291,7 @@ export function NewAdForm({ onDone }: { onDone: (briefId?: string) => void }) {
             options={[
               { value: "en", label: "English" },
               { value: "sw", label: "Swahili" },
+              { value: "mix", label: "English + Swahili" },
             ]}
           />
         </Field>
