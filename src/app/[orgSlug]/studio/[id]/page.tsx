@@ -15,7 +15,7 @@ import { PPBApprovalCard } from "@/components/studio/ppb-approval-card";
 import { VersionCard } from "@/components/studio/version-card";
 import { VideoAdCard } from "@/components/studio/video-ad-card";
 import { VideoAdForm } from "@/components/studio/video-ad-form";
-import { useBrief, useCanApprove, useMakeLeadPage, useUpdateBrief } from "@/hooks/use-creative";
+import { useBrief, useCanApprove, useMakeLeadPage, useMakeTextCard, useUpdateBrief } from "@/hooks/use-creative";
 import { useIsRestricted } from "@/hooks/use-access";
 import { apiErrorMessage } from "@/lib/api/errors";
 import { OBJECTIVES, type CreativeVersion } from "@/lib/api/creative";
@@ -41,6 +41,7 @@ export default function AdPage() {
   const brief = useBrief(id);
   const update = useUpdateBrief(id);
   const makeLeadPage = useMakeLeadPage(id);
+  const makeTextCard = useMakeTextCard(id);
   const tenant = useTenantProfile();
   const flpSlug = tenant.data?.business_type === "flp" ? tenant.data.slug : null;
   const canApprove = useCanApprove();
@@ -179,6 +180,22 @@ export default function AdPage() {
               {post.needs.join("; ")}. These are left out of the caption until you add them.
             </span>
           </p>
+        </GlassPanel>
+      )}
+
+      {/* A team post with no picture (a text-only Facebook post, say) can go out as a free branded
+          text card: the post's words on the brand's colours and logo. It is approved and posted
+          like a poster; nothing posts until the owner presses Post (owner, 2026-12-03). */}
+      {post && !archived && !restricted && !live.some((v) => v.metadata?.text_card === true) && (
+        <GlassPanel>
+          <div className="flex flex-wrap items-center gap-3">
+            <p className="min-w-0 flex-1 text-sm text-muted-foreground">
+              No picture for this post? Post it as a text card: your words on your brand colours and logo, free.
+            </p>
+            <Button variant="outline" size="sm" disabled={makeTextCard.isPending} onClick={() => makeTextCard.mutate(undefined)}>
+              <ImageIcon /> {makeTextCard.isPending ? "Making..." : "Make a text card"}
+            </Button>
+          </div>
         </GlassPanel>
       )}
 

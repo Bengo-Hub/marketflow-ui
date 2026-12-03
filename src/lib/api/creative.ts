@@ -57,6 +57,10 @@ export interface CreativeVersion {
     restricted_categories?: string[];
     extended_at?: string;
     recompose?: boolean;
+    /** A free branded card made from a team post's words (no picture). */
+    text_card?: boolean;
+    /** The poster words failed the marketing-laws review: the claim and the suggested honest lines. */
+    copy_review?: { claim?: string; honest?: { headline?: string; subline?: string; cta?: string } };
     approval?: { at?: string; user_id?: string; channel?: string };
     [k: string]: unknown;
   };
@@ -167,6 +171,8 @@ export const creativeApi = {
   offerings: (q: string) => apiClient.get<{ data: Offering[] }>(`${base}/offerings`, { params: { q } }).then((r) => r.data.data ?? []),
 
   makePoster: (briefId: string, data: VersionInput) => apiClient.post<CreativeVersion>(`${base}/briefs/${briefId}/versions`, data).then((r) => r.data),
+  /** A free branded card with the team post's words, for a post with no picture (owner, 2026-12-03). */
+  makeTextCard: (briefId: string) => apiClient.post<CreativeVersion>(`${base}/briefs/${briefId}/text-card`, {}).then((r) => r.data),
   version: (id: string) => apiClient.get<CreativeVersion>(`${base}/versions/${id}`).then((r) => r.data),
   approve: (id: string) => apiClient.post<CreativeVersion>(`${base}/versions/${id}/approve`).then((r) => r.data),
   discard: (id: string) => apiClient.post<CreativeVersion>(`${base}/versions/${id}/discard`).then((r) => r.data),

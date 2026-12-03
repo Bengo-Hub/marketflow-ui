@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { FeatureLock } from "@bengo-hub/shared-ui-lib/subscription";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Field } from "@/components/ui-kit";
@@ -10,6 +11,11 @@ import { apiErrorMessage } from "@/lib/api/errors";
 import { marketingOsApi, type RemixStyle } from "@/lib/api/marketing-os";
 
 const MAX_TACTICS = 4;
+
+/** Plan feature codes (subscriptions-api plans_marketflow.go marketflowStudioFeatures; marketflow-api studio_gate.go). */
+export const FEATURE_AD_TACTICS = "marketflow_ad_tactics";
+export const FEATURE_AD_REMIX = "marketflow_ad_remix";
+export const FEATURE_TEASER_SERIES = "marketflow_teaser_series";
 
 export interface TacticsRemixValue {
   tactics: string[];
@@ -48,6 +54,8 @@ export function TacticsRemixFields({ value, onChange }: { value: TacticsRemixVal
   return (
     <>
       <Field label="Tactics" hint="Optional. Pick up to 4 moves the ad should use; none lets the writer choose. Each keeps its honest limit.">
+        {/* Lite and up (owner, 2026-12-03): the lock names the plan that adds it. */}
+        <FeatureLock feature={FEATURE_AD_TACTICS} mode="badge">
         <div className="flex flex-wrap gap-2" role="group" aria-label="Tactics">
           {(tactics.data ?? []).map((t) => {
             const on = value.tactics.includes(t.key);
@@ -59,8 +67,10 @@ export function TacticsRemixFields({ value, onChange }: { value: TacticsRemixVal
           })}
           {tactics.isLoading && <span className="text-sm text-muted-foreground">Loading tactics...</span>}
         </div>
+        </FeatureLock>
       </Field>
-      <Field label="Remix a working ad" htmlFor="va-remix" hint="Optional. Paste the link of a post or ad that performs well (Instagram, Facebook, TikTok, YouTube). Only its structure and style are followed, never its words.">
+      <Field label="Remix a working ad" htmlFor="va-remix" hint="Optional. Paste the link of a post or ad that performs well (Instagram, Facebook, TikTok, YouTube). Only its structure and style are followed, never its words. Each plan includes a number of remixes a month.">
+        <FeatureLock feature={FEATURE_AD_REMIX} mode="badge">
         <div className="flex flex-col gap-2">
           <Input id="va-remix" value={link} placeholder="https://www.instagram.com/p/..." onChange={(e) => setLink(e.target.value)} />
           <Input aria-label="What makes it work" value={notes} maxLength={300} placeholder="What makes it work (optional)" onChange={(e) => setNotes(e.target.value)} />
@@ -68,6 +78,7 @@ export function TacticsRemixFields({ value, onChange }: { value: TacticsRemixVal
             {read.isPending ? "Reading..." : "Read ad"}
           </Button>
         </div>
+        </FeatureLock>
         {r && (
           <div className="mt-2 rounded-md border p-3 text-sm">
             <p className="font-medium">Following: {[r.format, r.hook_type].filter(Boolean).join(", ") || "this ad's shape"}</p>

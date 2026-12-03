@@ -17,6 +17,8 @@ import { useOfferingSearch } from "@/hooks/use-creative";
 import { apiErrorMessage } from "@/lib/api/errors";
 import { MAX_AUDIENCES, studioExtrasApi } from "@/lib/api/studio-extras";
 import { TeaserSeriesFields, emptyTeaser, teaserInput, type TeaserDraft } from "@/components/studio/teaser-series-fields";
+import { FeatureLock, useFeature } from "@bengo-hub/shared-ui-lib/subscription";
+import { FEATURE_TEASER_SERIES } from "@/components/studio/tactics-remix-fields";
 import { creativeApi, OBJECTIVES, type Objective, type Offering } from "@/lib/api/creative";
 import { kes } from "@/lib/api/billing";
 import { CreativePlanStep } from "@/components/studio/creative-plan-step";
@@ -65,6 +67,7 @@ export function NewAdForm({ onDone }: { onDone: (briefId?: string) => void }) {
   const [typedAudience, setTypedAudience] = useState("");
   const [kind, setKind] = useState<"single" | "teaser">("single");
   const [series, setSeries] = useState<TeaserDraft>(emptyTeaser);
+  const seriesInPlan = useFeature(FEATURE_TEASER_SERIES);
   const qc = useQueryClient();
   const teaser = useMutation({
     mutationFn: studioExtrasApi.createTeaserSeries,
@@ -293,7 +296,10 @@ export function NewAdForm({ onDone }: { onDone: (briefId?: string) => void }) {
             <CapsuleTabs label="Goal" value={objective} onChange={setObjective} options={OBJECTIVES} />
           </Field>
         ) : (
-          <TeaserSeriesFields value={series} onChange={setSeries} />
+          // Growth and up (owner, 2026-12-03): the lock names the plan that adds it.
+          <FeatureLock feature={FEATURE_TEASER_SERIES} mode="badge">
+            <TeaserSeriesFields value={series} onChange={setSeries} />
+          </FeatureLock>
         )}
         <Field label="Who is it for?" htmlFor="ad-aud" hint={`Optional. Pick up to ${MAX_AUDIENCES} of your audiences, generate them from your brand context, or type your own and press Enter.`}>
           {audiences.length > 0 && (
@@ -372,9 +378,15 @@ export function NewAdForm({ onDone }: { onDone: (briefId?: string) => void }) {
         <Button variant="outline" onClick={() => onDone()}>
           Cancel
         </Button>
-        <Button disabled={!valid || pending} onClick={submit}>
-          {pending ? "Creating..." : kind === "teaser" ? `Create ${series.parts} ads` : "Create ad"}
-        </Button>
+        {kind === "teaser" && !seriesInPlan ? (
+          <FeatureLock feature={FEATURE_TEASER_SERIES} mode="badge">
+            <Button disabled>{`Create ${series.parts} ads`}</Button>
+          </FeatureLock>
+        ) : (
+          <Button disabled={!valid || pending} onClick={submit}>
+            {pending ? "Creating..." : kind === "teaser" ? `Create ${series.parts} ads` : "Create ad"}
+          </Button>
+        )}
       </DialogFooter>
     </>
   );

@@ -141,6 +141,8 @@ function useVersionAction<A>(briefId: string, fn: (a: A) => Promise<unknown>, ok
 
 export const useMakePoster = (briefId: string) =>
   useVersionAction(briefId, (d: VersionInput) => creativeApi.makePoster(briefId, d), "Poster started. It takes about a minute.", "Could not start the poster");
+export const useMakeTextCard = (briefId: string) =>
+  useVersionAction(briefId, () => creativeApi.makeTextCard(briefId), "Text card started. It is ready in a few seconds, free.", "Could not make the text card");
 /** Approve keeps the files, so the plan's file limit can refuse it: show its hint and the plan page. */
 export function useApprove(briefId: string) {
   const qc = useQueryClient();

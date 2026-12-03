@@ -65,6 +65,9 @@ export function VersionCard({
   const busy = IN_PROGRESS.includes(v.status);
   const finished = v.status === "ready" || v.status === "approved";
   const isPoster = v.kind === "poster";
+  // A motion poster ("Make it move") is a video, so it posts like a video ad (owner, 2026-12-03).
+  const isMotion = v.kind === "video";
+  const postable = isPoster || isMotion;
   const expires = expiresAt(v);
   const restricted = v.metadata?.restricted_categories ?? [];
   const extended = !!v.metadata?.extended_at;
@@ -106,6 +109,7 @@ export function VersionCard({
         <div className="flex flex-wrap items-center gap-2">
           <span className="font-display text-sm font-semibold">Version {v.version_no}</span>
           {v.kind === "video" && <ToneBadge tone="primary">Motion</ToneBadge>}
+          {v.metadata?.text_card && <ToneBadge>Text card</ToneBadge>}
           {v.tier === "premium" && <ToneBadge>Premium</ToneBadge>}
           <ToneBadge tone={TONE[v.status]} className="ml-auto">
             {STATUS_LABEL[v.status] ?? humanize(v.status)}
@@ -140,12 +144,12 @@ export function VersionCard({
             <Button
               size="sm"
               disabled={approve.isPending}
-              onClick={() => approve.mutate(v.id, { onSuccess: () => isPoster && canPublish && asset && setOpen("post") })}
+              onClick={() => approve.mutate(v.id, { onSuccess: () => postable && canPublish && asset && setOpen("post") })}
             >
               <Check /> Approve
             </Button>
           )}
-          {v.status === "approved" && isPoster && asset && canPublish && !archived && (
+          {v.status === "approved" && postable && asset && canPublish && !archived && (
             <Button size="sm" onClick={() => setOpen("post")}>
               <Send /> Post
             </Button>
@@ -210,7 +214,7 @@ export function VersionCard({
           onOpenChange={(o) => !o && setOpen(null)}
           assetId={asset.id}
           versionId={v.id}
-          photo
+          photo={!isMotion}
           defaultCaption={adWords(v.copy as Record<string, unknown> | undefined)}
           seedCaption={seedCaption}
         />
