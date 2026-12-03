@@ -227,7 +227,7 @@ export function VersionCard({
         />
       )}
 
-      {redrawable && <RedrawDialog briefId={briefId} versionId={v.id} open={open === "redraw"} onOpenChange={(o) => !o && setOpen(null)} />}
+      {redrawable && <RedrawDialog briefId={briefId} versionId={v.id} motion={isMotion} open={open === "redraw"} onOpenChange={(o) => !o && setOpen(null)} />}
 
       <DiscardDialog
         open={open === "discard"}

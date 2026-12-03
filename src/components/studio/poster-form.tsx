@@ -24,13 +24,21 @@ const LAYOUTS = [
   { value: "benefits", label: "Benefits" },
   { value: "teaser", label: "Teaser" },
   { value: "hero", label: "Product" },
+  { value: "combo", label: "Combo" },
+  { value: "keyword_dm", label: "DM keyword" },
 ] as const;
-const ROW_LAYOUTS = ["event", "list", "benefits"];
+const ROW_LAYOUTS = ["event", "list", "benefits", "combo"];
 const ROW_HINT: Record<string, string> = {
   event: "One row each for the date, the place and the time.",
   list: "One short item per row, up to 5. They are numbered on the poster.",
   benefits: "3 to 5 benefits, one per row. Use honest words like helps or supports.",
+  combo: "2 or 3 products, one per row as Product - short note. Start a row with Use: for the How to use box.",
+  keyword_dm: "A paper note on the poster says DM me the word and your keyword.",
 };
+const ROW_PLACEHOLDER: Record<string, string> = {
+  combo: "Aloe Vera Gel - daily gut support\nForever Bee Pollen - natural energy\nUse: one capful each morning",
+};
+const MAX_KEYWORD = 20;
 
 /** Words a first poster starts with, from the offering the ad is about. */
 function defaults(brief: CreativeBrief) {
@@ -63,7 +71,8 @@ export function PosterForm({ brief, base, onStarted }: { brief: CreativeBrief; b
   const [cta, setCta] = useState(start.cta ?? "");
   const [layout, setLayout] = useState<string>(start.layout ?? "");
   const [rows, setRows] = useState((start.points ?? []).join("\n"));
-  const accentWord = start.accent_word ?? "";
+  // For a DM keyword poster the accent word is the keyword the buyer sends (one word, in capitals).
+  const [accentWord, setAccentWord] = useState(start.accent_word ?? "");
   const points = rows
     .split("\n")
     .map((r) => r.trim())
@@ -75,7 +84,7 @@ export function PosterForm({ brief, base, onStarted }: { brief: CreativeBrief; b
 
   const q = quote.data;
   const short = q && !q.enough;
-  const valid = prompt.trim().length > 0 && prompt.length <= 2000;
+  const valid = prompt.trim().length > 0 && prompt.length <= 2000 && (layout !== "keyword_dm" || accentWord.trim().length > 0);
 
   const submit = () =>
     make.mutate(
@@ -136,7 +145,16 @@ export function PosterForm({ brief, base, onStarted }: { brief: CreativeBrief; b
         <Field label="Layout" hint={ROW_HINT[layout] ?? (layout === "teaser" ? "A short headline in the middle and one button." : layout === "hero" ? "Your product with your brand and only a few words." : "The headline and your words over the picture.")}>
           <CapsuleTabs label="Layout" value={layout} onChange={setLayout} options={LAYOUTS.map((l) => ({ value: l.value, label: l.label }))} />
           {ROW_LAYOUTS.includes(layout) && (
-            <Textarea aria-label="Rows on the poster" rows={4} value={rows} maxLength={500} onChange={(e) => setRows(e.target.value)} placeholder="One row per line" />
+            <Textarea aria-label="Rows on the poster" rows={4} value={rows} maxLength={500} onChange={(e) => setRows(e.target.value)} placeholder={ROW_PLACEHOLDER[layout] ?? "One row per line"} />
+          )}
+          {layout === "keyword_dm" && (
+            <Input
+              aria-label="Keyword"
+              placeholder="Keyword, for example ALOE"
+              value={accentWord}
+              maxLength={MAX_KEYWORD}
+              onChange={(e) => setAccentWord(e.target.value.replace(/\s+/g, "").toUpperCase())}
+            />
           )}
         </Field>
 

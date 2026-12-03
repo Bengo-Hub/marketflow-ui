@@ -26,6 +26,7 @@ import { JourneyBar } from "@/components/studio/journey-bar";
 import { deriveJourney, stepIndex, type JourneyKey } from "@/lib/studio/journey";
 import { handoffMessage, readHandoff } from "@/lib/studio/handoff";
 import { readPostSeed } from "@/lib/studio/post-seed";
+import { textCardWords } from "@/lib/studio/text-card";
 
 /** Scrolls to a version's card, or to the form when there is none yet. */
 function goTo(versionId?: string) {
@@ -108,6 +109,7 @@ export default function AdPage() {
   // A team post opened here (item 36): its caption goes to the publish dialog, its open questions show here.
   const post = readPostSeed(b.metadata);
   const old = versions.filter((v) => v.status === "rejected" || v.status === "superseded");
+  const cardWords = textCardWords(b, live);
 
   return (
     <div className="space-y-6">
@@ -183,16 +185,17 @@ export default function AdPage() {
         </GlassPanel>
       )}
 
-      {/* A team post with no picture (a text-only Facebook post, say) can go out as a free branded
-          text card: the post's words on the brand's colours and logo. It is approved and posted
-          like a poster; nothing posts until the owner presses Post (owner, 2026-12-03). */}
-      {post && !archived && !restricted && !live.some((v) => v.metadata?.text_card === true) && (
+      {/* Any brief with words but no picture yet (a text-only team post, a team poster brief, a
+          poster that failed) can go out as a free branded text card: the words on the brand's
+          colours and logo. It is approved and posted like a poster; nothing posts until the owner
+          presses Post (owner, 2026-12-03; the rule is decisions log 180, lib/studio/text-card.ts). */}
+      {cardWords && !archived && !restricted && (
         <GlassPanel>
           <div className="flex flex-wrap items-center gap-3">
             <p className="min-w-0 flex-1 text-sm text-muted-foreground">
-              No picture for this post? Post it as a text card: your words on your brand colours and logo, free.
+              No picture yet? Post it as a text card: your words on your brand colours and logo, free.
             </p>
-            <Button variant="outline" size="sm" disabled={makeTextCard.isPending} onClick={() => makeTextCard.mutate(undefined)}>
+            <Button variant="outline" size="sm" disabled={makeTextCard.isPending} onClick={() => makeTextCard.mutate(cardWords)}>
               <ImageIcon /> {makeTextCard.isPending ? "Making..." : "Make a text card"}
             </Button>
           </div>

@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { apiErrorMessage } from "@/lib/api/errors";
 import { planRefusal, refusalLine, upgradeHref } from "@/lib/api/plan-limits";
 import { saveBlob } from "@/lib/download";
+import type { TextCardWords } from "@/lib/studio/text-card";
 import {
   creativeApi,
   IN_PROGRESS,
@@ -142,7 +143,7 @@ function useVersionAction<A>(briefId: string, fn: (a: A) => Promise<unknown>, ok
 export const useMakePoster = (briefId: string) =>
   useVersionAction(briefId, (d: VersionInput) => creativeApi.makePoster(briefId, d), "Poster started. It takes about a minute.", "Could not start the poster");
 export const useMakeTextCard = (briefId: string) =>
-  useVersionAction(briefId, () => creativeApi.makeTextCard(briefId), "Text card started. It is ready in a few seconds, free.", "Could not make the text card");
+  useVersionAction(briefId, (words: TextCardWords | undefined) => creativeApi.makeTextCard(briefId, words ?? {}),"Text card started. It is ready in a few seconds, free.", "Could not make the text card");
 /** Approve keeps the files, so the plan's file limit can refuse it: show its hint and the plan page. */
 export function useApprove(briefId: string) {
   const qc = useQueryClient();

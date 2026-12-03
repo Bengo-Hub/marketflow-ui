@@ -178,7 +178,8 @@ export const creativeApi = {
 
   makePoster: (briefId: string, data: VersionInput) => apiClient.post<CreativeVersion>(`${base}/briefs/${briefId}/versions`, data).then((r) => r.data),
   /** A free branded card with the team post's words, for a post with no picture (owner, 2026-12-03). */
-  makeTextCard: (briefId: string) => apiClient.post<CreativeVersion>(`${base}/briefs/${briefId}/text-card`, {}).then((r) => r.data),
+  makeTextCard: (briefId: string, words: { headline?: string; subline?: string; cta?: string } = {}) =>
+    apiClient.post<CreativeVersion>(`${base}/briefs/${briefId}/text-card`, words).then((r) => r.data),
   version: (id: string) => apiClient.get<CreativeVersion>(`${base}/versions/${id}`).then((r) => r.data),
   approve: (id: string) => apiClient.post<CreativeVersion>(`${base}/versions/${id}/approve`).then((r) => r.data),
   discard: (id: string) => apiClient.post<CreativeVersion>(`${base}/versions/${id}/discard`).then((r) => r.data),

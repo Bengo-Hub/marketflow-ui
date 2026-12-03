@@ -41,6 +41,13 @@ describe("Redraw with latest", () => {
     expect(canRedraw({ kind: "poster", status: "ready" }, false, false)).toBe(false);
   });
 
+  it("is offered for moving posters, not for uploaded videos", () => {
+    expect(canRedraw({ kind: "video", status: "failed" }, false, true)).toBe(true);
+    expect(canRedraw({ kind: "video", status: "approved" }, false, true)).toBe(true);
+    expect(canRedraw({ kind: "video", status: "ready", metadata: { source: "upload" } }, false, true)).toBe(false);
+    expect(canRedraw({ kind: "video", status: "queued" }, false, true)).toBe(false);
+  });
+
   it("asks first, then starts the new poster and scrolls to it", async () => {
     redraw.mockResolvedValue({ id: "v2" });
     const onOpenChange = show();
