@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Globe, Loader2, Smartphone, Sparkles } from "lucide-react";
+import { Check, Globe, ImagePlus, Loader2, Smartphone } from "lucide-react";
 import { toast } from "sonner";
 import { BrandImagesPanel } from "@/components/media/brand-images-panel";
 import { Button } from "@/components/ui/button";
@@ -318,7 +318,7 @@ export function AssetPicker({
               title={need === 0 ? "You already have enough pictures that fit this ad" : "Uses AI credits"}
               onClick={() => generate.mutate()}
             >
-              {making || generate.isPending ? <Loader2 className="size-4 animate-spin" /> : <Sparkles className="size-4" />}
+              {making || generate.isPending ? <Loader2 className="size-4 animate-spin" /> : <ImagePlus className="size-4" />}
               {making || generate.isPending
                 ? "Making pictures..."
                 : need === 0
