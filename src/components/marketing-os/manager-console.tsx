@@ -334,10 +334,103 @@ function StepOutput({ step, shortlist }: { step: TeamStep; shortlist: Set<string
       </div>
     );
   }
+  // Every other output is JSON for the team; the owner reads it as cards (owner, 2026-12-03: raw
+  // JSON loses a layman). Posts get their own card; anything else is shown as labelled sections.
+  const posts = Array.isArray(out?.posts) ? (out.posts as Record<string, unknown>[]) : null;
+  if (posts) {
+    return (
+      <div className="grid gap-3 md:grid-cols-2">
+        {posts.map((p, i) => (
+          <PostCard key={i} post={p} />
+        ))}
+      </div>
+    );
+  }
+  return <ReadableValue value={out} />;
+}
+
+// "[NEED: ...]" marks a fact the writer could not confirm; it is shown apart as a question.
+const needRe = /\[NEED:\s*([^\]]+)\]/g;
+
+function splitNeeds(text: string): { body: string; needs: string[] } {
+  const needs = [...text.matchAll(needRe)].map((m) => m[1].trim());
+  return { body: text.replace(needRe, "").trim(), needs };
+}
+
+function PostCard({ post }: { post: Record<string, unknown> }) {
+  const str = (k: string) => (typeof post[k] === "string" ? (post[k] as string) : "");
+  const text = splitNeeds(str("text"));
+  const hook = splitNeeds(str("hook"));
+  const needs = [...hook.needs, ...text.needs];
   return (
-    <pre className="text-xs bg-muted rounded-lg p-3 overflow-x-auto whitespace-pre-wrap">
-      {JSON.stringify(out, null, 2)}
-    </pre>
+    <div className="rounded-lg border p-3 space-y-2 text-sm">
+      {str("platform") && <Badge variant="secondary" className="text-[10px]">{str("platform")}</Badge>}
+      {hook.body && <p className="font-medium">{hook.body}</p>}
+      {text.body && <p className="whitespace-pre-wrap">{text.body}</p>}
+      {str("visual") && (
+        <p className="text-xs text-muted-foreground">
+          <span className="font-medium">What it shows: </span>
+          {str("visual")}
+        </p>
+      )}
+      {needs.length > 0 && (
+        <div className="rounded-md bg-amber-500/10 px-2 py-1.5 text-xs text-amber-800 dark:text-amber-300">
+          Please confirm: {needs.join("; ")}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function humanKey(k: string) {
+  const s = k.replace(/[_-]+/g, " ").trim();
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
+/** Any JSON value as plain sections: objects as labelled rows, lists as cards or bullets. */
+function ReadableValue({ value, depth = 0 }: { value: unknown; depth?: number }) {
+  if (value === null || value === undefined || value === "") return null;
+  if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") {
+    const { body, needs } = splitNeeds(String(value));
+    return (
+      <span className="whitespace-pre-wrap">
+        {body}
+        {needs.length > 0 && <span className="ml-1 text-xs text-amber-700 dark:text-amber-400">(please confirm: {needs.join("; ")})</span>}
+      </span>
+    );
+  }
+  if (Array.isArray(value)) {
+    if (value.every((v) => typeof v !== "object" || v === null)) {
+      return (
+        <ul className="list-disc pl-5 space-y-1">
+          {value.map((v, i) => (
+            <li key={i}>
+              <ReadableValue value={v} depth={depth + 1} />
+            </li>
+          ))}
+        </ul>
+      );
+    }
+    return (
+      <div className="grid gap-3 md:grid-cols-2">
+        {value.map((v, i) => (
+          <div key={i} className="rounded-lg border p-3 text-sm">
+            <ReadableValue value={v} depth={depth + 1} />
+          </div>
+        ))}
+      </div>
+    );
+  }
+  const entries = Object.entries(value as Record<string, unknown>).filter(([, v]) => v !== null && v !== undefined && v !== "");
+  return (
+    <div className={cn("space-y-2 text-sm", depth === 0 && "rounded-lg border p-3")}>
+      {entries.map(([k, v]) => (
+        <div key={k}>
+          <p className="text-xs font-medium text-muted-foreground">{humanKey(k)}</p>
+          <ReadableValue value={v} depth={depth + 1} />
+        </div>
+      ))}
+    </div>
   );
 }
 
