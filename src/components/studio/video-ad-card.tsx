@@ -135,7 +135,8 @@ export function VideoAdCard({
 }
 
 /** One Try again for a failed video ad, whatever step failed (marketflow-api RetryVideoAd): a
- * failed script is written again with the same choices, a failed render runs again with the same
+ * failed script is written again with the same choices, a storyboard that could not start is drawn
+ * again from the same script, a failed render runs again with the same
  * approved script, storyboard and plan. The failed try was not charged. */
 function RetryFailed({ briefId, versionId, stage }: { briefId: string; versionId: string; stage: string }) {
   const retry = useRetryVideoAd(briefId);
@@ -146,7 +147,11 @@ function RetryFailed({ briefId, versionId, stage }: { briefId: string; versionId
       </Button>
       <span className="text-sm text-muted-foreground">
         Nothing was charged for the failed try.{" "}
-        {stage === "render" ? "The same approved plan is used." : "The script is written again with the same choices."}
+        {stage === "render"
+          ? "The same approved plan is used."
+          : stage === "storyboard"
+            ? "The storyboard is drawn again from the same script."
+            : "The script is written again with the same choices."}
       </span>
     </div>
   );
