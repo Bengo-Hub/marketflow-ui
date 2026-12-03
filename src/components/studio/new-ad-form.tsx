@@ -22,6 +22,7 @@ import { kes } from "@/lib/api/billing";
 import { CreativePlanStep } from "@/components/studio/creative-plan-step";
 import type { BriefPlan } from "@/lib/studio/creative-plan";
 import { rememberBriefPrompt } from "@/lib/studio/prompt-prefill";
+import { adNameFor, audiencesFor, fullOfferingName, matchOffering, searchTerms } from "@/lib/studio/offering-match";
 
 function optionOf(o: Offering): ComboboxOption {
   const promo = o.type === "PROMOTION";
@@ -44,7 +45,20 @@ export function NewAdForm({ onDone }: { onDone: (briefId?: string) => void }) {
   const known = useRef(new Map<string, Offering>());
   const [picked, setPicked] = useState("");
   const [offering, setOffering] = useState<Record<string, unknown> | null>(null);
-  const [title, setTitle] = useState("");
+  const [title, setTitleState] = useState("");
+  // The ad name the form filled in itself; it follows the chosen offering until the owner types one.
+  const autoTitle = useRef("");
+  const setTitle = (t: string) => {
+    autoTitle.current = "";
+    setTitleState(t);
+  };
+  const suggestTitle = (t: string) => {
+    if (title.trim() && title !== autoTitle.current) return;
+    autoTitle.current = t;
+    setTitleState(t);
+  };
+  // "Which one do you mean?": close catalogue items for what the owner wrote, best first.
+  const [choices, setChoices] = useState<{ options: Offering[]; typed: string } | null>(null);
   const [objective, setObjective] = useState<Objective>("sales");
   // "Who is it for?" takes several audiences (owner, 2026-11-30): picked chips and typed ones.
   const [audiences, setAudiences] = useState<string[]>([]);
@@ -105,18 +119,30 @@ export function NewAdForm({ onDone }: { onDone: (briefId?: string) => void }) {
   const [question, setQuestion] = useState("");
   const fill = useMutation({
     mutationFn: (text: string) => marketingOsApi.optimize(text),
-    onSuccess: (spec) => {
+    onSuccess: async (spec, text) => {
       if (spec.injection_suspected) {
         toast.error("That request could not be read. Describe the ad in your own words.");
         return;
       }
       const e = spec.entities ?? {};
-      if (e.offering) {
-        const name = e.offering.trim();
-        const match = top.data?.find((o) => o.name.toLowerCase() === name.toLowerCase());
-        if (match) choose(`${match.source}:${match.source_id}`);
-        else typed(name);
-        if (!title.trim()) setTitle(`${name} ad`);
+      // The offering is found in the catalogue by meaning, not by the exact words (owner,
+      // 2026-12-03): a clear best item is chosen, close ones are asked about, and only when
+      // nothing fits is the owner's own text kept.
+      const name = e.offering?.trim() ? fullOfferingName(text, e.offering.trim()) : "";
+      setChoices(null);
+      if (name || !catalogueDown) {
+        const input = { offering: name, audience: e.audience, text };
+        const found = await Promise.all(searchTerms(input).map((q) => creativeApi.offerings(q).catch(() => [] as Offering[])));
+        const pool = new Map<string, Offering>();
+        for (const o of [...(top.data ?? []), ...found.flat()]) {
+          const key = `${o.source}:${o.source_id}`;
+          known.current.set(key, o);
+          if (!pool.has(key)) pool.set(key, o);
+        }
+        const m = matchOffering(input, [...pool.values()]);
+        if (m.kind === "pick") choose(`${m.offering.source}:${m.offering.source_id}`);
+        else if (m.kind === "ask") setChoices({ options: m.options, typed: name });
+        else if (name) typed(name, true);
       }
       for (const a of (e.audience ?? "").split(/[,;]/)) addAudience(a);
       const goal = `${e.objective ?? ""} ${e.goal ?? ""}`.toLowerCase();
@@ -134,9 +160,10 @@ export function NewAdForm({ onDone }: { onDone: (briefId?: string) => void }) {
   const choose = (value: string, opt?: ComboboxOption) => {
     setPicked(value);
     const o = top.data?.find((x) => `${x.source}:${x.source_id}` === value) ?? known.current.get(value);
+    setChoices(null);
     if (o) {
       setOffering(snapshot(o));
-      if (!title.trim()) setTitle(o.type === "PROMOTION" ? o.name : `${o.name} ad`);
+      suggestTitle(o.type === "PROMOTION" ? o.name : adNameFor(o.name));
     } else if (opt) {
       setOffering({ name: opt.label });
     } else {
@@ -144,13 +171,15 @@ export function NewAdForm({ onDone }: { onDone: (briefId?: string) => void }) {
     }
   };
 
-  const typed = (name: string) => {
+  const typed = (name: string, fromWords = false) => {
     const t = name.trim();
     if (!t) return;
     const value = `typed:${t}`;
     setPicked(value);
     setOffering({ name: t });
-    if (!title.trim()) setTitle(`${t} ad`);
+    setChoices(null);
+    // A program the owner wrote as "Name: detail" is named after the program.
+    suggestTitle(adNameFor(t, fromWords));
     return { value, label: t };
   };
 
@@ -225,9 +254,35 @@ export function NewAdForm({ onDone }: { onDone: (briefId?: string) => void }) {
                 for (const o of found) known.current.set(`${o.source}:${o.source_id}`, o);
                 return found.map(optionOf);
               }}
-              onCreate={typed}
+              onCreate={(t) => typed(t)}
               createLabel={'Use "{text}"'}
             />
+          )}
+          {choices && (
+            <div className="mt-2 space-y-1.5" role="group" aria-label="Which one do you mean?">
+              <p className="text-sm font-medium">Which one do you mean?</p>
+              <div className="flex flex-wrap gap-1.5">
+                {choices.options.map((o) => (
+                  <button
+                    key={`${o.source}:${o.source_id}`}
+                    type="button"
+                    onClick={() => choose(`${o.source}:${o.source_id}`)}
+                    className="rounded-full border border-primary/40 bg-primary/5 px-3 py-1 text-left text-xs font-medium hover:bg-primary/10"
+                  >
+                    {o.name}
+                  </button>
+                ))}
+                {choices.typed && (
+                  <button
+                    type="button"
+                    onClick={() => typed(choices.typed, true)}
+                    className="rounded-full border border-border px-3 py-1 text-xs hover:bg-accent"
+                  >
+                    Use what I wrote
+                  </button>
+                )}
+              </div>
+            </div>
           )}
         </Field>
         <Field label={kind === "teaser" ? "Series name" : "Ad name"} required htmlFor="ad-title" hint="Only you see this.">
@@ -272,7 +327,8 @@ export function NewAdForm({ onDone }: { onDone: (briefId?: string) => void }) {
               reads the brand context, knowledge base and the offer chosen above (owner, 2026-11-28). */}
           <div className="mt-2 flex flex-wrap items-center gap-1.5">
             {/* A chosen audience shows once, in the chosen list above (owner, 2026-12-02). */}
-            {(brand.data?.audience ?? []).filter((a) => !audiences.includes(a)).slice(0, 8).map((a) => (
+            {/* Only the brand audiences that fit the chosen offering, best first (owner, 2026-12-03). */}
+            {audiencesFor(brand.data?.audience ?? [], offering).filter((a) => !audiences.includes(a)).slice(0, 8).map((a) => (
               <button key={a} type="button" disabled={audiences.length >= MAX_AUDIENCES} onClick={() => toggleAudience(a)}
                 className="rounded-full border border-border px-3 py-1 text-xs hover:bg-accent disabled:opacity-50">
                 {a}
@@ -281,7 +337,12 @@ export function NewAdForm({ onDone }: { onDone: (briefId?: string) => void }) {
             <AIFieldButton
               field="audience"
               label="Generate with AI"
-              form={() => ({ offer: [offering?.name, offering?.description].filter((v): v is string => typeof v === "string" && v !== "").join(": "), ad_name: title, goal: objective })}
+              form={() => ({
+                offer: [offering?.name, offering?.description].filter((v): v is string => typeof v === "string" && v !== "").join(": "),
+                price: typeof offering?.price === "number" ? kes(offering.price) : "",
+                ad_name: title,
+                goal: objective,
+              })}
               onResult={(s) => (s.items ?? []).forEach((a) => addAudience(a))}
             />
           </div>
