@@ -90,6 +90,11 @@ export const adCampaignsApi = {
     apiClient
       .post(`/api/v1/ads/campaigns/${platform}/${account}/${encodeURIComponent(external)}/${active ? "resume" : "pause"}`)
       .then((r) => r.data),
+  /** Ends the campaign for good on its platform (admins; audit logged; no undo on any platform). */
+  end: (platform: string, account: string, external: string, name: string) =>
+    apiClient
+      .post<{ status: string }>(`/api/v1/ads/campaigns/${platform}/${account}/${encodeURIComponent(external)}/end`, { name })
+      .then((r) => r.data),
 };
 
 export interface AdCampaignFilters {

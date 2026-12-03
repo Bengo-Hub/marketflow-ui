@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { AlertTriangle, ArrowLeft, ExternalLink, Eye, Pause, Play } from "lucide-react";
+import { AlertTriangle, ArrowLeft, CircleStop, ExternalLink, Eye, Pause, Play } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { CapsuleTabs, ConfirmDialog, ErrorState, GlassPanel, StatusBadge, ToneBadge } from "@/components/ui-kit";
 import { useAdminLocked, useIsRestricted } from "@/hooks/use-access";
@@ -17,6 +17,8 @@ import { GoogleAssetsPanel } from "@/components/campaigns/google-assets-panel";
 import { BudgetCard } from "@/components/campaigns/budget-card";
 
 const num = new Intl.NumberFormat();
+// A campaign that may still serve can be ended; completed or removed ones have nothing to end.
+const ENDABLE = new Set(["active", "paused", "not_delivering", "in_review"]);
 const dayFmt = new Intl.DateTimeFormat(undefined, { weekday: "short", day: "numeric", month: "short" });
 
 /**
@@ -43,7 +45,22 @@ export default function LiveCampaignPage() {
     },
     onError: (e) => toast.error(apiErrorMessage(e, "The platform did not accept the change")),
   });
+  // End for good (item 25): Google removes it, Meta archives it, TikTok deletes it; none can be
+  // undone, so the confirm offers Pause instead. Its archived videos can then be deleted forever.
+  const [ending, setEnding] = useState(false);
+  const end = useMutation({
+    mutationFn: () => adCampaignsApi.end(platform, account, ext, r?.name ?? ""),
+    onSuccess: () => {
+      setEnding(false);
+      toast.success("Campaign ended. Its archived videos can now be deleted forever.");
+      void qc.invalidateQueries({ queryKey: ["ad-campaign"] });
+      void qc.invalidateQueries({ queryKey: ["ad-campaigns"] });
+      void qc.invalidateQueries({ queryKey: ["campaigns"] });
+    },
+    onError: (e) => toast.error(apiErrorMessage(e, "The platform did not end the campaign")),
+  });
   const label = PLATFORM_LABEL[platform] ?? platform;
+  const endable = !!r && ENDABLE.has(r.status);
 
   return (
     <div className="space-y-6">
@@ -119,6 +136,11 @@ export default function LiveCampaignPage() {
                     {r.status === "paused" ? <Play /> : <Pause />} {r.status === "paused" ? "Resume" : "Pause"}
                   </Button>
                 )}
+                {!locked && !restricted && r.can_toggle && endable && (
+                  <Button variant="outline" className="text-destructive" onClick={() => setEnding(true)}>
+                    <CircleStop /> End campaign
+                  </Button>
+                )}
                 {r.campaign_id && (
                   <Link href={`/${orgSlug}/campaigns/${r.campaign_id}`} className="inline-flex h-10 items-center rounded-xl border border-border px-4 text-sm font-medium hover:bg-muted">
                     MarketFlow record
@@ -192,6 +214,15 @@ export default function LiveCampaignPage() {
             variant="default"
             pending={toggle.isPending}
             onConfirm={() => toggle.mutate()}
+          />
+          <ConfirmDialog
+            open={ending}
+            onOpenChange={setEnding}
+            title={`End "${r.name}" for good?`}
+            description={`It stops on ${label} and cannot be switched back on; its results stay in your reports. To stop it for a while instead, use Pause. Once it has ended, its archived videos can be deleted forever.`}
+            confirmLabel="End campaign"
+            pending={end.isPending}
+            onConfirm={() => end.mutate()}
           />
         </>
       )}
