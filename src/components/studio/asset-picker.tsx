@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Globe, Smartphone } from "lucide-react";
+import { Check, Globe, Loader2, Smartphone, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { BrandImagesPanel } from "@/components/media/brand-images-panel";
 import { Button } from "@/components/ui/button";
@@ -11,6 +11,9 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { Field } from "@/components/ui-kit";
 import {
+  AI_POLL_MAX,
+  AI_POLL_MS,
+  aiPicturesNeeded,
   assetCandidatesApi,
   candidateId,
   initialSelection,
@@ -19,6 +22,7 @@ import {
   SOURCE_LABELS,
   toggleSelection,
   type AssetCandidates,
+  type AssetNeedKind,
 } from "@/lib/api/asset-candidates";
 import { apiErrorMessage } from "@/lib/api/errors";
 import { cn } from "@/lib/utils";
@@ -99,11 +103,29 @@ export function keptChoice(list: AssetCandidates | undefined, chosen: string[], 
  * its page, the website and the brand pictures, ticked best first. "Find more pictures" reads the
  * website once more; "Upload from phone" adds brand pictures; links are an advanced option only.
  */
-export function AssetPicker({ briefId, state, label = "Pictures" }: { briefId: string; state: AssetPickerState; label?: string }) {
+export function AssetPicker({
+  briefId,
+  state,
+  label = "Pictures",
+  kind = "poster",
+}: {
+  briefId: string;
+  state: AssetPickerState;
+  label?: string;
+  /** Which ad the pictures are for; it decides how many pictures "Make pictures with AI" makes. */
+  kind?: AssetNeedKind;
+}) {
   const qc = useQueryClient();
   const [uploading, setUploading] = useState(false);
   const data = state.list.data;
   const candidates = data?.candidates ?? [];
+  const job = data?.ai_job;
+  const making = job?.status === "running";
+  const need = aiPicturesNeeded(data, kind, state.selected, state.max);
+  const nothingFits = !candidates.some((c) => c.fits);
+  const [gaveUp, setGaveUp] = useState(false);
+  const polls = useRef(0);
+  const watched = useRef<string | null>(null);
 
   // Pictures the owner just added are ticked, as far as there is room.
   const tickNew = (before: AssetCandidates | undefined, after: AssetCandidates, onlyWhenEmpty: boolean) => {
@@ -130,6 +152,61 @@ export function AssetPicker({ briefId, state, label = "Pictures" }: { briefId: s
     },
     onError: (e) => toast.error(apiErrorMessage(e, "Pictures could not be fetched just now.")),
   });
+
+  // When a picture job ends, its pictures are ticked (as far as there is room) and the owner told.
+  const jobEnded = (after: AssetCandidates) => {
+    const j = after.ai_job;
+    if (!j) return;
+    if (j.status === "done") {
+      const made = new Set(j.image_ids ?? []);
+      let next = state.selected;
+      for (const c of after.candidates) {
+        const id = candidateId(c);
+        if (c.brand_image_id && made.has(c.brand_image_id) && !next.includes(id)) next = toggleSelection(next, id, state.max);
+      }
+      if (next !== state.selected) state.setSelected(next);
+      toast.success(`${j.made} picture${j.made === 1 ? "" : "s"} made with AI and ticked.`);
+      if (j.note) toast.info(j.note);
+    } else {
+      toast.error(j.note ?? "The pictures could not be made just now. Nothing was charged.");
+    }
+  };
+
+  const generate = useMutation({
+    mutationFn: () => assetCandidatesApi.generate(briefId, { for: kind, count: need }),
+    onSuccess: (r) => {
+      setGaveUp(false);
+      qc.setQueryData(assetCandidatesKey(briefId), r);
+      if (r.ai_job?.status !== "running") toast.info(r.notes?.at(-1) ?? "You already have enough pictures that fit this ad.");
+    },
+    onError: (e) => toast.error(apiErrorMessage(e, "Pictures could not be made just now. Nothing was charged.")),
+  });
+
+  // While pictures are being made, the list is read again every few seconds, a bounded number of
+  // times; a request is never held open for the whole job.
+  useEffect(() => {
+    if (!making || !job) return;
+    if (watched.current !== job.job_id) {
+      watched.current = job.job_id;
+      polls.current = 0;
+    }
+    if (polls.current >= AI_POLL_MAX) {
+      setGaveUp(true);
+      return;
+    }
+    const jobId = job.job_id;
+    const t = setTimeout(async () => {
+      polls.current += 1;
+      try {
+        const r = await qc.fetchQuery({ queryKey: assetCandidatesKey(briefId), queryFn: () => assetCandidatesApi.list(briefId), staleTime: 0 });
+        if (r.ai_job?.job_id === jobId && r.ai_job.status !== "running") jobEnded(r);
+      } catch {
+        // the next read tries again, within the bound
+      }
+    }, AI_POLL_MS);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [making, job?.job_id, data]);
 
   const closeUpload = async () => {
     setUploading(false);
@@ -179,7 +256,7 @@ export function AssetPicker({ briefId, state, label = "Pictures" }: { briefId: s
                     )}
                     title={c.from || SOURCE_LABELS[c.source]}
                   >
-                    {c.fits ? "Fits this ad" : SOURCE_LABELS[c.source]}
+                    {c.source === "ai" ? SOURCE_LABELS.ai : c.fits ? "Fits this ad" : SOURCE_LABELS[c.source]}
                   </span>
                   {on && (
                     <span className="absolute right-1 top-1 flex size-5 items-center justify-center rounded-full bg-primary text-primary-foreground">
@@ -210,6 +287,15 @@ export function AssetPicker({ briefId, state, label = "Pictures" }: { briefId: s
           {state.selected.length} of {state.max} chosen
         </p>
 
+        {making && job && (
+          <p className="flex items-center gap-2 rounded-xl bg-muted px-3 py-2 text-sm" role="status">
+            <Loader2 className="size-4 shrink-0 animate-spin" />
+            {gaveUp
+              ? "This is taking longer than usual. Open this ad again in a few minutes to see the pictures."
+              : `Making ${job.asked} picture${job.asked === 1 ? "" : "s"} with AI. This takes about a minute; they will appear here, ticked.`}
+          </p>
+        )}
+
         <div className="flex flex-wrap gap-2">
           <Button
             type="button"
@@ -222,6 +308,24 @@ export function AssetPicker({ briefId, state, label = "Pictures" }: { briefId: s
             <Globe className="size-4" />
             {findMore.isPending ? "Looking..." : "Find more pictures"}
           </Button>
+          {data?.can_make_with_ai && (
+            <Button
+              type="button"
+              variant={nothingFits && need > 0 && !making ? "default" : "outline"}
+              size="sm"
+              data-highlight={nothingFits && need > 0 ? "true" : undefined}
+              disabled={making || generate.isPending || need === 0}
+              title={need === 0 ? "You already have enough pictures that fit this ad" : "Uses AI credits"}
+              onClick={() => generate.mutate()}
+            >
+              {making || generate.isPending ? <Loader2 className="size-4 animate-spin" /> : <Sparkles className="size-4" />}
+              {making || generate.isPending
+                ? "Making pictures..."
+                : need === 0
+                  ? "Enough pictures fit"
+                  : `Make ${need} picture${need === 1 ? "" : "s"} with AI`}
+            </Button>
+          )}
           <Button type="button" variant="outline" size="sm" onClick={() => setUploading(true)}>
             <Smartphone className="size-4" />
             Upload from phone

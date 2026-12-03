@@ -164,7 +164,7 @@ export function VideoAdForm({ brief }: { brief: CreativeBrief }) {
           </Field>
         )}
         {presenter && <FacePicker value={face} onChange={setFace} />}
-        <AssetPicker briefId={brief.id} state={pictures} label="Your pictures" />
+        <AssetPicker briefId={brief.id} state={pictures} label="Your pictures" kind="video" />
         <UploadedVideoPicker
           use="scene"
           label="Optional: add your own video clips"
