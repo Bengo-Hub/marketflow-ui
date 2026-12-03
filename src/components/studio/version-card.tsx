@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Check, Clock, Copy, Download, Film, MoreVertical, PenLine, Repeat2, Send, Share2, TriangleAlert, X } from "lucide-react";
+import { Check, Clock, Copy, Download, Film, MoreVertical, PenLine, RefreshCw, Repeat2, Send, Share2, TriangleAlert, X } from "lucide-react";
 import { toast } from "sonner";
 import { useMutation } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
@@ -16,6 +16,7 @@ import { DeleteVersionButton, RestoreVersionButton } from "@/components/studio/d
 import { useApprove, useExtend, useMotion, useRevise, useDownloadAsset } from "@/hooks/use-creative";
 import { useCanPublish, useIsRestricted } from "@/hooks/use-access";
 import { PublishDialog } from "@/components/studio/publish-dialog";
+import { RedrawDialog, canRedraw } from "@/components/studio/redraw-dialog";
 import { adWords } from "@/lib/studio/post-caption";
 import { apiErrorMessage } from "@/lib/api/errors";
 import { creativeApi, expiresAt, IN_PROGRESS, mainAsset, posterFrame, STATUS_LABEL, type CreativeVersion, type Tier, type VersionStatus } from "@/lib/api/creative";
@@ -36,7 +37,7 @@ const TONE: Record<VersionStatus, Tone> = {
 const ASPECT: Record<string, string> = { "1080x1080": "aspect-square", "1080x1350": "aspect-[4/5]", "1080x1920": "aspect-[9/16]" };
 const when = new Intl.DateTimeFormat("en-KE", { dateStyle: "medium", timeStyle: "short" });
 
-type Open = "revise" | "motion" | "share" | "discard" | "post" | null;
+type Open = "revise" | "motion" | "share" | "discard" | "post" | "redraw" | null;
 
 export function VersionCard({
   briefId,
@@ -72,6 +73,7 @@ export function VersionCard({
   const restricted = v.metadata?.restricted_categories ?? [];
   const extended = !!v.metadata?.extended_at;
   const editable = !archived && isPoster && (finished || v.status === "superseded");
+  const redrawable = canRedraw(v, archived, canApprove);
 
   return (
     <article className="glass flex min-w-0 flex-col overflow-hidden rounded-[1.25rem]">
@@ -168,7 +170,7 @@ export function VersionCard({
               <Download /> {download.isPending ? "Downloading..." : "Download"}
             </Button>
           )}
-          {(finished || editable) && !reviewer && (
+          {(finished || editable || redrawable) && !reviewer && (
             <DropdownMenu>
               <DropdownMenuTrigger aria-label={`More for version ${v.version_no}`} className="ml-auto inline-flex h-10 w-10 items-center justify-center rounded-xl hover:bg-accent">
                 <MoreVertical className="size-4" />
@@ -187,6 +189,11 @@ export function VersionCard({
                 {isPoster && !archived && (
                   <DropdownMenuItem onClick={onRemake}>
                     <Repeat2 /> New poster like this
+                  </DropdownMenuItem>
+                )}
+                {redrawable && (
+                  <DropdownMenuItem onClick={() => setOpen("redraw")}>
+                    <RefreshCw /> Redraw with latest
                   </DropdownMenuItem>
                 )}
                 {finished && (
@@ -219,6 +226,8 @@ export function VersionCard({
           seedCaption={seedCaption}
         />
       )}
+
+      {redrawable && <RedrawDialog briefId={briefId} versionId={v.id} open={open === "redraw"} onOpenChange={(o) => !o && setOpen(null)} />}
 
       <DiscardDialog
         open={open === "discard"}

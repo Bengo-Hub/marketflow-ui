@@ -29,4 +29,11 @@ describe("posterSeed", () => {
     expect(readSeed({ poster_seed: s })).toEqual(s);
     expect(readSeed({})).toBeNull();
   });
+  it("keeps the layout, its rows (at most 5) and the accent word", () => {
+    const s = posterSeed({ ...brief, layout: "List", points: ["One", " ", "Two [NEED: a third]", "3", "4", "5", "6"], accent_word: "Soft" })!;
+    expect(s.layout).toBe("list");
+    expect(s.points).toEqual(["One", "Two", "3", "4", "5"]);
+    expect(s.accent_word).toBe("Soft");
+    expect(readSeed({ poster_seed: s })).toEqual(s);
+  });
 });

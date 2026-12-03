@@ -48,7 +48,7 @@ export interface CreativeVersion {
   kind: "poster" | "video" | "video_ad";
   tier: Tier;
   format: PosterFormat;
-  copy?: { prompt?: string; headline?: string; subline?: string; price?: string; cta?: string; script?: unknown; end_card?: unknown };
+  copy?: { prompt?: string; headline?: string; subline?: string; price?: string; cta?: string; layout?: string; points?: string[]; accent_word?: string; script?: unknown; end_card?: unknown };
   status: VersionStatus;
   credits: number;
   error?: string;
@@ -106,6 +106,12 @@ export interface VersionInput {
   cta?: string;
   photo_urls?: string[];
   parent_version_id?: string;
+  /** How the words are laid out (event, list, benefits, teaser, hero; empty is the band), from the team's poster brief. */
+  layout?: string;
+  /** The event, list or benefit rows, at most 5. */
+  points?: string[];
+  /** One headline word drawn in the brand colour. */
+  accent_word?: string;
 }
 
 export interface ReviseInput {
@@ -195,6 +201,8 @@ export const creativeApi = {
       blob: r.data,
       name: fileNameFrom(String(r.headers["content-disposition"] ?? "")),
     })),
+  /** Makes a poster again with today's design rules; the old one and its files are deleted once the new one starts. 409 when it is posted or scheduled. */
+  redraw: (id: string) => apiClient.post<CreativeVersion>(`${base}/versions/${id}/redraw`).then((r) => r.data),
   revise: (id: string, data: ReviseInput) => apiClient.post<CreativeVersion>(`${base}/versions/${id}/revise`, data).then((r) => r.data),
   extend: (id: string) => apiClient.post<CreativeVersion>(`${base}/versions/${id}/extend`).then((r) => r.data),
   motion: (id: string, data: MotionInput) => apiClient.post<CreativeVersion>(`${base}/versions/${id}/motion`, data).then((r) => r.data),

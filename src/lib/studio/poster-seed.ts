@@ -11,6 +11,10 @@ export interface PosterSeed {
   subline: string;
   cta: string;
   format: PosterFormat;
+  /** The layout the team picked (decisions log 164), its rows and the accent word; drawn by our compositor. */
+  layout?: string;
+  points?: string[];
+  accent_word?: string;
 }
 
 const FORMATS: PosterFormat[] = ["1920x1080", "1080x1080", "1080x1350", "1080x1920"];
@@ -30,7 +34,14 @@ export function posterSeed(output: unknown): PosterSeed | null {
   if (!prompt) return null;
   const sizes = Array.isArray(o.sizes) ? o.sizes : [];
   const format = (sizes.find((s) => FORMATS.includes(s as PosterFormat)) as PosterFormat | undefined) ?? "1080x1080";
-  return { prompt, headline: str(o.headline, 200), subline: str(o.subline, 200), cta: str(o.cta, 200), format };
+  const seed: PosterSeed = { prompt, headline: str(o.headline, 200), subline: str(o.subline, 200), cta: str(o.cta, 200), format };
+  const layout = str(o.layout, 20).toLowerCase();
+  if (layout) seed.layout = layout;
+  const points = (Array.isArray(o.points) ? o.points : []).map((p) => str(p, 80)).filter(Boolean).slice(0, 5);
+  if (points.length) seed.points = points;
+  const accent = str(o.accent_word, 40);
+  if (accent) seed.accent_word = accent;
+  return seed;
 }
 
 /** readSeed returns a brief's stored seed, if any. */

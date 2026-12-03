@@ -16,11 +16,28 @@ import { readSeed } from "@/lib/studio/poster-seed";
 const MAX_PHOTOS = 4;
 const MAX_LINE = 200;
 
+/** How the words are laid out (decisions log 164). The marketing team's poster brief picks one; the owner can change it. */
+const LAYOUTS = [
+  { value: "", label: "Plain" },
+  { value: "event", label: "Event" },
+  { value: "list", label: "List" },
+  { value: "benefits", label: "Benefits" },
+  { value: "teaser", label: "Teaser" },
+  { value: "hero", label: "Product" },
+] as const;
+const ROW_LAYOUTS = ["event", "list", "benefits"];
+const ROW_HINT: Record<string, string> = {
+  event: "One row each for the date, the place and the time.",
+  list: "One short item per row, up to 5. They are numbered on the poster.",
+  benefits: "3 to 5 benefits, one per row. Use honest words like helps or supports.",
+};
+
 /** Words a first poster starts with, from the offering the ad is about. */
 function defaults(brief: CreativeBrief) {
   // A brief made from the marketing team's poster brief starts from the team's words.
   const seed = readSeed(brief.metadata);
-  if (seed) return { prompt: seed.prompt, headline: seed.headline, subline: seed.subline, price: "", cta: seed.cta, format: seed.format };
+  if (seed)
+    return { prompt: seed.prompt, headline: seed.headline, subline: seed.subline, price: "", cta: seed.cta, format: seed.format, layout: seed.layout, points: seed.points, accent_word: seed.accent_word };
   const o = brief.offering ?? {};
   const promo = o.type === "PROMOTION";
   const ends = o.ends_at ? new Date(o.ends_at).toLocaleDateString("en-KE", { day: "numeric", month: "short" }) : "";
@@ -44,6 +61,14 @@ export function PosterForm({ brief, base, onStarted }: { brief: CreativeBrief; b
   const [subline, setSubline] = useState(start.subline ?? "");
   const [price, setPrice] = useState(start.price ?? "");
   const [cta, setCta] = useState(start.cta ?? "");
+  const [layout, setLayout] = useState<string>(start.layout ?? "");
+  const [rows, setRows] = useState((start.points ?? []).join("\n"));
+  const accentWord = start.accent_word ?? "";
+  const points = rows
+    .split("\n")
+    .map((r) => r.trim())
+    .filter(Boolean)
+    .slice(0, 5);
   const photos = pictures.photoUrls;
   const quote = useCreativeQuote(brief.tenant_id, tier);
   const make = useMakePoster(brief.id);
@@ -64,6 +89,9 @@ export function PosterForm({ brief, base, onStarted }: { brief: CreativeBrief; b
         cta: cta.trim(),
         photo_urls: photos.length ? photos : undefined,
         parent_version_id: base?.id,
+        layout: layout || undefined,
+        points: ROW_LAYOUTS.includes(layout) && points.length ? points : undefined,
+        accent_word: accentWord || undefined,
       },
       { onSuccess: onStarted },
     );
@@ -104,6 +132,13 @@ export function PosterForm({ brief, base, onStarted }: { brief: CreativeBrief; b
           </div>
           <p className="text-xs text-muted-foreground">You can change the words later for free. The picture stays the same.</p>
         </fieldset>
+
+        <Field label="Layout" hint={ROW_HINT[layout] ?? (layout === "teaser" ? "A short headline in the middle and one button." : layout === "hero" ? "Your product with your brand and only a few words." : "The headline and your words over the picture.")}>
+          <CapsuleTabs label="Layout" value={layout} onChange={setLayout} options={LAYOUTS.map((l) => ({ value: l.value, label: l.label }))} />
+          {ROW_LAYOUTS.includes(layout) && (
+            <Textarea aria-label="Rows on the poster" rows={4} value={rows} maxLength={500} onChange={(e) => setRows(e.target.value)} placeholder="One row per line" />
+          )}
+        </Field>
 
         <div className={cn("rounded-xl px-3 py-2.5 text-sm", short ? "bg-warning/10 text-warning" : "bg-muted text-muted-foreground")} aria-live="polite">
           {quote.isLoading && "Checking your credits..."}
