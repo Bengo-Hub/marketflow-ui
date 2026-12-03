@@ -36,7 +36,7 @@ import { cn } from "@/lib/utils";
 import { fieldLabel, unfilledFields } from "@/lib/templates/fill";
 import { formatBudget } from "@/lib/money";
 import { CapsuleTabs } from "@/components/ui-kit";
-import { adLanguageOf, LANGUAGE_OPTIONS, withLanguage, withPeriod, type AdLanguage } from "@/lib/templates/period-language";
+import { adLanguageOf, LANGUAGE_OPTIONS, PERIOD_DAYS, periodLabel, withLanguage, withPeriod, type AdLanguage } from "@/lib/templates/period-language";
 
 const MAX_ASK = 2000;
 
@@ -61,7 +61,6 @@ function entityValue(key: string, v: unknown): string {
   return String(v);
 }
 
-const PERIOD_DAYS = [7, 14, 30, 90];
 
 /**
  * What the optimiser understood: shown before anything is charged. Period and language can be
@@ -86,50 +85,70 @@ function SpecPreview({
     ([k, v]) => k !== "period_days" && k !== "language" && v !== undefined && v !== "" && !(Array.isArray(v) && v.length === 0),
   );
   const days = spec.entities?.period_days;
-  const periodOptions = (days && !PERIOD_DAYS.includes(days) ? [...PERIOD_DAYS, days].sort((a, b) => a - b) : PERIOD_DAYS).map((d) => ({
+  const offered: number[] = [...PERIOD_DAYS];
+  const periodOptions = (days && !offered.includes(days) ? [...offered, days].sort((a, b) => a - b) : offered).map((d) => ({
     value: String(d),
-    label: `${d} days`,
+    label: periodLabel(d),
   }));
   const language = adLanguageOf(spec.entities?.language) ?? "en";
+  // The brief's first line names the job ("Task: Recurring marketing loops."); the rest is for the
+  // team, so it stays folded away (owner, 2026-12-03: the card must read easily).
+  const brief = spec.optimised_brief || "";
+  const task = brief.match(/Task:\s*([^.\n]+)/i)?.[1]?.trim() || spec.playbook;
+  const missing = spec.missing_fields ?? [];
   return (
-    <div className="rounded-lg border bg-muted/40 p-4 space-y-3">
-      <p className="text-sm">
-        <span className="text-muted-foreground">We understood this as </span>
-        <span className="font-medium">{spec.optimised_brief || spec.playbook}</span>
-      </p>
-      <p className="text-xs text-muted-foreground">
-        {who ? `${who.name} (${who.role}) will take it.` : "Your Marketing Manager will plan it."}
-        {spec.complexity === "campaign" && " This is a multi-step job; the manager splits it across the team."}
-      </p>
+    <div className="rounded-xl border bg-card p-4 space-y-4 shadow-sm">
+      <div className="space-y-1">
+        <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Here is what we will do</p>
+        <p className="text-base font-semibold">{task}</p>
+        <p className="text-sm text-muted-foreground">
+          {who ? `${who.name}, your ${who.role}, takes it.` : "Your Marketing Manager plans it."}
+          {spec.complexity === "campaign" && " It has a few steps, so the manager shares them across the team."}
+        </p>
+      </div>
       {entries.length > 0 && (
-        <dl className="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1 text-sm">
+        <dl className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           {entries.map(([k, v]) => (
-            <div key={k} className="contents">
-              <dt className="text-muted-foreground">{ENTITY_LABELS[k] ?? k}</dt>
-              <dd>{entityValue(k, v)}</dd>
+            <div key={k} className="rounded-lg bg-muted/50 px-3 py-2">
+              <dt className="text-xs text-muted-foreground">{ENTITY_LABELS[k] ?? k}</dt>
+              <dd className="text-sm font-medium break-words">{entityValue(k, v)}</dd>
             </div>
           ))}
         </dl>
       )}
-      <div className="space-y-2 text-sm">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-muted-foreground">Period</span>
-          <CapsuleTabs
-            label="Period"
-            options={periodOptions}
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <label className="space-y-1 text-sm">
+          <span className="text-xs text-muted-foreground">How long</span>
+          <select
+            className="h-10 w-full rounded-lg border bg-background px-3 text-sm"
+            aria-label="Period"
             value={days ? String(days) : ""}
-            onChange={(v) => !busy && onPeriod(Number(v))}
-          />
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-muted-foreground">Language</span>
+            disabled={busy}
+            onChange={(e) => onPeriod(Number(e.target.value))}
+          >
+            {!days && <option value="">Choose how long</option>}
+            {periodOptions.map((o) => (
+              <option key={o.value} value={o.value}>
+                {o.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <div className="space-y-1 text-sm">
+          <span className="text-xs text-muted-foreground">Language</span>
           <CapsuleTabs label="Language" options={LANGUAGE_OPTIONS} value={language} onChange={(l) => !busy && onLanguage(l)} />
         </div>
       </div>
-      {spec.missing_fields && spec.missing_fields.length > 0 && (
-        <p className="text-sm text-amber-700 dark:text-amber-400">
-          Still needed: {spec.missing_fields.map((f) => ENTITY_LABELS[f] ?? f).join(", ")}.
+      {missing.length > 0 && (
+        <p className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm text-amber-800 dark:text-amber-300">
+          One more thing: please add {missing.map((f) => (ENTITY_LABELS[f] ?? f).toLowerCase()).join(" and ")} to your request.
         </p>
+      )}
+      {brief && (
+        <details className="text-sm">
+          <summary className="cursor-pointer text-muted-foreground">See the full brief for the team</summary>
+          <p className="mt-2 whitespace-pre-wrap text-muted-foreground">{brief}</p>
+        </details>
       )}
     </div>
   );

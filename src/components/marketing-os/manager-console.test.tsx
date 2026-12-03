@@ -62,8 +62,8 @@ describe("ManagerConsole period and language", () => {
       </QueryClientProvider>,
     );
     fireEvent.click(screen.getByRole("button", { name: /Check first/ }));
-    await waitFor(() => expect(screen.getByText(/We understood this as/)).toBeInTheDocument());
-    fireEvent.click(screen.getByRole("tab", { name: "14 days" }));
+    await waitFor(() => expect(screen.getByText(/Here is what we will do/)).toBeInTheDocument());
+    fireEvent.change(screen.getByLabelText("Period"), { target: { value: "14" } });
     await waitFor(() => expect(optimize).toHaveBeenCalledTimes(2));
     expect(changes[0]).toBe("Write posts about Aloe gel for the next 14 days.");
     expect(optimize.mock.calls[1][0]).toBe("Write posts about Aloe gel for the next 14 days.");

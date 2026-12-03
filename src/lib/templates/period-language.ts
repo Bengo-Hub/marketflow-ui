@@ -28,7 +28,16 @@ export function brandLanguage(v: unknown): AdLanguage {
   return adLanguageOf(v) ?? "en";
 }
 
-export const PERIOD_OPTIONS = ["7 days", "14 days", "30 days", "90 days"] as const;
+// The one list of periods offered anywhere (templates, the "We understood this as" card): 1 to 10
+// days, then two weeks, a month and longer (owner, 2026-12-03: short runs are common).
+export const PERIOD_DAYS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 14, 30, 60, 90] as const;
+
+/** "1 day", "14 days". */
+export function periodLabel(days: number): string {
+  return days === 1 ? "1 day" : `${days} days`;
+}
+
+export const PERIOD_OPTIONS = PERIOD_DAYS.map(periodLabel);
 export const DEFAULT_PERIOD = "7 days";
 
 // A language the request already asks for; a mix is one phrase, so it is matched first.
@@ -50,9 +59,9 @@ const namedRe = /\b(?:this|next|one|a)\s+(?:week|month)\b|\bwiki\s+(?:hii|ijayo|
 /** The request with its period set to days: an existing period phrase is replaced, else added. */
 export function withPeriod(text: string, days: number): string {
   const t = text.trim();
-  if (countRe.test(t)) return t.replace(countRe, `${days} days`);
-  if (namedRe.test(t)) return t.replace(namedRe, `the next ${days} days`);
-  return appendPhrase(t, `for ${days} days`);
+  if (countRe.test(t)) return t.replace(countRe, periodLabel(days));
+  if (namedRe.test(t)) return t.replace(namedRe, `the next ${periodLabel(days)}`);
+  return appendPhrase(t, `for ${periodLabel(days)}`);
 }
 
 function appendPhrase(text: string, phrase: string): string {
