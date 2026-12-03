@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { Sparkles } from "lucide-react";
+import { Coins } from "lucide-react";
 import { toast } from "sonner";
 import { buttonVariants } from "@/components/ui/button";
 import { useCredits } from "@/hooks/use-billing";
@@ -52,7 +52,7 @@ export function BuyCreditsBadge({
   if (inline) {
     return (
       <span className={cn("inline-flex flex-wrap items-center gap-1 text-sm text-amber-700 dark:text-amber-400", className)}>
-        <Sparkles className="size-3.5" aria-hidden />
+        <Coins className="size-3.5" aria-hidden />
         {message ?? "Buy AI credits to continue."} {link}
       </span>
     );
@@ -66,7 +66,7 @@ export function BuyCreditsBadge({
       )}
     >
       <span className="inline-flex items-center gap-2">
-        <Sparkles className="size-4 text-amber-600" aria-hidden />
+        <Coins className="size-4 text-amber-600" aria-hidden />
         {message ?? "Buy AI credits to continue."}
       </span>
       {link}
