@@ -35,6 +35,8 @@ import { isBrandImagesRequired } from "@/lib/api/brand-images";
 import { cn } from "@/lib/utils";
 import { fieldLabel, unfilledFields } from "@/lib/templates/fill";
 import { formatBudget } from "@/lib/money";
+import { CapsuleTabs } from "@/components/ui-kit";
+import { adLanguageOf, LANGUAGE_OPTIONS, withLanguage, withPeriod, type AdLanguage } from "@/lib/templates/period-language";
 
 const MAX_ASK = 2000;
 
@@ -59,12 +61,36 @@ function entityValue(key: string, v: unknown): string {
   return String(v);
 }
 
-/** What the optimiser understood: shown before anything is charged. */
-function SpecPreview({ spec, team }: { spec: TaskSpec; team: TeamMember[] }) {
+const PERIOD_DAYS = [7, 14, 30, 90];
+
+/**
+ * What the optimiser understood: shown before anything is charged. Period and language can be
+ * changed here; a change rewrites the request text and reads it again, so the request and the
+ * team's task spec always agree.
+ */
+function SpecPreview({
+  spec,
+  team,
+  onPeriod,
+  onLanguage,
+  busy,
+}: {
+  spec: TaskSpec;
+  team: TeamMember[];
+  onPeriod: (days: number) => void;
+  onLanguage: (l: AdLanguage) => void;
+  busy: boolean;
+}) {
   const who = team.find((m) => m.key === spec.specialist);
   const entries = Object.entries(spec.entities ?? {}).filter(
-    ([, v]) => v !== undefined && v !== "" && !(Array.isArray(v) && v.length === 0),
+    ([k, v]) => k !== "period_days" && k !== "language" && v !== undefined && v !== "" && !(Array.isArray(v) && v.length === 0),
   );
+  const days = spec.entities?.period_days;
+  const periodOptions = (days && !PERIOD_DAYS.includes(days) ? [...PERIOD_DAYS, days].sort((a, b) => a - b) : PERIOD_DAYS).map((d) => ({
+    value: String(d),
+    label: `${d} days`,
+  }));
+  const language = adLanguageOf(spec.entities?.language) ?? "en";
   return (
     <div className="rounded-lg border bg-muted/40 p-4 space-y-3">
       <p className="text-sm">
@@ -85,6 +111,21 @@ function SpecPreview({ spec, team }: { spec: TaskSpec; team: TeamMember[] }) {
           ))}
         </dl>
       )}
+      <div className="space-y-2 text-sm">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-muted-foreground">Period</span>
+          <CapsuleTabs
+            label="Period"
+            options={periodOptions}
+            value={days ? String(days) : ""}
+            onChange={(v) => !busy && onPeriod(Number(v))}
+          />
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-muted-foreground">Language</span>
+          <CapsuleTabs label="Language" options={LANGUAGE_OPTIONS} value={language} onChange={(l) => !busy && onLanguage(l)} />
+        </div>
+      </div>
       {spec.missing_fields && spec.missing_fields.length > 0 && (
         <p className="text-sm text-amber-700 dark:text-amber-400">
           Still needed: {spec.missing_fields.map((f) => ENTITY_LABELS[f] ?? f).join(", ")}.
@@ -328,7 +369,7 @@ export function ManagerConsole({
   const [tier, setTier] = useState("");
 
   const preview = useMutation({
-    mutationFn: () => marketingOsApi.optimize(draft.trim()),
+    mutationFn: (text: string) => marketingOsApi.optimize(text.trim()),
     onSuccess: (s) => {
       setSpec(s);
       setRes(null);
@@ -448,7 +489,7 @@ export function ManagerConsole({
                 )}
                 Set up my team
               </Button>
-              <Button variant="outline" onClick={() => preview.mutate()} disabled={!draft.trim() || tooLong || unfilled.length > 0 || busy}>
+              <Button variant="outline" onClick={() => preview.mutate(draft)} disabled={!draft.trim() || tooLong || unfilled.length > 0 || busy}>
                 {preview.isPending && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />}
                 Check first (free)
               </Button>
@@ -476,7 +517,25 @@ export function ManagerConsole({
           </div>
         )}
 
-        {spec && <SpecPreview spec={spec} team={team} />}
+        {spec && (
+          <SpecPreview
+            spec={spec}
+            team={team}
+            busy={busy}
+            onPeriod={(d) => {
+              const next = withPeriod(draft, d);
+              onDraftChange(next);
+              setRes(null);
+              preview.mutate(next);
+            }}
+            onLanguage={(l) => {
+              const next = withLanguage(draft, l);
+              onDraftChange(next);
+              setRes(null);
+              preview.mutate(next);
+            }}
+          />
+        )}
 
         {spec?.injection_suspected && (
           <p className="flex items-center gap-2 text-sm text-amber-700 dark:text-amber-400">
@@ -581,7 +640,7 @@ export function ManagerConsole({
                           {
                             title: seed.headline || "Poster from the marketing team",
                             objective: "awareness",
-                            language: result.spec?.entities?.language === "sw" ? "sw" : "en",
+                            language: adLanguageOf(result.spec?.entities?.language) ?? "en",
                             metadata: { poster_seed: seed, source: "marketing_team", run_id: res?.run_id },
                           },
                           { onSuccess: (b) => router.push(`/${orgSlug}/studio/${b.id}`) },

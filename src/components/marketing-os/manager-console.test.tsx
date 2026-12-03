@@ -1,11 +1,15 @@
 import { describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 const askStream = vi.fn();
+const optimize = vi.fn();
 vi.mock("@/lib/api/marketing-os", async (importOriginal) => {
   const real = await importOriginal<typeof import("@/lib/api/marketing-os")>();
-  return { ...real, marketingOsApi: { ...real.marketingOsApi, askStream: (...a: unknown[]) => askStream(...a) } };
+  return {
+    ...real,
+    marketingOsApi: { ...real.marketingOsApi, askStream: (...a: unknown[]) => askStream(...a), optimize: (...a: unknown[]) => optimize(...a) },
+  };
 });
 
 // The poster button opens the Studio with the app router.
@@ -32,5 +36,45 @@ describe("ManagerConsole team setup", () => {
     await waitFor(() => expect(screen.getByText(/Your marketing team is ready/)).toBeInTheDocument());
     expect(askStream.mock.calls[0][0]).toMatchObject({ team_setup: true });
     expect(screen.getByText(/^Free\./)).toBeInTheDocument();
+  });
+});
+
+// Item 29 (owner, 2026-12-03): period and language on the "We understood this as" card can be
+// changed; a change rewrites the request and reads it again, so the request and the spec agree.
+describe("ManagerConsole period and language", () => {
+  it("rewrites the request when the owner picks a period or a language", async () => {
+    cleanup(); // the team setup test's console is still mounted (no global cleanup here)
+    const spec = (days: number, language: string) => ({
+      playbook: "content-posts",
+      specialist: "content_writer",
+      complexity: "single",
+      entities: { offering: "Aloe gel", period_days: days, language },
+      optimised_brief: "Posts about Aloe gel",
+      confidence: 0.9,
+    });
+    optimize.mockResolvedValueOnce(spec(7, "en")).mockResolvedValueOnce(spec(14, "en")).mockResolvedValueOnce(spec(14, "mixed"));
+    const changes: string[] = [];
+    let draft = "Write posts about Aloe gel for this week.";
+    const qc = new QueryClient();
+    const { rerender } = render(
+      <QueryClientProvider client={qc}>
+        <ManagerConsole orgSlug="shop" team={[]} draft={draft} onDraftChange={(v) => changes.push((draft = v))} />
+      </QueryClientProvider>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Check first/ }));
+    await waitFor(() => expect(screen.getByText(/We understood this as/)).toBeInTheDocument());
+    fireEvent.click(screen.getByRole("tab", { name: "14 days" }));
+    await waitFor(() => expect(optimize).toHaveBeenCalledTimes(2));
+    expect(changes[0]).toBe("Write posts about Aloe gel for the next 14 days.");
+    expect(optimize.mock.calls[1][0]).toBe("Write posts about Aloe gel for the next 14 days.");
+    rerender(
+      <QueryClientProvider client={qc}>
+        <ManagerConsole orgSlug="shop" team={[]} draft={draft} onDraftChange={(v) => changes.push((draft = v))} />
+      </QueryClientProvider>,
+    );
+    fireEvent.click(screen.getByRole("tab", { name: "English + Swahili" }));
+    await waitFor(() => expect(optimize).toHaveBeenCalledTimes(3));
+    expect(changes[1]).toBe("Write posts about Aloe gel for the next 14 days, in English and Swahili mixed.");
+    await waitFor(() => expect(screen.getByRole("tab", { name: "English + Swahili" })).toHaveAttribute("aria-selected", "true"));
   });
 });
