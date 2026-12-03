@@ -188,11 +188,11 @@ export default function PlatformProvidersPage() {
   );
 }
 
-/** Up to three equal columns, chosen by the content width rather than the viewport. */
+/** One card per row: each card lays itself out across the width (provider-card.tsx), so the page scrolls less (owner, 2026-12-03). */
 function CardGrid({ children }: { children: React.ReactNode }) {
   return (
     <div className="@container">
-      <div className="grid grid-cols-1 gap-4 @2xl:grid-cols-2 @6xl:grid-cols-3">{children}</div>
+      <div className="grid grid-cols-1 gap-4">{children}</div>
     </div>
   );
 }

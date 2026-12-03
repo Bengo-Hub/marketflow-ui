@@ -259,8 +259,13 @@ export function ProviderCard({
   return (
     <article
       aria-labelledby={titleId}
-      className={cn("@container glass flex h-full min-w-0 flex-col rounded-[1.25rem] p-4 sm:p-5", className)}
+      className={cn("@container/card glass flex h-full min-w-0 flex-col rounded-[1.25rem] p-4 sm:p-5", className)}
     >
+      {/* Full-width card (owner, 2026-12-03: less vertical scrolling): on a wide card the
+          description, defaults and balance sit on the left and the keys and actions on the right;
+          a narrow card stacks them as before. */}
+      <div className="grid min-w-0 flex-1 grid-cols-1 gap-x-8 @4xl/card:grid-cols-[minmax(16rem,2fr)_minmax(0,3fr)]">
+      <div className="min-w-0">
       <header className="flex items-start gap-3">
         <ProviderLogo slug={provider.logoSlug} color={provider.logoColor} brandColor={provider.brandColor} name={provider.name} size={40} />
         <div className="min-w-0 flex-1">
@@ -332,6 +337,8 @@ export function ProviderCard({
         </div>
       )}
 
+      </div>
+      <div className="@container flex min-w-0 flex-col [&>*:first-child]:@4xl/card:mt-0">
       {mainFields.length > 0 && <div className={cn("mt-4", fieldGrid)}>{mainFields.map(renderField)}</div>}
 
       {advancedFields.length > 0 && (
@@ -425,6 +432,8 @@ export function ProviderCard({
           )}
         </div>
       </footer>
+      </div>
+      </div>
     </article>
   );
 }
