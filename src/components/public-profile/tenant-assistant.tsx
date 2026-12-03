@@ -2,14 +2,15 @@ import { normalizeHex, DEFAULT_BRAND_COLOR } from "@/lib/brand";
 import { AI_API_URL } from "@/lib/urls";
 
 /**
- * The assistant on a business's page wears that business's name (owner, 2026-11-28), for example
- * "Urban Loft AI"; "Vera" stays on Codevertex's own sites. A long name keeps its first words.
+ * The assistant on a business's page wears that business's name alone (owner, 2026-12-03: no
+ * "AI" after it), for example "Urban Loft"; "Vera" stays on Codevertex's own sites, also without
+ * "AI". A long name keeps its first words.
  */
 export function assistantName(business?: string): string {
   const name = (business ?? "").replace(/\s+/g, " ").trim();
   if (!name) return "Vera";
   const short = name.length > 24 ? name.slice(0, 24).replace(/\s+\S*$/, "") || name.slice(0, 24) : name;
-  return `${short} AI`;
+  return short;
 }
 
 /**

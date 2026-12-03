@@ -614,7 +614,7 @@
   var panel = document.createElement('div');
   panel.className = 'panel';
   panel.setAttribute('role', 'dialog');
-  panel.setAttribute('aria-label', widgetTitle + ' AI chat');
+  panel.setAttribute('aria-label', widgetTitle + ' chat');
 
   var welcomeHTML = [
     '  <div class="welcome" id="vera-welcome">',
@@ -638,7 +638,7 @@
     welcomeHTML,
     '</div>',
     '<form class="inp" id="vera-form">',
-    '  <input id="vera-input" placeholder="Ask Vera anything…" autocomplete="off" aria-label="Message" />',
+    '  <input id="vera-input" placeholder="Ask ' + escHTML(widgetTitle) + ' anything…" autocomplete="off" aria-label="Message" />',
     '  <button type="submit" aria-label="Send">',
     '    <svg class="send-icon" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M2 21l21-9L2 3v7l15 2-15 2v7z"/></svg>',
     '  </button>',
