@@ -447,7 +447,7 @@ function ComplaintFinder({ added, full, onAdd, orgSlug }: { added: string[]; ful
         <p className="text-xs text-muted-foreground">We searched this when you set up your brand. Add what rings true; nothing is used until you do.</p>
       )}
       {!find.data && suggested?.status === "no_credits" && (
-        <p className="text-xs text-muted-foreground">We could not search your market at setup because your AI credits were used up. Search here once you have credits.</p>
+        <p className="text-xs text-muted-foreground">We could not search your market at setup because there were no AI credits to spend. A free trial includes none; your plan&apos;s credits start with your first payment, or you can buy a bundle on your billing page. We search again the next time you save your brand, or search here once you have credits.</p>
       )}
       {find.isSuccess && themes.length === 0 && <p className="text-sm text-muted-foreground">No low reviews found for that search. Try a broader description.</p>}
       {themes.length > 0 && (

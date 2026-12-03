@@ -42,11 +42,16 @@ export function PlanStepPanel({ done }: { done: boolean }) {
 }
 
 /** The widget step: the embed code to copy, and "I've added it". A lead from the widget also completes it. */
-export function WidgetStepPanel({ slug, color, done }: { slug: string; color?: string; done: boolean }) {
+export function WidgetStepPanel({ slug, color, done, forever }: { slug: string; color?: string; done: boolean; forever?: boolean }) {
   const mark = useMarkStep();
   const snippet = widgetSnippet(slug, color);
   return (
     <div className="space-y-3 text-sm">
+      {forever && (
+        <p className="rounded-lg bg-success/10 p-3 text-success">
+          Your public page already carries the chat assistant, so this step is done. Add the code below only if you also have a website of your own.
+        </p>
+      )}
       <p className="text-muted-foreground">Paste this just before the closing body tag of your website. It works on any site, WordPress and Shopify included.</p>
       <pre className="overflow-x-auto rounded-lg bg-muted p-3 text-xs" aria-label="Widget code">
         {snippet}

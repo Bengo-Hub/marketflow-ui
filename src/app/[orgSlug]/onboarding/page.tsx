@@ -186,7 +186,9 @@ export default function OnboardingPage() {
                       {st.key === "brand_images" && <BrandImagesPanel />}
                       {st.key === "plan" && <PlanStepPanel done={st.done} />}
                       {st.key === "widget" && (
-                        <WidgetStepPanel slug={profile.data?.slug ?? orgSlug} color={typeof brandColor === "string" ? brandColor : undefined} done={st.done} />
+                        <WidgetStepPanel slug={profile.data?.slug ?? orgSlug} color={typeof brandColor === "string" ? brandColor : undefined} done={st.done}
+                          forever={profile.data?.business_type === "flp"}
+                        />
                       )}
                       {st.key === "share_page" && <ShareStepPanel slug={profile.data?.slug ?? orgSlug} businessName={profile.data?.name} done={st.done} />}
                       {profile.isLoading && st.key === "profile" && <div className="h-24 animate-pulse rounded-xl bg-muted" />}
