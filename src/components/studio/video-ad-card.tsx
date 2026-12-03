@@ -2,7 +2,7 @@
 
 import { DeleteVersionButton, RestoreVersionButton } from "@/components/studio/delete-version-button";
 import { useState } from "react";
-import { Check, Clapperboard, Film, LoaderCircle, Pencil, Play, RefreshCw, Rocket, Send, Share2, Trash2, TriangleAlert } from "lucide-react";
+import { Check, Clapperboard, Film, LoaderCircle, Pencil, Play, RefreshCw, Rocket, RotateCcw, Send, Share2, Trash2, TriangleAlert } from "lucide-react";
 import { BuyCreditsBadge } from "@/components/billing/buy-credits-badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -27,6 +27,7 @@ import {
   useRedrawActor,
   useResetSettings,
   useRenderVideoAd,
+  useRetryVideoAd,
   useReviseVideoAd,
   useSaveScript,
   useVideoAdQuote,
@@ -105,8 +106,8 @@ export function VideoAdCard({
       {busy && <Progress stage={parts.stage} />}
       {parts.stage === "render" && (busy || version.status === "failed") && <RenderSteps steps={renderSteps(version.metadata)} />}
       {version.error && <p className="mb-3 text-sm text-destructive">{version.error}</p>}
-      {version.status === "failed" && parts.stage === "render" && !archived && !restricted && (
-        <RetryRender briefId={briefId} versionId={version.id} />
+      {version.status === "failed" && !archived && !restricted && (
+        <RetryFailed briefId={briefId} versionId={version.id} stage={parts.stage} />
       )}
       {version.status === "script_ready" && !archived && !restricted && <ScriptReview briefId={briefId} version={version} />}
       {canApprove && !version.approved_at && (
@@ -122,16 +123,20 @@ export function VideoAdCard({
   );
 }
 
-/** A failed render runs again with the same approved script, storyboard and plan; the failed
- * attempt was refunded, so this is charged once like the first press. */
-function RetryRender({ briefId, versionId }: { briefId: string; versionId: string }) {
-  const render = useRenderVideoAd(briefId);
+/** One Try again for a failed video ad, whatever step failed (marketflow-api RetryVideoAd): a
+ * failed script is written again with the same choices, a failed render runs again with the same
+ * approved script, storyboard and plan. The failed try was not charged. */
+function RetryFailed({ briefId, versionId, stage }: { briefId: string; versionId: string; stage: string }) {
+  const retry = useRetryVideoAd(briefId);
   return (
     <div className="mb-3 flex flex-wrap items-center gap-3">
-      <Button disabled={render.isPending} onClick={() => render.mutate(versionId)}>
-        Try again
+      <Button disabled={retry.isPending} onClick={() => retry.mutate(versionId)}>
+        <RotateCcw className="size-4" aria-hidden /> {retry.isPending ? "Starting..." : "Try again"}
       </Button>
-      <span className="text-sm text-muted-foreground">Nothing was charged for the failed try. The same approved plan is used.</span>
+      <span className="text-sm text-muted-foreground">
+        Nothing was charged for the failed try.{" "}
+        {stage === "render" ? "The same approved plan is used." : "The script is written again with the same choices."}
+      </span>
     </div>
   );
 }

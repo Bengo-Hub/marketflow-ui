@@ -21,6 +21,7 @@ import { CapsuleTabs, Field, GlassPanel } from "@/components/ui-kit";
 import { useAdTemplates, useCreateVideoAd, useVoices } from "@/hooks/use-video-ads";
 import { FORMATS, type CreativeBrief, type PosterFormat } from "@/lib/api/creative";
 import { DELIVERIES, VIDEO_KIND_FEATURE, VIDEO_KINDS, templateKind, templatesFor, type Delivery, type VideoKind } from "@/lib/api/video-ads";
+import { showNewDraft } from "@/lib/studio/show-new-draft";
 
 const LENGTHS = [15, 30, 45, 60] as const;
 const MAX_PHOTOS = 8;
@@ -98,7 +99,7 @@ export function VideoAdForm({ brief }: { brief: CreativeBrief }) {
             approach: chosen?.key,
             tactics: moves.tactics.length > 0 ? moves.tactics : undefined,
             remix: moves.remix,
-          });
+          }, { onSuccess: () => showNewDraft() });
         }}
       >
         <Field label="Type" hint={hint}>

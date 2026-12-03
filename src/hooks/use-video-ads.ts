@@ -72,5 +72,7 @@ export const useApprovePlan = (briefId: string) =>
   useAction(briefId, videoAdsApi.approvePlan, "Generation plan approved", "Could not approve the plan");
 export const useRenderVideoAd = (briefId: string) =>
   useAction(briefId, videoAdsApi.render, "Video started. A presenter ad takes about 5 to 10 minutes.", "Could not start the video");
-export const useReviseVideoAd = (briefId: string) =>
+export const useRetryVideoAd = (briefId: string) =>
+  useAction(briefId, videoAdsApi.retry, "Trying again. This page updates by itself.", "Could not try again");
+export const useReviseVideoAd =(briefId: string) =>
   useAction(briefId, videoAdsApi.revision, "A copy of the script is ready to change. Unchanged scenes are reused.", "Could not start the change");

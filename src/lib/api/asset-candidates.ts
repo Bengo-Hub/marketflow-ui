@@ -16,6 +16,8 @@ export interface AssetCandidate {
   /** Set for a stored brand picture; its url is a link that expires in minutes. */
   brand_image_id?: string;
   preselected: boolean;
+  /** True when the picture matches the ad's offering (its description, file or page); these come first. */
+  fits?: boolean;
 }
 
 export interface AssetCandidates {

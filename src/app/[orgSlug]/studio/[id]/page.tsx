@@ -20,6 +20,7 @@ import { apiErrorMessage } from "@/lib/api/errors";
 import { OBJECTIVES, type CreativeVersion } from "@/lib/api/creative";
 import { cn } from "@/lib/utils";
 import { boostAlternatives } from "@/lib/studio/boost-alternatives";
+import { DRAFTS_ANCHOR, showNewDraft } from "@/lib/studio/show-new-draft";
 
 export default function AdPage() {
   const { orgSlug, id } = useParams<{ orgSlug: string; id: string }>();
@@ -139,7 +140,15 @@ export default function AdPage() {
                 onChange={setMake}
               />
               {make === "poster" ? (
-                <PosterForm key={base?.id ?? "new"} brief={b} base={base} onStarted={() => setBase(null)} />
+                <PosterForm
+                  key={base?.id ?? "new"}
+                  brief={b}
+                  base={base}
+                  onStarted={() => {
+                    setBase(null);
+                    showNewDraft();
+                  }}
+                />
               ) : (
                 <VideoAdForm brief={b} />
               )}
@@ -147,7 +156,7 @@ export default function AdPage() {
           )}
         </div>
 
-        <div className="min-w-0 space-y-6">
+        <div id={DRAFTS_ANCHOR} className="min-w-0 scroll-mt-28 space-y-6">
           {live.length === 0 ? (
             <GlassPanel>
               <EmptyState

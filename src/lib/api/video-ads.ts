@@ -262,6 +262,8 @@ export const videoAdsApi = {
   captionContacts: (id: string) => apiClient.get<{ lines: string[] }>(`${base}/versions/${id}/caption-contacts`).then((r) => r.data.lines),
   quote: (id: string) => apiClient.get<VideoAdQuote>(`${base}/versions/${id}/quote`).then((r) => r.data),
   render: (id: string) => apiClient.post<CreativeVersion>(`${base}/versions/${id}/render`).then((r) => r.data),
+  /** A failed video ad runs again from the step that failed (script or render), on the same version. */
+  retry: (id: string) => apiClient.post<CreativeVersion>(`${base}/versions/${id}/retry`).then((r) => r.data),
   revision: (id: string) => apiClient.post<CreativeVersion>(`${base}/versions/${id}/revision`).then((r) => r.data),
   voices: () =>
     aiClient.get<{ voices: Voice[]; deliveries: DeliveryOption[] }>("/api/v1/os/creative/voices").then((r) => r.data),

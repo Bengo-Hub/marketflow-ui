@@ -38,16 +38,21 @@ export function useAssetPicker(briefId: string, max: number, maxClips = 0) {
     // Brand picture links expire after some minutes; the list is read again before they do.
     refetchInterval: 10 * 60_000,
   });
-  const [chosen, setChosen] = useState<string[] | null>(null);
+  // The owner's own choice is kept per ad, so a refresh never puts the default pictures back
+  // (owner, 2026-12-03).
+  const [chosen, setChosen] = useState<string[] | null>(() => readChoice(briefId));
   const [links, setLinks] = useState("");
   const [clipLinks, setClipLinks] = useState("");
-  const selected = chosen ?? initialSelection(list.data, max);
+  const selected = chosen ? keptChoice(list.data, chosen, max) : initialSelection(list.data, max);
   return {
     list,
     max,
     maxClips,
     selected,
-    setSelected: (ids: string[]) => setChosen(ids),
+    setSelected: (ids: string[]) => {
+      setChosen(ids);
+      saveChoice(briefId, ids);
+    },
     links,
     setLinks,
     clipLinks,
@@ -60,6 +65,34 @@ export function useAssetPicker(briefId: string, max: number, maxClips = 0) {
 }
 
 export type AssetPickerState = ReturnType<typeof useAssetPicker>;
+
+const choiceKey = (briefId: string) => `mf:studio-pictures:${briefId}`;
+
+/** The pictures the owner ticked for this ad earlier, or null when they never changed the ticks. */
+export function readChoice(briefId: string): string[] | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const v = JSON.parse(window.localStorage.getItem(choiceKey(briefId)) ?? "null");
+    return Array.isArray(v) && v.every((x) => typeof x === "string") ? v : null;
+  } catch {
+    return null;
+  }
+}
+
+function saveChoice(briefId: string, ids: string[]) {
+  try {
+    window.localStorage.setItem(choiceKey(briefId), JSON.stringify(ids));
+  } catch {
+    // storage full or blocked: the choice still holds until the page is left
+  }
+}
+
+/** A saved choice limited to pictures still offered (a removed picture drops out), at most max. */
+export function keptChoice(list: AssetCandidates | undefined, chosen: string[], max: number): string[] {
+  if (!list) return chosen.slice(0, max);
+  const offered = new Set(list.candidates.map(candidateId));
+  return chosen.filter((id) => offered.has(id)).slice(0, max);
+}
 
 /**
  * One gallery for a poster's or video's pictures, filled for the owner: the offering's photos,
@@ -139,8 +172,14 @@ export function AssetPicker({ briefId, state, label = "Pictures" }: { briefId: s
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={c.url} alt="" className="size-full object-cover" loading="lazy" />
-                  <span className="absolute inset-x-0 bottom-0 truncate bg-black/55 px-1.5 py-0.5 text-left text-[10px] text-white">
-                    {SOURCE_LABELS[c.source]}
+                  <span
+                    className={cn(
+                      "absolute inset-x-0 bottom-0 truncate px-1.5 py-0.5 text-left text-[10px] text-white",
+                      c.fits ? "bg-primary/85" : "bg-black/55",
+                    )}
+                    title={c.from || SOURCE_LABELS[c.source]}
+                  >
+                    {c.fits ? "Fits this ad" : SOURCE_LABELS[c.source]}
                   </span>
                   {on && (
                     <span className="absolute right-1 top-1 flex size-5 items-center justify-center rounded-full bg-primary text-primary-foreground">
