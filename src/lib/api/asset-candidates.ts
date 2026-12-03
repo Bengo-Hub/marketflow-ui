@@ -3,10 +3,11 @@ import { apiClient } from "./client";
 /**
  * Pictures for posters and videos, gathered for the owner (marketflow-api
  * creative/asset_candidates.go; owner 2026-12-03: no owner ever pastes photo links). The order is
- * the offering's photos, its own web page, the business's website, then the stored brand pictures.
+ * the offering's photos, its own web page, the business's website, its own recent Facebook and
+ * Instagram pictures, then the stored brand pictures.
  */
 
-export type AssetSource = "offering" | "official" | "offering_page" | "website" | "brand" | "ai" | "stock";
+export type AssetSource = "offering" | "official" | "offering_page" | "website" | "social" | "brand" | "ai" | "stock";
 
 /**
  * Who took a free stock photo and under which licence (marketflow-api creative/asset_stock.go).
@@ -115,10 +116,24 @@ export const SOURCE_LABELS: Record<AssetSource, string> = {
   official: "Official Forever photo",
   offering_page: "Product page",
   website: "Your website",
+  social: "Your social pages",
   brand: "Your pictures",
   ai: "Made with AI",
   stock: "Stock photo",
 };
+
+/** Sources whose tile always says where the picture came from, even when it fits. */
+const LABELLED = new Set<AssetSource>(["ai", "stock", "official", "social"]);
+
+/**
+ * The words on a picture's tile. A picture from the business's own Facebook or Instagram says which
+ * ("Your Facebook", sent by the server as from); a fitting website or brand picture says it fits.
+ */
+export function tileLabel(c: Pick<AssetCandidate, "source" | "from" | "fits">): string {
+  if (c.source === "social") return c.from || SOURCE_LABELS.social;
+  if (LABELLED.has(c.source)) return SOURCE_LABELS[c.source];
+  return c.fits ? "Fits this ad" : SOURCE_LABELS[c.source];
+}
 
 const PROVIDER_NAMES: Record<StockCredit["provider"], string> = { pexels: "Pexels", unsplash: "Unsplash" };
 

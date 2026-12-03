@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { candidateId, initialSelection, linksFrom, selectedPhotoUrls, toggleSelection, type AssetCandidates } from "./asset-candidates";
+import { candidateId, initialSelection, linksFrom, selectedPhotoUrls, tileLabel, toggleSelection, type AssetCandidates } from "./asset-candidates";
 
 function list(urls: Array<[string, string?, boolean?]>): AssetCandidates {
   return {
@@ -54,5 +54,18 @@ describe("asset picker selection", () => {
       "https://a.example.com/1.mp4",
       "http://b.example.com/2.mp4",
     ]);
+  });
+});
+
+describe("tileLabel", () => {
+  it("names the business's own social page, fitting or not", () => {
+    expect(tileLabel({ source: "social", from: "Your Instagram", fits: true })).toBe("Your Instagram");
+    expect(tileLabel({ source: "social", from: "Your Facebook", fits: false })).toBe("Your Facebook");
+    expect(tileLabel({ source: "social" })).toBe("Your social pages");
+  });
+  it("says a fitting website picture fits and keeps labelled sources", () => {
+    expect(tileLabel({ source: "website", fits: true })).toBe("Fits this ad");
+    expect(tileLabel({ source: "website", fits: false })).toBe("Your website");
+    expect(tileLabel({ source: "stock", fits: true })).toBe("Stock photo");
   });
 });

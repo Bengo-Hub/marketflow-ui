@@ -27,6 +27,19 @@ import { AdminOnly } from "@/components/layout/admin-only";
 import { useAdminLocked } from "@/hooks/use-access";
 import { useBrandDraft } from "@/hooks/use-onboarding";
 import { cn } from "@/lib/utils";
+import { inheritedLabel, showsDefault } from "@/lib/brand-inherited";
+
+/** The badge and Customise button of a field shown from a shared default (plan item B7). */
+function DefaultBadge({ field, locked, onCustomise }: { field: string; locked: boolean; onCustomise: () => void }) {
+  return (
+    <span className="flex items-center gap-2">
+      <ToneBadge tone="info">{inheritedLabel(field)}</ToneBadge>
+      <Button type="button" size="sm" variant="outline" disabled={locked} onClick={onCustomise}>
+        Customise
+      </Button>
+    </span>
+  );
+}
 
 // Server limits (marketflow-api marketingos.BrandContext.Validate).
 const MAX_TEXT = 1200;
@@ -75,6 +88,11 @@ function BrandForm({ saved, orgSlug }: { saved: BrandContext; orgSlug: string })
   const [interview, setInterview] = useState(false);
   const draft = useBrandDraft(wantDraft);
   const dirty = JSON.stringify(form) !== JSON.stringify(saved);
+  // Inherited fields the owner chose to customise; the rest stay read only and shared.
+  const [customised, setCustomised] = useState<ReadonlySet<string>>(new Set());
+  const isDefault = (field: string) => showsDefault(form.inherited, customised, field);
+  const customise = (field: string) => setCustomised((s) => new Set(s).add(field));
+  const defaultBadge = (field: string) => <DefaultBadge field={field} locked={locked} onCustomise={() => customise(field)} />;
 
   const save = useMutation({
     mutationFn: () => marketingOsApi.saveBrandContext(form),
@@ -204,21 +222,25 @@ function BrandForm({ saved, orgSlug }: { saved: BrandContext; orgSlug: string })
             htmlFor="bc-pos"
             hint={`${form.positioning.length}/${MAX_TEXT}`}
             error={form.positioning.length > MAX_TEXT ? `Keep it under ${MAX_TEXT} characters.` : undefined}
-            action={<AIFieldButton field="positioning" form={() => brandFormValues(form)} onResult={(s) => s.text && setForm((f) => ({ ...f, positioning: s.text! }))} />}
+            action={isDefault("positioning") ? defaultBadge("positioning") : <AIFieldButton field="positioning" form={() => brandFormValues(form)} onResult={(s) => s.text && setForm((f) => ({ ...f, positioning: s.text! }))} />}
           >
-            <Textarea id="bc-pos" rows={4} value={form.positioning} placeholder="Handmade shea butter skincare from Kisumu, made in small batches with no added fragrance." onChange={(e) => setForm({ ...form, positioning: e.target.value })} />
+            <Textarea id="bc-pos" rows={4} value={form.positioning} readOnly={isDefault("positioning")} placeholder="Handmade shea butter skincare from Kisumu, made in small batches with no added fragrance." onChange={(e) => setForm({ ...form, positioning: e.target.value })} />
           </Field>
           <Field
             label="How you sound"
             htmlFor="bc-voice"
             hint={`${form.voice.length}/${MAX_TEXT}`}
             error={form.voice.length > MAX_TEXT ? `Keep it under ${MAX_TEXT} characters.` : undefined}
-            action={<AIFieldButton field="voice" form={() => brandFormValues(form)} onResult={(s) => s.text && setForm((f) => ({ ...f, voice: s.text! }))} />}
+            action={isDefault("voice") ? defaultBadge("voice") : <AIFieldButton field="voice" form={() => brandFormValues(form)} onResult={(s) => s.text && setForm((f) => ({ ...f, voice: s.text! }))} />}
           >
-            <Textarea id="bc-voice" rows={4} value={form.voice} placeholder="Warm, plain and local. Mixes Swahili greetings with English. Never pushy." onChange={(e) => setForm({ ...form, voice: e.target.value })} />
+            <Textarea id="bc-voice" rows={4} value={form.voice} readOnly={isDefault("voice")} placeholder="Warm, plain and local. Mixes Swahili greetings with English. Never pushy." onChange={(e) => setForm({ ...form, voice: e.target.value })} />
           </Field>
-          <Field label="Your ads' language" hint="New ads start in this language; you can change it on each ad.">
-            <Select value={form.ad_language || "en"} onValueChange={(v) => setForm({ ...form, ad_language: v as "en" | "sw" | "mix" })}>
+          <Field
+            label="Your ads' language"
+            hint="New ads start in this language; you can change it on each ad."
+            action={isDefault("ad_language") ? defaultBadge("ad_language") : undefined}
+          >
+            <Select disabled={isDefault("ad_language")} value={form.ad_language || "en"} onValueChange={(v) => setForm({ ...form, ad_language: v as "en" | "sw" | "mix" })}>
               <SelectTrigger aria-label="Your ads' language"><SelectValue /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="en">English</SelectItem>
@@ -242,7 +264,7 @@ function BrandForm({ saved, orgSlug }: { saved: BrandContext; orgSlug: string })
             actions={
               // "What has worked before" suggests lessons from this business's own competitors and
               // reference ads (Settings, Competitors), so it is worth pressing once they are set.
-              (
+              isDefault(l.key) ? defaultBadge(l.key) : (
                 <AIFieldButton
                   field={l.key}
                   form={() => brandFormValues(form)}
@@ -261,30 +283,42 @@ function BrandForm({ saved, orgSlug }: { saved: BrandContext; orgSlug: string })
                 <p className="mt-3 font-medium">Your own</p>
               </div>
             )}
-            <ListEditor label={l.label.toLowerCase()} value={form[l.key]} placeholder={l.placeholder} onChange={(v) => setForm({ ...form, [l.key]: v })} />
+            {/* A shared default is read only until Customise; the disabled fieldset locks its controls. */}
+            <fieldset disabled={isDefault(l.key)} className="min-w-0">
+              <ListEditor label={l.label.toLowerCase()} value={form[l.key]} placeholder={l.placeholder} onChange={(v) => setForm({ ...form, [l.key]: v })} />
+            </fieldset>
           </GlassPanel>
         ))}
         <GlassPanel
           title="Worries buyers have, and your answer"
           description="What stops a customer from buying and how you answer it. The weekly market research suggests some for you to approve."
           className="min-w-0"
+          actions={isDefault("objections") ? defaultBadge("objections") : undefined}
         >
-          <ListEditor
-            label="worries and answers"
-            value={form.objections ?? []}
-            maxItems={20}
-            placeholder="Worried about late delivery? We confirm a delivery time on WhatsApp."
-            onChange={(v) => setForm({ ...form, objections: v })}
-          />
+          <fieldset disabled={isDefault("objections")} className="min-w-0">
+            <ListEditor
+              label="worries and answers"
+              value={form.objections ?? []}
+              maxItems={20}
+              placeholder="Worried about late delivery? We confirm a delivery time on WhatsApp."
+              onChange={(v) => setForm({ ...form, objections: v })}
+            />
+          </fieldset>
         </GlassPanel>
       </div>
 
-      <GlassPanel title="People in your videos" description="Video ads give their actors names. Choose which names fit your business; saved with the rest of this page.">
-        <ActorNamesFields
-          idPrefix="bc-actor"
-          value={{ actor_name_style: form.actor_name_style, actor_names: form.actor_names }}
-          onChange={(v) => setForm({ ...form, ...v })}
-        />
+      <GlassPanel
+        title="People in your videos"
+        description="Video ads give their actors names. Choose which names fit your business; saved with the rest of this page."
+        actions={isDefault("actor_name_style") ? defaultBadge("actor_name_style") : undefined}
+      >
+        <fieldset disabled={isDefault("actor_name_style")} className="min-w-0">
+          <ActorNamesFields
+            idPrefix="bc-actor"
+            value={{ actor_name_style: form.actor_name_style, actor_names: form.actor_names }}
+            onChange={(v) => setForm({ ...form, ...v })}
+          />
+        </fieldset>
       </GlassPanel>
 
       <GlassPanel

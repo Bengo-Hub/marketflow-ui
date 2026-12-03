@@ -21,19 +21,16 @@ import {
   providerName,
   selectedPhotoUrls,
   SOURCE_LABELS,
+  tileLabel,
   toggleSelection,
   type AssetCandidates,
   type AssetNeedKind,
-  type AssetSource,
   type StockCredit,
 } from "@/lib/api/asset-candidates";
 import { apiErrorMessage } from "@/lib/api/errors";
 import { cn } from "@/lib/utils";
 
 export const assetCandidatesKey = (briefId: string) => ["creative-asset-candidates", briefId] as const;
-
-/** Sources whose tile always says where the picture came from, even when it fits. */
-const LABELLED = new Set<AssetSource>(["ai", "stock", "official"]);
 
 /** What a finished picture job found and made, in one plain sentence. */
 export function jobSummary(stock: number, made: number): string {
@@ -305,7 +302,7 @@ export function AssetPicker({
                     )}
                     title={c.from || SOURCE_LABELS[c.source]}
                   >
-                    {LABELLED.has(c.source) ? SOURCE_LABELS[c.source] : c.fits ? "Fits this ad" : SOURCE_LABELS[c.source]}
+                    {tileLabel(c)}
                   </span>
                   {on && (
                     <span className="absolute right-1 top-1 flex size-5 items-center justify-center rounded-full bg-primary text-primary-foreground">

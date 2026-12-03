@@ -61,6 +61,11 @@ export interface BrandContext {
   actor_name_style?: ActorNameStyle | "";
   /** Exact names the business likes for people in videos; the writer uses only these when set. */
   actor_names?: string[];
+  /**
+   * Fields shown from a shared default (the Forever brand brief, or MarketFlow's Kenyan defaults),
+   * read only until the owner customises them; the server never stores them (lib/brand-inherited.ts).
+   */
+  inherited?: string[];
 }
 
 /** Server list (marketflow-api marketingos.ActorNameStyles). */
