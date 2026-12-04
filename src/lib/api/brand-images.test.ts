@@ -8,6 +8,10 @@ describe("madeByTag", () => {
     expect(madeByTag(img({ made_by: "google" }))).toEqual({ tag: "Made by Google", tagDetail: undefined });
     expect(madeByTag(img({}))).toEqual({});
   });
+  it("says a shared file's link uses no space and where it comes from", () => {
+    expect(madeByTag(img({ shared: "featured" }))).toEqual({ tag: "Shared, uses no space", tagDetail: "Featured product picture" });
+    expect(madeByTag(img({ shared: "stock" })).tagDetail).toBe("Stock photo");
+  });
 });
 
 describe("screenshots", () => {

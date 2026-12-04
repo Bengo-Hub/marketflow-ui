@@ -14,6 +14,8 @@ import { FacePicker } from "@/components/studio/face-picker";
 import { TacticsRemixFields, type TacticsRemixValue } from "@/components/studio/tactics-remix-fields";
 import { AssetPicker, useAssetPicker } from "@/components/studio/asset-picker";
 import { UploadedVideoPicker } from "@/components/studio/uploaded-video-picker";
+import { PoolStylePicker } from "@/components/studio/pool-style-picker";
+import { initialPoolRemix } from "@/lib/api/asset-candidates";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -39,6 +41,9 @@ export function VideoAdForm({ brief }: { brief: CreativeBrief }) {
   const [moves, setMoves] = useState<TacticsRemixValue>({ tactics: [] });
   // Pictures are gathered and the best few ticked for the owner (asset-picker.tsx): no links to paste.
   const pictures = useAssetPicker(brief.id, MAX_PHOTOS, MAX_CLIPS);
+  // A ready style from the resource pool, prelinked when one was made for this product (null: not changed yet).
+  const [poolStyle, setPoolStyle] = useState<string | null>(null);
+  const styleId = poolStyle ?? initialPoolRemix(pictures.list.data);
   // What the owner's words in the Studio box already said for this brief (prompt-prefill.ts).
   const [prefill] = useState(() => briefPromptPrefill(brief.id));
   const [kind, setKind] = useState<VideoKind>(prefill.presenter ? "presenter" : "template");
@@ -102,6 +107,7 @@ export function VideoAdForm({ brief }: { brief: CreativeBrief }) {
             tactics: moves.tactics.length > 0 ? moves.tactics : undefined,
             remix: moves.remix,
             owner_scenes: presenter ? undefined : ownerScenes,
+            remix_from: !moves.remix && styleId ? styleId : undefined,
           }, { onSuccess: () => showNewDraft() });
         }}
       >
@@ -150,6 +156,7 @@ export function VideoAdForm({ brief }: { brief: CreativeBrief }) {
           />
         </Field>
         <TacticsRemixFields value={moves} onChange={setMoves} />
+        <PoolStylePicker styles={pictures.list.data?.remixes ?? []} value={styleId} onChange={setPoolStyle} disabled={!!moves.remix} />
         <Field label="Voice" hint="Leave empty to pick the best voice for the delivery.">
           <SearchableCombobox
             options={[

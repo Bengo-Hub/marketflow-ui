@@ -22,10 +22,20 @@ export interface BrandImage {
   made_by?: string;
   campaign_name?: string;
   campaign_id?: string;
+  /** Set on a link to a file kept once for many businesses: it uses none of the plan's space. */
+  shared?: "pool" | "official" | "featured" | "stock";
 }
 
-/** The tag on a picture Google made, with the campaign it came from. */
+const SHARED_FROM: Record<NonNullable<BrandImage["shared"]>, string> = {
+  pool: "Forever resource",
+  official: "Official Forever photo",
+  featured: "Featured product picture",
+  stock: "Stock photo",
+};
+
+/** The tag on a picture Google made, with the campaign it came from, or on a shared file's link. */
 export function madeByTag(img: BrandImage): { tag?: string; tagDetail?: string } {
+  if (img.shared) return { tag: "Shared, uses no space", tagDetail: SHARED_FROM[img.shared] };
   if (img.made_by !== "google") return {};
   return { tag: "Made by Google", tagDetail: img.campaign_name || undefined };
 }
@@ -57,6 +67,8 @@ export interface BrandImageList {
   max_bytes: number;
   min_short_side: number;
   screenshots: BrandImage[];
+  /** Shared pictures the business inherits (a Forever business: featured, pool, official): read only, no space used. */
+  shared?: BrandImage[];
   max_screens: number;
   min_screen_short_side: number;
 }

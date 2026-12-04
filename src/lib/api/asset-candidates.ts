@@ -7,7 +7,7 @@ import { apiClient } from "./client";
  * Instagram pictures, then the stored brand pictures.
  */
 
-export type AssetSource = "offering" | "official" | "flp_pool" | "offering_page" | "website" | "social" | "brand" | "ai" | "stock" | "upload";
+export type AssetSource = "offering" | "official" | "flp_pool" | "brand_pool" | "offering_page" | "website" | "social" | "brand" | "ai" | "stock" | "upload";
 
 /** A candidate is a picture unless kind says "clip" (a video clip, sent as a video ad's footage). */
 export type AssetKind = "clip";
@@ -99,6 +99,26 @@ export interface AssetCandidates {
   /** How many pictures each kind of ad still needs (its limit minus the pictures that fit). */
   ai_need?: Partial<Record<AssetNeedKind, number>>;
   ai_job?: AIPictureJob;
+  /** Ready styles from the business's resource pools a video ad may follow (free of the remix count). */
+  remixes?: PoolRemix[];
+}
+
+/** A ready style from a resource pool (marketflow-api creative/resource_pool.go). */
+export interface PoolRemix {
+  id: string;
+  pool: string;
+  name: string;
+  label: string;
+  remix: Record<string, unknown>;
+  /** True when it was made for the ad's own product; the first such one is preselected. */
+  fits: boolean;
+  preselected: boolean;
+  caution?: string;
+}
+
+/** The pool style ticked at first: the server's preselected one, else none. */
+export function initialPoolRemix(list: AssetCandidates | undefined): string {
+  return list?.remixes?.find((r) => r.preselected)?.id ?? "";
 }
 
 const base = "/api/v1/creative/briefs";
@@ -139,6 +159,7 @@ export const SOURCE_LABELS: Record<AssetSource, string> = {
   offering: "Product photo",
   official: "Official Forever photo",
   flp_pool: "Forever resource",
+  brand_pool: "Your brand resource",
   offering_page: "Product page",
   website: "Your website",
   social: "Your social pages",
@@ -149,7 +170,7 @@ export const SOURCE_LABELS: Record<AssetSource, string> = {
 };
 
 /** Sources whose tile always says where the picture came from, even when it fits. */
-const LABELLED = new Set<AssetSource>(["ai", "stock", "official", "flp_pool", "social", "upload"]);
+const LABELLED = new Set<AssetSource>(["ai", "stock", "official", "flp_pool", "brand_pool", "social", "upload"]);
 
 /**
  * The words on a picture's tile. A picture from the business's own Facebook or Instagram says which

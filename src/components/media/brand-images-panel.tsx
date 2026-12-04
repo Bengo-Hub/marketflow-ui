@@ -105,6 +105,33 @@ export function BrandImagesPanel({ onChange }: { onChange?: (count: number) => v
           <UpgradeLink>See plans that keep more files</UpgradeLink>
         </p>
       )}
+      <SharedPictures images={d.shared ?? []} />
+    </div>
+  );
+}
+
+/**
+ * The shared pictures the business inherits (a Forever business: its featured product pictures, the
+ * shared Forever resources and the official photos). They are links to one shared file, use none of
+ * the plan's space and cannot be removed here; ads use them like the business's own.
+ */
+export function SharedPictures({ images }: { images: BrandImageList["screenshots"] }) {
+  if (images.length === 0) return null;
+  return (
+    <div className="space-y-2">
+      <p className="text-sm font-medium">Shared pictures ({images.length})</p>
+      <p className="text-xs text-muted-foreground">Linked for every Forever business, so they use none of your space. Your ads can use them.</p>
+      <div className="grid grid-cols-4 gap-2 sm:grid-cols-6" role="list" aria-label="Shared pictures">
+        {images.map((img) => (
+          <figure key={img.id} role="listitem" className="space-y-0.5">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={img.url} alt={img.name ?? ""} loading="lazy" className="aspect-square w-full rounded-lg object-cover" />
+            <figcaption className="truncate text-[10px] text-muted-foreground" title={madeByTag(img).tagDetail}>
+              {madeByTag(img).tagDetail ?? img.name}
+            </figcaption>
+          </figure>
+        ))}
+      </div>
     </div>
   );
 }

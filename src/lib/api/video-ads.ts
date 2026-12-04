@@ -41,6 +41,8 @@ export interface VideoAdInput {
   remix?: RemixStyle;
   /** Real scenes from the owner's photos and clips instead of showing them as they are; unset is on. */
   owner_scenes?: boolean;
+  /** A ready style from the business's resource pool (the picker's remixes), used when remix is empty; free. */
+  remix_from?: string;
 }
 
 /** Who reads a line in a two-voice casual (UGC) ad; empty is the ad's one voice. */
