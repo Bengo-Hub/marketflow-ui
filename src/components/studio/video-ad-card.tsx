@@ -409,7 +409,11 @@ function ScriptReview({ briefId, version }: { briefId: string; version: Creative
             <>
               <p className="text-sm">
                 {showUSD ? (
-                  <span className="font-semibold">About {usd(q.plan?.cost_usd ?? 0)} at provider prices{q.max_video_usd ? `, ceiling ${usd(q.max_video_usd)}` : ""}</span>
+                  <span className="font-semibold">
+                    About {usd(q.plan?.cost_usd ?? 0)} at provider prices{q.max_video_usd ? `, ceiling ${usd(q.max_video_usd)}` : ""}
+                    {/* Platform staff also see what the business is charged (owner, 2026-12-04). */}
+                    {q.credits_needed > 0 ? `. The business pays ${q.credits_needed} AI credits` : ""}
+                  </span>
                 ) : (
                   <span className="font-semibold">{q.credits_needed} credits</span>
                 )}
@@ -433,6 +437,7 @@ function ScriptReview({ briefId, version }: { briefId: string; version: Creative
                 wide={wide}
                 settings={Object.fromEntries(script.scenes.map((s) => [s.id, s.setting ?? ""]))}
                 endCard={endCardPreview(version)}
+                showUSD={showUSD}
               />
               {endCardPreview(version) && (
                 <Button variant="ghost" size="sm" disabled={recompose.isPending} onClick={() => recompose.mutate(version.id)}>
@@ -485,12 +490,15 @@ function GenerationPlan({
   wide,
   settings,
   endCard,
+  showUSD,
 }: {
   quote: VideoAdQuote;
   shape: string;
   wide: boolean;
   settings: Record<string, string>;
   endCard?: { scene_id: string; url: string };
+  /** Platform staff see provider costs in USD; a business sees only its credits. */
+  showUSD?: boolean;
 }) {
   const scenes = quote.plan?.scenes ?? [];
   if (scenes.length === 0) return null;
@@ -501,7 +509,7 @@ function GenerationPlan({
     <details className="rounded-lg border p-2" open={!quote.plan_approved}>
       <summary className="cursor-pointer text-sm font-medium">Generation plan: what each scene is made from</summary>
       {missing && <p className="mt-2 text-sm text-destructive">Some scenes need a picture from the storyboard. Make the storyboard first.</p>}
-      {ceiling ? (
+      {showUSD && ceiling ? (
         <p className="mt-2 text-sm text-muted-foreground">
           {typeof cost === "number" ? `Provider cost about ${usd(cost)}, ` : ""}within the {usd(ceiling)} ceiling per video. Nothing is made above it.
         </p>
