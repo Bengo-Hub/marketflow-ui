@@ -31,7 +31,8 @@ export interface UsageSummary {
   plan?: string;
 }
 
-export type CreditService = "ai_credits" | "sms" | "whatsapp";
+/** ai_credits, sms, or a WhatsApp category (whatsapp_marketing, whatsapp_utility, whatsapp_authentication, whatsapp_service). */
+export type CreditService = "ai_credits" | "sms" | "whatsapp" | "whatsapp_marketing" | "whatsapp_utility" | "whatsapp_authentication" | "whatsapp_service";
 
 export interface CreditBundle {
   code: string;
@@ -45,6 +46,11 @@ export interface CreditSnapshot {
   label: string;
   exempt: boolean;
   covered: boolean;
+  /** False while the channel is switched off at platform level (SMS until its provider is set up): nothing can be bought or used. */
+  available?: boolean;
+  /** "whatsapp" for the WhatsApp categories; name is the category in plain words. */
+  group?: string;
+  name?: string;
   reason?: string;
   bundle_balance: number;
   quota_balance: number;
@@ -63,6 +69,8 @@ export interface CreditLedgerEntry {
   new_balance: number;
   description?: string;
   created_at: string;
+  /** "plan" when the row moved the plan's included credits, "bundle" for bought ones. */
+  wallet?: "plan" | "bundle";
 }
 
 export interface PurchaseIntent {
@@ -149,4 +157,25 @@ export const billingApi = {
 export function kes(n: number | string | undefined | null): string {
   const v = typeof n === "string" ? Number(n) : n ?? 0;
   return `KES ${(Number.isFinite(v) ? v : 0).toLocaleString("en-KE", { maximumFractionDigits: 2 })}`;
+}
+
+/** A WhatsApp category (whatsapp_marketing, whatsapp_utility, ...); the categories share one card. */
+export function isWhatsAppCredit(s: CreditSnapshot): boolean {
+  return s.group === "whatsapp" || s.service.startsWith("whatsapp");
+}
+
+/**
+ * The billing page's prepaid cards: AI credits, WhatsApp (every category together) and SMS, with
+ * whether SMS can be bought. SMS is off at platform level until its provider is set up (owner,
+ * 2026-12-04), and then it is shown greyed with nothing to buy; an older server without the
+ * available flag keeps it buyable.
+ */
+export function creditCards(all: CreditSnapshot[]) {
+  const sms = all.find((s) => s.service === "sms");
+  return {
+    ai: all.find((s) => s.service === "ai_credits"),
+    whatsapp: all.filter(isWhatsAppCredit),
+    sms,
+    smsAvailable: !!sms && sms.available !== false,
+  };
 }

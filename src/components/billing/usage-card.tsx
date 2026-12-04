@@ -12,7 +12,8 @@ import { cn } from "@/lib/utils";
 /**
  * Today's free chat turns and the AI credit balance (owner, 2026-11-12, after Claude's usage page):
  * what is used, what is left, when the free turns reset, and a way to buy more. Chat past the free
- * turns and every other AI job is paid from credits; no plan includes credits.
+ * turns and every other AI job is paid from credits. The balance is bought credits plus the plan's included
+ * credits left this period, the same total the billing page shows (2026-12-04: it showed bought only).
  */
 export function UsageCard({ className }: { className?: string }) {
   const { orgSlug } = useParams<{ orgSlug: string }>();
@@ -46,7 +47,7 @@ export function UsageCard({ className }: { className?: string }) {
           <Zap className="h-4 w-4 text-primary" aria-hidden />
           <span>
             AI credits:{" "}
-            <strong>{!ai ? "..." : ai.unlimited || ai.exempt ? "Unlimited" : ai.bundle_balance.toLocaleString("en-KE")}</strong>
+            <strong>{!ai ? "..." : ai.unlimited || ai.exempt ? "Unlimited" : (ai.bundle_balance + ai.quota_balance).toLocaleString("en-KE")}</strong>
           </span>
         </div>
         <Link href={`/${orgSlug}/settings/billing`} className={buttonVariants({ size: "sm", variant: "outline" })}>
