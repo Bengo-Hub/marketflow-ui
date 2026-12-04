@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { getFalPrices, getMediaRoutes, patchMediaRoutes } from "@/lib/api/media-routes";
+import { getFalPrices, getMediaRoutes, getRouteTuning, patchMediaRoutes, patchRouteTuning } from "@/lib/api/media-routes";
 
 /** The media tiers one provider card sets (fal or elevenlabs). */
 export function useMediaRoutes(card: string) {
@@ -21,6 +21,24 @@ export function useSaveMediaRoute(card: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ key, value }: { key: string; value: string; done: string }) => patchMediaRoutes({ [key]: value }),
-    onSuccess: (rows) => qc.setQueryData(["media-routes", card], rows.filter((r) => r.card === card)),
+    onSuccess: (rows) => {
+      qc.setQueryData(["media-routes", card], rows.filter((r) => r.card === card));
+      // A model change clears that route's tuning server side.
+      void qc.invalidateQueries({ queryKey: ["media-route-tuning"] });
+    },
+  });
+}
+
+/** Each media route's time cap and fallback flag. */
+export function useRouteTuning() {
+  return useQuery({ queryKey: ["media-route-tuning"], queryFn: getRouteTuning });
+}
+
+/** Saves tuning keys; a model change elsewhere refetches this list too. */
+export function useSaveRouteTuning() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (settings: Record<string, string>) => patchRouteTuning(settings),
+    onSuccess: (rows) => qc.setQueryData(["media-route-tuning"], rows),
   });
 }

@@ -12,6 +12,7 @@ import { Field, ToneBadge } from "@/components/ui-kit";
 import { ProviderLogo } from "./provider-logo";
 import { RoutingPolicyEditor } from "./routing-policy-editor";
 import { MediaRoutePanel } from "./media-route-panel";
+import { RouteTuningPanel } from "./route-tuning-panel";
 import type { RouteSwitch } from "@/lib/api/media-routes";
 import type { ProviderDef, ProviderField } from "@/lib/providers/catalog";
 import { isAdvancedField } from "@/lib/providers/groups";
@@ -189,7 +190,11 @@ export function ProviderCard({
       setEdits((s) => ({ ...s, ...picks }));
       setLatest(recs.filter((r) => r.informational || !fields.has(r.field)));
       // Sync models has already moved a media tier to a newer version of its own model, if any.
-      if (switched.length > 0) qc.invalidateQueries({ queryKey: ["media-routes", provider.id] });
+      if (switched.length > 0) {
+        qc.invalidateQueries({ queryKey: ["media-routes", provider.id] });
+        // A switched tier's time limit and fallback flag were cleared with it.
+        qc.invalidateQueries({ queryKey: ["media-route-tuning"] });
+      }
       const n = Object.keys(picks).length;
       const moved = switched.map((s) => `${s.label}: ${s.from} to ${s.to}`).join("; ");
       setFeedback({
@@ -360,6 +365,7 @@ export function ProviderCard({
           idPrefix={cardId}
         />
       )}
+      {hasRoutes && provider.id === "fal" && <RouteTuningPanel idPrefix={cardId} />}
 
       {latest.length > 0 && (
         <div className="mt-4 rounded-xl border border-border bg-muted/40 p-3 text-xs">

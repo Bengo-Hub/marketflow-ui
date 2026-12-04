@@ -66,3 +66,34 @@ export const RECOMMENDATION_FOR: Record<string, string> = {
   "media.route.voice_premium": "voice_premium_model",
   "media.route.voice_standard": "voice_model",
 };
+
+/**
+ * One media route's time cap and fallback flag (marketflow-api admin/media_route_tuning.go). An
+ * empty value runs marketflow-ai's default; the ai also raises a cap to twice the time it measures
+ * on the current model, and a model change (yours or Sync models') clears both values.
+ */
+export type RouteTuning = {
+  route: string;
+  label: string;
+  slot?: string;
+  default_timeout_s: number;
+  default_fallback: boolean;
+  /** Saved seconds ("" when the default runs). */
+  timeout_s: string;
+  /** Saved "true" or "false" ("" when the default runs). */
+  fallback: string;
+};
+
+export const ROUTE_TIMEOUT_PREFIX = "media.route.timeout_s.";
+export const ROUTE_FALLBACK_PREFIX = "media.route.fallback.";
+
+export async function getRouteTuning(): Promise<RouteTuning[]> {
+  const r = await apiClient.get<{ tuning?: RouteTuning[] }>(`/api/v1/admin/providers/media-routes?card=fal`);
+  return r.data.tuning ?? [];
+}
+
+/** Saves tuning keys (merged; an empty value goes back to the default). */
+export async function patchRouteTuning(settings: Record<string, string>): Promise<RouteTuning[]> {
+  const r = await apiClient.patch<{ tuning?: RouteTuning[] }>(`/api/v1/admin/providers/media-routes`, { settings });
+  return r.data.tuning ?? [];
+}
