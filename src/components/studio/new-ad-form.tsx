@@ -202,23 +202,6 @@ export function NewAdForm({ onDone }: { onDone: (briefId?: string) => void }) {
   return (
     <>
       <div className="space-y-4">
-        <Field label="Describe it in your words" htmlFor="ad-describe" hint="Optional. Your marketing team fills in the form below from it; you check it before anything is made. Free.">
-          <div className="space-y-2">
-            <TodayPromptsRow maxLength={600} onPick={setDescribe} />
-            <Textarea
-              id="ad-describe"
-              rows={2}
-              maxLength={600}
-              value={describe}
-              onChange={(e) => setDescribe(e.target.value)}
-              placeholder="For example: a sales ad for our 1 litre aloe vera gel for mothers in Kisumu, in Swahili"
-            />
-            <Button type="button" variant="outline" size="sm" disabled={!describe.trim() || fill.isPending} onClick={() => fill.mutate(describe.trim())}>
-              {fill.isPending ? "Reading your request" : "Fill the form"}
-            </Button>
-            {question && <p className="text-sm text-muted-foreground" role="status">{question}</p>}
-          </div>
-        </Field>
         <Field label="Type of ad" hint={kind === "teaser" ? "3 to 5 short vertical ads that build curiosity: the clues never name it, the last ad reveals it. Each one points to the next and is planned in order." : "One ad for one product, service or promotion."}>
           <CapsuleTabs
             label="Type of ad"
@@ -281,6 +264,44 @@ export function NewAdForm({ onDone }: { onDone: (briefId?: string) => void }) {
               </div>
             </div>
           )}
+        </Field>
+        {/* After "What is the ad for?" (owner, 2026-12-05): the offering chosen above feeds
+            Generate with AI, which writes the brief from it, the goal, audience and brand context. */}
+        <Field label="Describe it in your words" htmlFor="ad-describe" hint="Optional. Your marketing team fills in the form from it; you check it before anything is made. Free.">
+          <div className="space-y-2">
+            <TodayPromptsRow maxLength={600} onPick={setDescribe} />
+            <Textarea
+              id="ad-describe"
+              rows={3}
+              maxLength={600}
+              value={describe}
+              onChange={(e) => setDescribe(e.target.value)}
+              placeholder="For example: a sales ad for our 1 litre aloe vera gel for mothers in Kisumu, in Swahili"
+            />
+            <div className="flex flex-wrap items-center gap-2">
+              <AIFieldButton
+                field="ad_brief"
+                form={() => ({
+                  offer: typeof offering?.name === "string" ? offering.name : "",
+                  description: typeof offering?.description === "string" ? offering.description : "",
+                  kind: kind === "teaser" ? "teaser series of 3 to 5 short vertical ads" : "single ad",
+                  goal: kind === "single" ? objective : "",
+                  audience: allAudiences.join(", "),
+                  language: language === "sw" ? "Swahili" : language === "mix" ? "Swahili and English mixed" : "English",
+                  draft: describe.trim(),
+                })}
+                onResult={(s) => {
+                  const text = (s.text ?? s.items?.join(" ") ?? "").trim();
+                  if (text) setDescribe(text.slice(0, 600));
+                }}
+              />
+              <Button type="button" variant="outline" size="sm" disabled={!describe.trim() || fill.isPending} onClick={() => fill.mutate(describe.trim())}>
+                {fill.isPending ? "Reading your request" : "Fill the form"}
+              </Button>
+            </div>
+            {!offering && <p className="text-xs text-muted-foreground">Choose what the ad is for first and Generate with AI writes a brief around it.</p>}
+            {question && <p className="text-sm text-muted-foreground" role="status">{question}</p>}
+          </div>
         </Field>
         <Field label={kind === "teaser" ? "Series name" : "Ad name"} required htmlFor="ad-title" hint="Only you see this.">
           <Input id="ad-title" value={title} maxLength={kind === "teaser" ? 120 : 160} onChange={(e) => setTitle(e.target.value)} />

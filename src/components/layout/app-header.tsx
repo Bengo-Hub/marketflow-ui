@@ -13,6 +13,7 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { LogOut, User, Globe, Bell, ExternalLink, Settings, Shield, CalendarClock, ListTodo, Lightbulb, Unplug, X } from "lucide-react";
 import { reconnectLabel } from "@/lib/api/integrations";
 import { TenantSwitcher } from "@/components/layout/tenant-switcher";
+import { CreditsRing } from "@/components/billing/credits-ring";
 import { OutletFilter } from "@/components/layout/outlet-filter";
 import { useAttention, useDismissSuggestion } from "@/hooks/use-attention";
 import { useIsRestricted } from "@/hooks/use-access";
@@ -206,6 +207,8 @@ export function AppHeader() {
         )}
 
         {!onPlatformRoute && <AttentionBell orgSlug={orgSlug} />}
+
+        {!onPlatformRoute && <CreditsRing />}
 
         <AppSwitcherTrigger services={services} />
 

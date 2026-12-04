@@ -2,9 +2,10 @@
 
 import { DeleteVersionButton, RestoreVersionButton } from "@/components/studio/delete-version-button";
 import { useState } from "react";
-import { Check, Clapperboard, Film, LoaderCircle, Pencil, Play, RefreshCw, Rocket, RotateCcw, Send, Share2, Trash2, TriangleAlert } from "lucide-react";
-import { BuyCreditsBadge } from "@/components/billing/buy-credits-badge";
-import { Button } from "@/components/ui/button";
+import { Check, Clapperboard, Coins, Film, LoaderCircle, Pencil, Play, RefreshCw, Rocket, RotateCcw, Send, Share2, Trash2, TriangleAlert } from "lucide-react";
+import { BUY_AI_CREDITS_URL, BuyCreditsBadge } from "@/components/billing/buy-credits-badge";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Field, GlassPanel, ToneBadge } from "@/components/ui-kit";
@@ -426,9 +427,13 @@ function ScriptReview({ briefId, version }: { briefId: string; version: Creative
                   credits than that, they are shown as they are, for {q.plain_credits} credits.
                 </p>
               )}
-              {!q.enough && q.suggested_bundle && (
+              {!q.enough && (
                 <BuyCreditsBadge
-                  message={`Not enough credits: ${q.shortfall} short. The ${q.suggested_bundle.units} credit bundle (${kes(q.suggested_bundle.price_kes)}) covers it.`}
+                  message={
+                    q.suggested_bundle
+                      ? `Not enough credits: ${q.shortfall} short. The ${q.suggested_bundle.units} credit bundle (${kes(q.suggested_bundle.price_kes)}) covers it.`
+                      : `Not enough credits: ${q.shortfall} short. Top up, then come back here to render.`
+                  }
                 />
               )}
               <GenerationPlan
@@ -465,9 +470,17 @@ function ScriptReview({ briefId, version }: { briefId: string; version: Creative
               )}
             </>
           )}
-          <Button className="w-full sm:w-auto" disabled={render.isPending || !q || !q.enough || !q.plan_approved} onClick={() => render.mutate(version.id)}>
-            <Play /> {render.isPending ? "Starting..." : q ? (showUSD ? `Render, about ${usd(q.plan?.cost_usd ?? 0)}` : `Render for ${q.credits_needed} credits`) : "Render"}
-          </Button>
+          {q && !q.enough ? (
+            // Short of credits: the next step is a top-up, never a dead grey button.
+            <a href={BUY_AI_CREDITS_URL} className={cn(buttonVariants(), "w-full sm:w-auto")}>
+              <Coins /> Top up credits to render ({q.shortfall} short)
+            </a>
+          ) : (
+            <Button className="w-full sm:w-auto" disabled={render.isPending || !q || !q.plan_approved} onClick={() => render.mutate(version.id)}
+              title={q && !q.plan_approved ? "Approve the generation plan above first." : undefined}>
+              <Play /> {render.isPending ? "Starting..." : q ? (showUSD ? `Render, about ${usd(q.plan?.cost_usd ?? 0)}` : `Render for ${q.credits_needed} credits`) : "Render"}
+            </Button>
+          )}
         </div>
       )}
 
