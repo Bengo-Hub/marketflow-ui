@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, Film, Globe, ImagePlus, Loader2, Smartphone } from "lucide-react";
 import { toast } from "sonner";
 import { BrandImagesPanel } from "@/components/media/brand-images-panel";
+import { ClipUploadButton, InputSpaceNote } from "@/components/studio/clip-upload";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -35,6 +36,10 @@ import {
 } from "@/lib/api/asset-candidates";
 import { apiErrorMessage } from "@/lib/api/errors";
 import { cn } from "@/lib/utils";
+
+/** How often, and how many times, the picker looks for a clip being compressed. */
+const CLIP_WATCH_MS = 15_000;
+const CLIP_WATCH_MAX = 8;
 
 export const assetCandidatesKey = (briefId: string) => ["creative-asset-candidates", briefId] as const;
 
@@ -266,6 +271,21 @@ export function AssetPicker({
     if (next !== state.selected) state.setSelected(next);
   };
 
+  // An uploaded clip is ready once compressed (about a minute): the list is read again a bounded
+  // number of times and the new clip is ticked when it appears.
+  const watchClip = (tries: number) => {
+    const before = qc.getQueryData<AssetCandidates>(assetCandidatesKey(briefId));
+    window.setTimeout(async () => {
+      const after = (await state.list.refetch()).data;
+      const known = new Set((before?.candidates ?? []).map(candidateId));
+      if (after && after.candidates.some((c) => isClip(c) && !known.has(candidateId(c)))) {
+        tickNew(before, after, false);
+        return;
+      }
+      if (tries < CLIP_WATCH_MAX) watchClip(tries + 1);
+    }, CLIP_WATCH_MS);
+  };
+
   const findMore = useMutation({
     mutationFn: () => assetCandidatesApi.findMore(briefId),
     onSuccess: (r) => {
@@ -446,7 +466,9 @@ export function AssetPicker({
             <Smartphone className="size-4" />
             Upload from phone
           </Button>
+          {state.maxClips > 0 && <ClipUploadButton onUploaded={() => watchClip(0)} />}
         </div>
+        <InputSpaceNote />
 
         <details className="rounded-xl border px-3 py-2 text-sm">
           <summary className="cursor-pointer text-muted-foreground">Add by link (advanced)</summary>

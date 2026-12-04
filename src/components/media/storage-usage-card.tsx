@@ -7,6 +7,7 @@ import { UpgradeLink } from "@/components/billing/plan-notes";
 import { adAutomationApi } from "@/lib/api/ad-automation";
 import { nearLimit, sentence, unlimited, usagePercent, usageText, type Usage } from "@/lib/api/plan-limits";
 import { cn } from "@/lib/utils";
+import { InputSpaceNote } from "@/components/studio/clip-upload";
 
 export const libraryUsageKey = ["library-usage"] as const;
 
@@ -50,6 +51,8 @@ export function StorageUsageCard() {
           {d.files && <Bar label="Files" u={d.files} />}
           {d.megabytes && <Bar label="Space" u={d.megabytes} unit=" MB" />}
           {d.uploads_today && <Bar label="Uploads today" u={d.uploads_today} />}
+          {/* Device uploads: how much they take and when used ones are deleted (clip-upload.tsx). */}
+          <InputSpaceNote />
           {near && (
             <p className="flex flex-wrap items-center gap-1 text-sm">
               <HardDrive className="size-4 text-warning" aria-hidden />

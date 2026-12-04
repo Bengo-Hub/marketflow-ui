@@ -532,8 +532,8 @@ export const marketingOsApi = {
     aiClient.post<AgentDraft>("/api/v1/os/agent-draft", body).then((r) => r.data),
   /** The honest marketing tactics an ad may use (marketflow-ai team.Tactics). */
   tactics: () => aiClient.get<{ tactics: Tactic[] }>("/api/v1/os/tactics").then((r) => r.data.tactics),
-  /** Reads a working post's structure and style from its link (labels only, no wording). */
-  remix: (body: { url: string; notes?: string }) =>
+  /** Reads a working post's structure and style from its link, or from one of the owner's uploaded clips (video_url), labels only. */
+  remix: (body: { url?: string; notes?: string; video_url?: string }) =>
     aiClient.post<RemixResult>("/api/v1/os/remix", body).then((r) => r.data),
   /** A Creative Plan from explicit inputs (budget, days, platforms, output); nothing is made or charged. */
   planQuote: (input: { ad_budget_kes: number; days: number; platforms: string[]; tier: string }) =>

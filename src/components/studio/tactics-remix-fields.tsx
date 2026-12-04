@@ -7,6 +7,8 @@ import { FeatureLock } from "@bengo-hub/shared-ui-lib/subscription";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Field } from "@/components/ui-kit";
+import { ClipUploadButton } from "@/components/studio/clip-upload";
+import { UploadedVideoPicker } from "@/components/studio/uploaded-video-picker";
 import { apiErrorMessage } from "@/lib/api/errors";
 import { marketingOsApi, type RemixStyle } from "@/lib/api/marketing-os";
 
@@ -32,7 +34,9 @@ export function TacticsRemixFields({ value, onChange }: { value: TacticsRemixVal
   const [link, setLink] = useState("");
   const [notes, setNotes] = useState("");
   const read = useMutation({
-    mutationFn: () => marketingOsApi.remix({ url: link.trim(), notes: notes.trim() || undefined }),
+    // A link, or one of the owner's own uploaded clips (video_url).
+    mutationFn: (clip?: string) =>
+      marketingOsApi.remix(clip ? { video_url: clip, notes: notes.trim() || undefined } : { url: link.trim(), notes: notes.trim() || undefined }),
     onSuccess: (res) => {
       const merged = Array.from(new Set([...value.tactics, ...(res.style.tactics ?? [])])).slice(0, MAX_TACTICS);
       onChange({ tactics: merged, remix: res.style });
@@ -74,9 +78,19 @@ export function TacticsRemixFields({ value, onChange }: { value: TacticsRemixVal
         <div className="flex flex-col gap-2">
           <Input id="va-remix" value={link} placeholder="https://www.instagram.com/p/..." onChange={(e) => setLink(e.target.value)} />
           <Input aria-label="What makes it work" value={notes} maxLength={300} placeholder="What makes it work (optional)" onChange={(e) => setNotes(e.target.value)} />
-          <Button type="button" variant="outline" disabled={!/^https?:\/\//.test(link.trim()) || read.isPending} onClick={() => read.mutate()}>
+          <Button type="button" variant="outline" disabled={!/^https?:\/\//.test(link.trim()) || read.isPending} onClick={() => read.mutate(undefined)}>
             {read.isPending ? "Reading..." : "Read ad"}
           </Button>
+          <p className="text-xs text-muted-foreground">Or remix a short clip from your phone or laptop: upload it, then pick it below once it is ready.</p>
+          <div className="flex flex-wrap gap-2">
+            <ClipUploadButton use="remix" label="Upload a clip to remix" />
+          </div>
+          <UploadedVideoPicker
+            use="remix"
+            skip={["post", "scene", "testimonial"]}
+            label="Your clips to remix"
+            onPick={(v) => !read.isPending && read.mutate(v.url)}
+          />
         </div>
         </FeatureLock>
         {r && (

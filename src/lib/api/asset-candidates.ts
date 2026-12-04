@@ -7,7 +7,7 @@ import { apiClient } from "./client";
  * Instagram pictures, then the stored brand pictures.
  */
 
-export type AssetSource = "offering" | "official" | "flp_pool" | "offering_page" | "website" | "social" | "brand" | "ai" | "stock";
+export type AssetSource = "offering" | "official" | "flp_pool" | "offering_page" | "website" | "social" | "brand" | "ai" | "stock" | "upload";
 
 /** A candidate is a picture unless kind says "clip" (a video clip, sent as a video ad's footage). */
 export type AssetKind = "clip";
@@ -145,10 +145,11 @@ export const SOURCE_LABELS: Record<AssetSource, string> = {
   brand: "Your pictures",
   ai: "Made with AI",
   stock: "Stock photo",
+  upload: "Your clip",
 };
 
 /** Sources whose tile always says where the picture came from, even when it fits. */
-const LABELLED = new Set<AssetSource>(["ai", "stock", "official", "flp_pool", "social"]);
+const LABELLED = new Set<AssetSource>(["ai", "stock", "official", "flp_pool", "social", "upload"]);
 
 /**
  * The words on a picture's tile. A picture from the business's own Facebook or Instagram says which

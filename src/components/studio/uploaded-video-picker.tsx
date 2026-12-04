@@ -13,14 +13,17 @@ export function UploadedVideoPicker({
   picked,
   onPick,
   label = "From your uploads",
+  skip = [],
 }: {
   use: UploadUse;
   picked?: (v: UploadedVideo) => boolean;
   onPick: (v: UploadedVideo) => void;
   label?: string;
+  /** Uses not offered here (short clips already show as tiles in the picker). */
+  skip?: UploadUse[];
 }) {
   const list = useQuery({ queryKey: ["creative-uploads"], queryFn: () => studioExtrasApi.listUploads(), staleTime: 60_000 });
-  const uploads = [...(list.data ?? [])].sort((a, b) => Number(b.use === use) - Number(a.use === use));
+  const uploads = [...(list.data ?? [])].filter((v) => !skip.includes(v.use)).sort((a, b) => Number(b.use === use) - Number(a.use === use));
   if (!uploads.length) return null;
   return (
     <div className="space-y-1.5">

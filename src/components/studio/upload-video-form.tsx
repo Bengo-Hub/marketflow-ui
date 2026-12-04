@@ -9,7 +9,7 @@ import { CapsuleTabs, Field } from "@/components/ui-kit";
 import { apiErrorMessage } from "@/lib/api/errors";
 import { studioExtrasApi, UPLOAD_MAX_BYTES, UPLOAD_MAX_SECONDS, type UploadTicket, type UploadUse } from "@/lib/api/studio-extras";
 
-interface Picked {
+export interface Picked {
   file: File;
   width: number;
   height: number;
@@ -17,7 +17,7 @@ interface Picked {
 }
 
 /** Reads a video's shown size and length in the browser, before anything is sent. */
-function readVideo(file: File): Promise<Picked> {
+export function readVideo(file: File): Promise<Picked> {
   return new Promise((resolve, reject) => {
     const url = URL.createObjectURL(file);
     const v = document.createElement("video");
@@ -50,7 +50,7 @@ function put(url: string, body: Blob, headers: Record<string, string>, onProgres
 }
 
 /** Sends the file where the ticket says: one PUT, or its parts one after another. */
-async function sendFile(t: UploadTicket, file: File, contentType: string, onProgress: (fraction: number) => void) {
+export async function sendFile(t: UploadTicket, file: File, contentType: string, onProgress: (fraction: number) => void) {
   if (t.url) {
     // The link was signed with these headers (the content type given at the start and the
     // bucket's cache rule); without them the bucket refuses the PUT.
@@ -69,7 +69,7 @@ async function sendFile(t: UploadTicket, file: File, contentType: string, onProg
 
 const USES: { value: UploadUse; label: string; hint: string }[] = [
   { value: "post", label: "Post it", hint: "Post or boost it on your pages like a made ad." },
-  { value: "scene", label: "Ad scene", hint: "Use it as a scene in a made ad." },
+  { value: "scene", label: "Ad scene", hint: "A short clip (up to 30 seconds) to use as a scene in a made ad." },
   { value: "testimonial", label: "Testimonial", hint: "A customer's review video for your profile and ads." },
 ];
 
@@ -114,6 +114,7 @@ export function UploadVideoForm({ onDone }: { onDone: (briefId?: string) => void
         width: picked.width,
         height: picked.height,
         use,
+        duration_ms: Math.round(picked.seconds * 1000),
       });
       const parts = await sendFile(t, picked.file, contentType, setProgress);
       await studioExtrasApi.completeUpload(t.version_id, parts);

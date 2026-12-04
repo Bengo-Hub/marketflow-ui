@@ -53,6 +53,8 @@ export function VideoAdForm({ brief }: { brief: CreativeBrief }) {
   const [actor, setActor] = useState(prefill.actor ?? "");
   const [face, setFace] = useState("");
   const [uploadedClips, setUploadedClips] = useState<string[]>([]);
+  // Real scenes from the owner's photos and clips (owner, 2026-12-03); on unless the owner turns it off.
+  const [ownerScenes, setOwnerScenes] = useState(true);
   const [music, setMusic] = useState("");
   const [musicLicensed, setMusicLicensed] = useState(false);
   const photoList = pictures.photoUrls;
@@ -99,6 +101,7 @@ export function VideoAdForm({ brief }: { brief: CreativeBrief }) {
             approach: chosen?.key,
             tactics: moves.tactics.length > 0 ? moves.tactics : undefined,
             remix: moves.remix,
+            owner_scenes: presenter ? undefined : ownerScenes,
           }, { onSuccess: () => showNewDraft() });
         }}
       >
@@ -165,9 +168,30 @@ export function VideoAdForm({ brief }: { brief: CreativeBrief }) {
         )}
         {presenter && <FacePicker value={face} onChange={setFace} />}
         <AssetPicker briefId={brief.id} state={pictures} label="Your pictures" kind="video" />
+        {!presenter && (
+          <Field
+            label="Your photos and clips"
+            hint={
+              ownerScenes
+                ? "Each photo becomes a moving scene with a camera move, your product is placed in fitting settings and each clip is cut to its best moment. Costs a little more; shown in the price before you render. When credits are short, they are shown as they are."
+                : "Your photos are shown with a slow zoom and your clips as you shot them. Cheapest."
+            }
+          >
+            <CapsuleTabs
+              label="Your photos and clips"
+              options={[
+                { value: "scenes" as const, label: "Make scenes from them" },
+                { value: "as_is" as const, label: "Show them as they are" },
+              ]}
+              value={ownerScenes ? "scenes" : "as_is"}
+              onChange={(v) => setOwnerScenes(v === "scenes")}
+            />
+          </Field>
+        )}
         <UploadedVideoPicker
           use="scene"
-          label="Optional: add your own video clips"
+          skip={["scene", "remix"]}
+          label="Optional: add your other uploaded videos"
           picked={(v) => clipList.includes(v.url)}
           onPick={(v) => clipList.length < MAX_CLIPS && setUploadedClips((c) => [...c, v.url])}
         />

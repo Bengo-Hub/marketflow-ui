@@ -43,8 +43,8 @@ export function defaultClues(parts: number): string[] {
   return [cover, detail, moment, reveal];
 }
 
-/** What an uploaded video is for; it is a video version either way. */
-export type UploadUse = "post" | "scene" | "testimonial";
+/** What an uploaded video is for; it is a video version either way. A scene or remix upload is a short clip. */
+export type UploadUse = "post" | "scene" | "testimonial" | "remix";
 
 export interface UploadVideoInput {
   title: string;
@@ -54,6 +54,33 @@ export interface UploadVideoInput {
   width: number;
   height: number;
   use: UploadUse;
+  /** The length the browser read; a short clip (scene, remix) must send it. */
+  duration_ms?: number;
+}
+
+/** One upload from a device, as recycling sees it (marketflow-api creative/input_recycle.go). */
+export interface InputItem {
+  kind: "picture" | "clip";
+  id: string;
+  name?: string;
+  bytes: number;
+  used_at?: string;
+  keep: boolean;
+  /** Still needed by an ad being made or waiting for review: never deleted then. */
+  in_use: boolean;
+}
+
+/** The space device uploads take, when used ones are deleted, and the short clip limits. */
+export interface InputSpace {
+  used_mb: number;
+  /** -1: the plan has no space limit. */
+  limit_mb: number;
+  recycle_at_mb: number;
+  threshold_pct: number;
+  recycles: boolean;
+  rule: string;
+  items: InputItem[];
+  clip: { max_seconds: number; max_mb: number };
 }
 
 /** Where to send the file: one PUT (url), or multipart parts of part_size bytes. */
@@ -118,6 +145,11 @@ export const studioExtrasApi = {
   /** The business's finished (compressed) uploads, newest first; use filters by purpose. */
   listUploads: (use?: UploadUse) =>
     apiClient.get<{ uploads: UploadedVideo[] }>("/api/v1/creative/uploads", { params: use ? { use } : {} }).then((r) => r.data.uploads ?? []),
+  /** The space device uploads take, the recycle rule and each upload's Keep mark. */
+  inputSpace: () => apiClient.get<InputSpace>("/api/v1/creative/inputs").then((r) => r.data),
+  /** Keeps an upload whatever the space, or lets it be deleted once used. */
+  keepInput: (kind: InputItem["kind"], id: string, keep: boolean) =>
+    apiClient.put(`/api/v1/creative/inputs/${kind}/${encodeURIComponent(id)}/keep`, { keep }).then(() => undefined),
   /** The file is sent: marketflow-api checks it and queues its compression. */
   completeUpload: (versionId: string, parts: { number: number; etag: string }[]) =>
     apiClient.post(`/api/v1/creative/uploads/${encodeURIComponent(versionId)}/complete`, { parts }).then((r) => r.data),

@@ -11,7 +11,7 @@ import type { RemixStyle } from "./marketing-os";
 const base = "/api/v1/creative";
 
 export type VideoKind = "template" | "presenter" | "presenter_premium";
-export type Shot = "presenter" | "product_clip" | "b_roll" | "owner_footage" | "end_card";
+export type Shot = "presenter" | "product_clip" | "product_scene" | "b_roll" | "owner_footage" | "end_card";
 export type Delivery = "ad" | "ugc" | "kids" | "story" | "info";
 
 export interface VideoAdInput {
@@ -39,6 +39,8 @@ export interface VideoAdInput {
   tactics?: string[];
   /** The structure and style of a working ad to follow (POST /os/remix). */
   remix?: RemixStyle;
+  /** Real scenes from the owner's photos and clips instead of showing them as they are; unset is on. */
+  owner_scenes?: boolean;
 }
 
 /** Who reads a line in a two-voice casual (UGC) ad; empty is the ad's one voice. */
@@ -55,6 +57,8 @@ export interface ScriptScene {
   speaker?: Speaker;
   /** Where the scene happens, from the setting brief (place, neighbourhood, vibe, people, props). */
   setting?: string;
+  /** The camera move of a scene made from the owner's photo ("slow orbit"). */
+  move?: string;
 }
 
 export interface VideoScript {
@@ -161,12 +165,14 @@ export interface VideoAdQuote {
   enough: boolean;
   shortfall?: number;
   suggested_bundle?: { code: string; units: number; price_kes: number };
-  plan?: { kind: VideoKind; scenes?: ScenePlan[]; cached_scenes?: number; cost_usd?: number };
+  plan?: { kind: VideoKind; scenes?: ScenePlan[]; cached_scenes?: number; cost_usd?: number; clip_usd?: number; enhanced?: boolean };
   /** The per-video provider-cost ceiling in force (platform setting), in USD. */
   max_video_usd?: number;
   /** Names the plan this quote shows; approving it lets the render start. */
   plan_fingerprint?: string;
   plan_approved?: boolean;
+  /** The price with the photos and clips shown as they are, sent when the plan makes scenes from them. */
+  plain_credits?: number;
 }
 
 /** Where a scene's first frame comes from, in the owner's words. */
@@ -287,6 +293,7 @@ export const VIDEO_KIND_FEATURE: Record<VideoKind, string> = {
 export const SHOT_LABEL: Record<Shot, string> = {
   presenter: "Presenter",
   product_clip: "Product",
+  product_scene: "Product in a scene",
   b_roll: "Scene",
   owner_footage: "Your clip",
   end_card: "End card",

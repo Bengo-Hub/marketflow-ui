@@ -51,7 +51,7 @@ import { adWords } from "@/lib/studio/post-caption";
 import { adLandingUrl } from "@/lib/urls";
 import { useTenantProfile } from "@/hooks/use-tenant-profile";
 
-const SHOTS: Shot[] = ["presenter", "product_clip", "b_roll", "owner_footage", "end_card"];
+const SHOTS: Shot[] = ["presenter", "product_clip", "product_scene", "b_roll", "owner_footage", "end_card"];
 const PRESENTER_LIMIT = 200;
 /** Who reads a line of a casual ad; "Main voice" keeps the ad's single voice for it. */
 const SPEAKERS: { value: Speaker; label: string }[] = [
@@ -416,6 +416,12 @@ function ScriptReview({ briefId, version }: { briefId: string; version: Creative
                 {!showUSD && q.balance >= 0 && <span className="text-muted-foreground"> of {q.balance} left</span>}
                 {!!q.plan?.cached_scenes && <span className="text-muted-foreground">. {q.plan.cached_scenes} unchanged scenes are reused for free</span>}
               </p>
+              {!showUSD && q.plan?.enhanced && !!q.plain_credits && q.plain_credits < q.credits_needed && (
+                <p className="text-xs text-muted-foreground">
+                  This includes {q.credits_needed - q.plain_credits} credits for the moving scenes made from your photos and clips. With fewer
+                  credits than that, they are shown as they are, for {q.plain_credits} credits.
+                </p>
+              )}
               {!q.enough && q.suggested_bundle && (
                 <BuyCreditsBadge
                   message={`Not enough credits: ${q.shortfall} short. The ${q.suggested_bundle.units} credit bundle (${kes(q.suggested_bundle.price_kes)}) covers it.`}
