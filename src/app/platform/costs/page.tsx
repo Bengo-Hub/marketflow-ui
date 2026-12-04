@@ -7,6 +7,7 @@ import type { DataTableColumn } from "@bengo-hub/shared-ui-lib/data-table";
 import { CapsuleTabs, EmptyState, ErrorState, GlassPanel, ListTable, PageHeader, StatCard, ToneBadge } from "@/components/ui-kit";
 import { usePlatformCostReport } from "@/hooks/use-platform-costs";
 import { CostBreakdowns } from "@/components/platform/cost-breakdowns";
+import { AIUsePanel } from "@/components/platform/ai-use-panel";
 import { formatMoney } from "@/lib/api/campaigns";
 import type { CostReportTenant } from "@/lib/api/platform-costs";
 import { cn } from "@/lib/utils";
@@ -152,6 +153,8 @@ export default function PlatformCostsPage() {
           )}
 
           {d && <CostBreakdowns report={d} />}
+
+          {d?.ai_use && <AIUsePanel ai={d.ai_use} />}
 
           <div>
             <h2 className="mb-3 font-display text-base font-semibold">By business</h2>

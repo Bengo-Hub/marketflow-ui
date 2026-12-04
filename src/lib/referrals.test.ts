@@ -49,4 +49,12 @@ describe("chat allowance line", () => {
       "Today's 10 free turns are used. Chat now costs 1 credit for every 5 turns, until the reset in 4 h 0 min.",
     );
   });
+
+  it("says when the month's free-use budget has stopped the free turns", () => {
+    expect(
+      chatAllowanceLine({ ...base, free_turns_daily: 0, free_turns_left: 0, free_budget_kes: 375, free_budget_used_kes: 380, free_budget_reached: true }, now),
+    ).toBe(
+      "This month's free AI turns have used your plan's free share. Chat now costs 1 credit for every 5 turns until the 1st of next month, when the free turns come back.",
+    );
+  });
 });

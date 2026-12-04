@@ -32,11 +32,19 @@ export interface ChatAllowance {
   kes_per_usd?: number;
   /** Every turn is free: the platform owner, or a plan whose chat_turns_daily is -1. */
   unlimited?: boolean;
+  /** The free-use budget this month: what the free turns have cost and the most they may cost (a share of the plan price). */
+  free_budget_used_kes?: number;
+  free_budget_kes?: number;
+  /** The budget is used: free turns have stopped until the 1st and chat uses credits. */
+  free_budget_reached?: boolean;
 }
 
 /** The usage card's line about today's chat turns. */
 export function chatAllowanceLine(a: ChatAllowance, now: Date = new Date()): string {
   if (a.unlimited) return `Chat is unlimited on your plan. ${a.turns_used_today} turns today.`;
+  if (a.free_budget_reached) {
+    return `This month's free AI turns have used your plan's free share. Chat now costs 1 credit for every ${a.turns_per_credit} turns until the 1st of next month, when the free turns come back.`;
+  }
   if (a.free_turns_left > 0) {
     return `${a.free_turns_left} of ${a.free_turns_daily} free turns left. They reset ${untilReset(a.resets_at, now)} (03:00 Nairobi time).`;
   }

@@ -37,6 +37,46 @@ export interface CostReport {
   daily?: CostReportDay[];
   monthly?: CostReportDay[];
   platform_owner?: CostReportLine & { slug: string };
+  /** Measured AI cost (chat, team, help, scripts, media), the fixed outputs' unit margins and each plan's worst case. */
+  ai_use?: AIUseReport;
+}
+
+/** One kind of AI use over the month, all businesses. Free use and media have no fixed price, so no margin. */
+export interface AIUseKind {
+  kind: string;
+  free: boolean;
+  cost_usd: number;
+  cost_kes: number;
+  units: number;
+  unit_cost_kes?: number;
+  unit_credits?: number;
+  unit_revenue_kes?: number;
+  margin: number | null;
+  below_floor: boolean;
+}
+
+/** A MarketFlow plan's price against the most its included credits and free use can cost a month. */
+export interface AIUsePlan {
+  code: string;
+  price_kes: number;
+  included_credits: number;
+  free_turns_daily: number;
+  credits_cost_kes: number;
+  free_budget_kes: number;
+  worst_case_cost_kes: number;
+  margin: number | null;
+  below_floor: boolean;
+}
+
+export interface AIUseReport {
+  cost_usd: number;
+  cost_kes: number;
+  free_cost_kes: number;
+  tenants: number;
+  kinds: AIUseKind[];
+  plans: AIUsePlan[];
+  max_free_cost_kes_one_tenant: number;
+  notes?: string[];
 }
 
 export interface CostReportGroup extends CostReportLine {
