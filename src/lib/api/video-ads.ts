@@ -167,7 +167,18 @@ export interface VideoAdQuote {
   enough: boolean;
   shortfall?: number;
   suggested_bundle?: { code: string; units: number; price_kes: number };
-  plan?: { kind: VideoKind; scenes?: ScenePlan[]; cached_scenes?: number; cost_usd?: number; clip_usd?: number; enhanced?: boolean };
+  plan?: {
+    kind: VideoKind;
+    scenes?: ScenePlan[];
+    cached_scenes?: number;
+    cost_usd?: number;
+    clip_usd?: number;
+    enhanced?: boolean;
+    /** Real scenes were asked for but none fit the per-video limit. */
+    enhance_dropped?: boolean;
+    /** Scenes kept as photos so the rest fit the per-video limit. */
+    plain_scenes?: string[];
+  };
   /** The per-video provider-cost ceiling in force (platform setting), in USD. */
   max_video_usd?: number;
   /** Names the plan this quote shows; approving it lets the render start. */

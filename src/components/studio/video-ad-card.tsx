@@ -522,6 +522,17 @@ function GenerationPlan({
     <details className="rounded-lg border p-2" open={!quote.plan_approved}>
       <summary className="cursor-pointer text-sm font-medium">Generation plan: what each scene is made from</summary>
       {missing && <p className="mt-2 text-sm text-destructive">Some scenes need a picture from the storyboard. Make the storyboard first.</p>}
+      {quote.plan?.enhance_dropped ? (
+        <p className="mt-2 text-sm text-amber-700 dark:text-amber-400">
+          Moving scenes with people did not fit this video&apos;s cost limit, so your pictures are shown as they are. Make it shorter or use fewer
+          scenes to get real scenes back.
+        </p>
+      ) : quote.plan?.plain_scenes?.length ? (
+        <p className="mt-2 text-sm text-muted-foreground">
+          To stay within this video&apos;s cost limit, {quote.plan.plain_scenes.length === 1 ? "one later scene is" : `${quote.plan.plain_scenes.length} later scenes are`} shown
+          as a picture; the opening and the rest are real moving scenes.
+        </p>
+      ) : null}
       {showUSD && ceiling ? (
         <p className="mt-2 text-sm text-muted-foreground">
           {typeof cost === "number" ? `Provider cost about ${usd(cost)}, ` : ""}within the {usd(ceiling)} ceiling per video. Nothing is made above it.
