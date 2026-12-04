@@ -58,6 +58,8 @@ import {
 import { ACCOUNTS_URL } from "@/lib/urls";
 import { RULE_TRIGGERS, ruleTriggers } from "@/lib/autopilot-triggers";
 import { HoldCategoriesEditor } from "@/components/studio/hold-categories-editor";
+import { useTodayPrompts } from "@/components/marketing-os/today-prompts";
+import { defaultPicks, offeringPickKey, pickList, recommendedOfferings } from "@/lib/studio/autopilot-picks";
 import { AutopilotActivity } from "@/components/studio/autopilot-activity";
 import { PostingPlanCard } from "@/components/studio/posting-plan-card";
 import { draftHref } from "@/lib/studio/autopilot-dashboard";
@@ -483,8 +485,23 @@ function Settings({ agent, onDone }: { agent: AutopilotAgent; onDone: () => void
   const { orgSlug } = useParams<{ orgSlug: string }>();
   const cfg = agent.metadata?.autopilot;
   const catalogue = useOfferingSearch("");
+  // Search beyond the first page of the catalogue (owner, 2026-12-05): any product or service can
+  // be added next to the recommended ones.
+  const [productQuery, setProductQuery] = useState("");
+  const found = useOfferingSearch(productQuery.trim().length >= 2 ? productQuery.trim() : null);
+  const ideas = useTodayPrompts();
+  const recommended = recommendedOfferings(ideas.data?.items, catalogue.data ?? []);
+  const productList = pickList(catalogue.data ?? [], found.data ?? [], recommended);
   const accounts = usePublishAccounts();
   const [picked, setPicked] = useState<Array<Record<string, unknown>>>(agent.metadata?.autopilot_offerings ?? []);
+  // A new autopilot starts with the market-research picks (recommended items with a photo), once,
+  // and only while the owner has not chosen anything; every pick stays the owner's to change.
+  const [seeded, setSeeded] = useState((agent.metadata?.autopilot_offerings ?? []).length > 0);
+  const firstPicks = defaultPicks(productList, recommended);
+  if (!seeded && picked.length === 0 && firstPicks.length > 0) {
+    setSeeded(true);
+    setPicked(firstPicks.map(snapshot));
+  }
   const [cadence, setCadence] = useState<"daily" | "weekly">(cfg?.cadence ?? "weekly");
   const [weekday, setWeekday] = useState(cfg?.weekday ?? 1);
   const [time, setTime] = useState(cfg?.time ?? "09:00");
@@ -601,22 +618,43 @@ function Settings({ agent, onDone }: { agent: AutopilotAgent; onDone: () => void
       <div className="space-y-4">
         <fieldset className="space-y-2">
           <legend className="text-sm font-medium">Products to advertise, in turn</legend>
-          {catalogue.isLoading && <p className="text-sm text-muted-foreground">Loading your catalogue...</p>}
-          {(catalogue.data ?? []).map((o) => {
+          <p className="text-xs text-muted-foreground">
+            Recommended ones come from your market research and today&apos;s ideas. Keep them, untick any, or search to add other products and services.
+          </p>
+          <Input
+            type="search"
+            value={productQuery}
+            onChange={(e) => setProductQuery(e.target.value)}
+            placeholder="Search your products and services to add more"
+            aria-label="Search products and services"
+          />
+          {(catalogue.isLoading || found.isFetching) && <p className="text-sm text-muted-foreground">Loading your catalogue...</p>}
+          {catalogue.isError && <p className="text-sm text-destructive">Your catalogue could not be loaded. Reload the page to try again.</p>}
+          {productList.map((o) => {
             const hasPhoto = (o.photo_urls?.length ?? 0) > 0;
+            const rec = recommended.get(offeringPickKey(o));
             return (
-              <label key={`${o.source}:${o.source_id}`} className="flex min-h-11 items-center gap-3 text-sm has-[:disabled]:opacity-60">
+              <label key={offeringPickKey(o)} className="flex min-h-11 items-center gap-3 text-sm has-[:disabled]:opacity-60">
                 <Checkbox
                   checked={picked.some((x) => x.source_id === o.source_id)}
                   disabled={!hasPhoto}
                   onCheckedChange={(on) => togglePick(o, on === true)}
                   aria-label={o.name}
                 />
-                <span className="flex-1">{o.name}</span>
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <span className="flex flex-wrap items-center gap-1.5">
+                    {o.name}
+                    {rec && <ToneBadge tone="success">Recommended</ToneBadge>}
+                  </span>
+                  {rec?.why && <span className="text-xs text-muted-foreground">{rec.why}</span>}
+                </span>
                 {!hasPhoto && <span className="text-xs text-muted-foreground">Add a photo first</span>}
               </label>
             );
           })}
+          {productQuery.trim().length >= 2 && !found.isFetching && (found.data ?? []).length === 0 && (
+            <p className="text-sm text-muted-foreground">Nothing in your catalogue matches that. Add it to your catalogue first, then pick it here.</p>
+          )}
         </fieldset>
 
         <div className="grid gap-3 sm:grid-cols-3">
