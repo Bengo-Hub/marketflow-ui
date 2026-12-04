@@ -11,6 +11,7 @@ import { Check, Copy, Eraser, MessageSquare, RotateCcw, Send, Square, ThumbsDown
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { BrandMark } from "@/components/landing/brand-mark";
+import { TodayPromptsRow } from "@/components/marketing-os/today-prompts";
 import { ConfirmDialog, PageHeader, ToneBadge } from "@/components/ui-kit";
 import { useTenantProfile } from "@/hooks/use-tenant-profile";
 import { BrandImagesRequired } from "@/components/media/brand-images-required";
@@ -385,6 +386,7 @@ export default function ChatPage() {
             void ask(input);
           }}
         >
+          {!input.trim() && !busy && <TodayPromptsRow className="mx-auto mb-2 max-w-3xl" maxLength={MAX_QUESTION} onPick={setInput} />}
           <div className="mx-auto flex max-w-3xl items-end gap-2">
             <Textarea
               aria-label="Your message"

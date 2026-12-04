@@ -37,6 +37,7 @@ import { AlertTriangle, Check, Loader2, Users } from "lucide-react";
 import { BrandImagesRequired } from "@/components/media/brand-images-required";
 import { isBrandImagesRequired } from "@/lib/api/brand-images";
 import { cn } from "@/lib/utils";
+import { TodayPromptsRow } from "@/components/marketing-os/today-prompts";
 import { fieldLabel, unfilledFields } from "@/lib/templates/fill";
 import { formatBudget } from "@/lib/money";
 import { CapsuleTabs } from "@/components/ui-kit";
@@ -622,6 +623,13 @@ export function ManagerConsole({
       </CardHeader>
       <CardContent className="space-y-4">
         <div className="space-y-1.5">
+          <TodayPromptsRow
+            maxLength={MAX_ASK}
+            onPick={(p) => {
+              onDraftChange(p);
+              if (spec || res) reset();
+            }}
+          />
           <Textarea
             rows={4}
             value={draft}

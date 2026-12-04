@@ -6,6 +6,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { X } from "lucide-react";
 import { AIFieldButton } from "@/components/marketing-os/ai-field-button";
+import { TodayPromptsRow } from "@/components/marketing-os/today-prompts";
 import { marketingOsApi } from "@/lib/api/marketing-os";
 import { SearchableCombobox, type ComboboxOption } from "@bengo-hub/shared-ui-lib/combobox";
 import { Button } from "@/components/ui/button";
@@ -203,6 +204,7 @@ export function NewAdForm({ onDone }: { onDone: (briefId?: string) => void }) {
       <div className="space-y-4">
         <Field label="Describe it in your words" htmlFor="ad-describe" hint="Optional. Your marketing team fills in the form below from it; you check it before anything is made. Free.">
           <div className="space-y-2">
+            <TodayPromptsRow maxLength={600} onPick={setDescribe} />
             <Textarea
               id="ad-describe"
               rows={2}

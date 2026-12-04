@@ -42,6 +42,8 @@ export interface AutopilotConfig {
    * best-time window after the veto window.
    */
   follow_cadence?: boolean;
+  /** Draft the day's "Made for you today" video idea about one of the agent's products, if any. */
+  use_today_suggestions?: boolean;
 }
 
 /** The CPL stop's window limits, as the API checks them. */

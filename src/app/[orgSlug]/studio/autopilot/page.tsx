@@ -490,6 +490,7 @@ function Settings({ agent, onDone }: { agent: AutopilotAgent; onDone: () => void
   const [time, setTime] = useState(cfg?.time ?? "09:00");
   // New agents follow the posting plan; agents saved before it keep posting as they did.
   const [followCadence, setFollowCadence] = useState(cfg ? cfg.follow_cadence === true : true);
+  const [useToday, setUseToday] = useState(cfg?.use_today_suggestions === true);
   const postingPlan = useBestTimes();
   const [objective, setObjective] = useState<AutopilotConfig["objective"]>(cfg?.objective ?? "whatsapp");
   const [credits, setCredits] = useState(cfg?.monthly_credit_ceiling ?? 100);
@@ -556,6 +557,7 @@ function Settings({ agent, onDone }: { agent: AutopilotAgent; onDone: () => void
           weekday,
           time,
           follow_cadence: followCadence,
+          use_today_suggestions: useToday,
           platforms: [...new Set(chosen.map((a) => a.platform))],
           connected_account_ids: paid && adAcct ? [...postIDs, adAcct] : postIDs,
           paid,
@@ -645,6 +647,16 @@ function Settings({ agent, onDone }: { agent: AutopilotAgent; onDone: () => void
           weekly={cadence === "weekly"}
           plan={postingPlan.data}
         />
+
+        <label className="flex items-start gap-2 text-sm">
+          <Checkbox className="mt-0.5" checked={useToday} onCheckedChange={(v) => setUseToday(v === true)} />
+          <span>
+            Use today&apos;s suggestions
+            <span className="block text-xs text-muted-foreground">
+              Each run drafts the day&apos;s &quot;Made for you today&quot; video idea about one of the products above, following its angle and hook. On a day with no idea for them, it takes the next product as usual.
+            </span>
+          </span>
+        </label>
 
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="What the ads ask people to do" htmlFor="ap-objective">
