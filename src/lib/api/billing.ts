@@ -60,6 +60,14 @@ export interface CreditSnapshot {
   overage_cap_kes: number;
   unit_price_kes: number;
   bundles: CreditBundle[];
+  /**
+   * The current UTC month from the same ledger sums as the platform billing "used this month"
+   * column: used is spends less refunds, added is bundles bought, grants and positive
+   * adjustments. Missing on an older server.
+   */
+  period_start?: string;
+  used_this_period?: number;
+  added_this_period?: number;
 }
 
 export interface CreditLedgerEntry {
@@ -71,6 +79,12 @@ export interface CreditLedgerEntry {
   created_at: string;
   /** "plan" when the row moved the plan's included credits, "bundle" for bought ones. */
   wallet?: "plan" | "bundle";
+}
+
+export interface CreditHistoryPage {
+  data: CreditLedgerEntry[];
+  total: number;
+  offset: number;
 }
 
 export interface PurchaseIntent {
@@ -122,10 +136,14 @@ export const billingApi = {
     subscriptionsClient.get<UsageSummary>("/api/v1/usage").then((r) => ({ ...r.data, metrics: r.data.metrics ?? [] })),
   credits: () =>
     subscriptionsClient.get<{ services: CreditSnapshot[] }>("/api/v1/credits").then((r) => r.data.services ?? []),
-  creditHistory: (service: CreditService, limit = 10) =>
+  /** One page of a service's credit history, newest first; total counts every row. */
+  creditHistory: (service: CreditService, limit = 10, offset = 0) =>
     subscriptionsClient
-      .get<{ data: CreditLedgerEntry[] }>(`/api/v1/credits/${service}/transactions`, { params: { limit } })
-      .then((r) => r.data.data ?? []),
+      .get<{ data: CreditLedgerEntry[]; total?: number }>(`/api/v1/credits/${service}/transactions`, { params: { limit, offset } })
+      .then((r): CreditHistoryPage => {
+        const data = r.data.data ?? [];
+        return { data, total: r.data.total ?? offset + data.length, offset };
+      }),
   buyCredits: (service: CreditService, code: string, returnUrl: string) =>
     subscriptionsClient
       .post<PurchaseIntent>(`/api/v1/credits/${service}/purchase`, { kind: "bundle", code, return_url: returnUrl })

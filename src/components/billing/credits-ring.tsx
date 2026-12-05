@@ -5,47 +5,21 @@ import { useParams } from "next/navigation";
 import type { ReactNode } from "react";
 import { ArrowUpCircle, Coins } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
-import { useCredits, useTenantSubscription, useUsage } from "@/hooks/use-billing";
-import type { CreditSnapshot, UsageMetric } from "@/lib/api/billing";
+import { useTenantSubscription } from "@/hooks/use-billing";
 import { billingHref } from "@/lib/urls";
 import { cn } from "@/lib/utils";
 import { AddCreditsButton } from "./add-credits";
+import { CreditsFigures, sharePercent, useCreditsState, type CreditsState } from "./credits-state";
 
-/** Below this share of the period's credits left, the ring and notice turn amber; at none, red. */
-const LOW_SHARE = 0.2;
-
-export type CreditsState = { left: number; used: number; total: number; share: number; level: "ok" | "low" | "out" };
-
-/**
- * How full the ring is: credits left over what the period had (left plus spent this period).
- * With nothing spent yet it is full. Exempt and unlimited businesses (the platform tenant among
- * them) have no ring (null).
- */
-export function creditsRingState(snap: CreditSnapshot | undefined, metric: UsageMetric | undefined): CreditsState | null {
-  if (!snap || snap.exempt || snap.unlimited) return null;
-  const left = Math.max(0, snap.bundle_balance + snap.quota_balance);
-  const used = Math.max(0, metric?.used ?? 0);
-  const total = left + used;
-  const share = total > 0 ? left / total : 0;
-  const level: CreditsState["level"] = left <= 0 ? "out" : share < LOW_SHARE ? "low" : "ok";
-  return { left, used, total, share, level };
-}
-
-/** The business's AI credits as the ring, card and notice show them. */
-export function useCreditsState(): CreditsState | null {
-  const credits = useCredits();
-  const usage = useUsage();
-  const snap = credits.data?.find((s) => s.service === "ai_credits");
-  const metric = usage.data?.metrics.find((m) => m.key === "ai_credits_monthly");
-  return creditsRingState(snap, metric);
-}
+// The numbers live in credits-state.tsx, shared with the billing page's AI credits card.
+export { creditsRingState, includedLine, useCreditsState, type CreditsState } from "./credits-state";
 
 const strokeFor = (level: CreditsState["level"]) =>
   level === "out" ? "stroke-destructive" : level === "low" ? "stroke-amber-500" : "stroke-primary";
 
 /**
  * The avatar with the AI credits ring around it (owner, 2026-12-05): the ring shows the share of
- * the period's credits left. Without a ring (platform tenant, exempt, unlimited) the avatar shows
+ * credits left over left plus used this month. Without a ring (platform tenant, exempt, unlimited) the avatar shows
  * as it is.
  */
 export function AvatarCreditsRing({ state, children }: { state: CreditsState | null; children: ReactNode }) {
@@ -77,14 +51,14 @@ export function AvatarCreditsRing({ state, children }: { state: CreditsState | n
 export function creditsLabel(state: CreditsState | null): string {
   if (!state) return "";
   if (state.level === "out") return "No AI credits left";
-  return `${Math.round(state.share * 100)}% of AI credits left`;
+  return `${sharePercent(state)}% of AI credits left`;
 }
 
-/** The credits summary at the top of the account menu: balance, total, remaining, plan, workspace. */
+/** The credits summary at the top of the account menu: left, used this month, the plan's included credits, workspace. */
 export function CreditsSummaryCard({ state, workspace }: { state: CreditsState | null; workspace?: string }) {
   const sub = useTenantSubscription();
   if (!state) return null;
-  const pct = Math.round(state.share * 100);
+  const pct = sharePercent(state);
   const bar = state.level === "out" ? "bg-destructive" : state.level === "low" ? "bg-amber-500" : "bg-primary";
   return (
     <div className="m-2 rounded-xl border bg-muted/40 p-3 text-sm">
@@ -97,20 +71,7 @@ export function CreditsSummaryCard({ state, workspace }: { state: CreditsState |
       <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-muted" aria-hidden>
         <div className={cn("h-full rounded-full", bar)} style={{ width: `${pct}%` }} />
       </div>
-      <dl className="mt-3 grid grid-cols-3 gap-2 text-center">
-        <div>
-          <dt className="text-xs text-muted-foreground">Balance</dt>
-          <dd className="font-semibold tabular-nums">{state.left.toLocaleString()}</dd>
-        </div>
-        <div>
-          <dt className="text-xs text-muted-foreground">Used</dt>
-          <dd className="font-semibold tabular-nums">{state.used.toLocaleString()}</dd>
-        </div>
-        <div>
-          <dt className="text-xs text-muted-foreground">Total</dt>
-          <dd className="font-semibold tabular-nums">{state.total.toLocaleString()}</dd>
-        </div>
-      </dl>
+      <CreditsFigures state={state} className="mt-3" />
       <p className="mt-3 truncate text-xs text-muted-foreground">
         {workspace ? <span className="font-medium text-foreground">{workspace}</span> : null}
         {workspace && sub.data?.plan_name ? " · " : null}
@@ -148,7 +109,7 @@ export function CreditsNotice({ className }: { className?: string }) {
         <Coins className={cn("size-4", out ? "text-destructive" : "text-amber-600")} aria-hidden />
         {out
           ? "Your AI credits have run out. Ads, posters and videos wait until you add credits."
-          : `Only ${state.left.toLocaleString()} AI credits left (${Math.round(state.share * 100)}% of this period). Add credits so your ads keep going.`}
+          : `Only ${state.left.toLocaleString()} AI credits left (${sharePercent(state)}% of this month's). Add credits so your ads keep going.`}
       </span>
       <span className="flex gap-2">
         <AddCreditsButton service="ai_credits">Add credits</AddCreditsButton>

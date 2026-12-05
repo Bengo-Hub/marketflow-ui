@@ -97,31 +97,37 @@ export default function BillingPage() {
         </Link>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
+      {/* Plan, then This period, each the full width (owner, 2026-12-05: side by side left a tall
+          empty space beside the short Plan card). */}
+      <div className="space-y-4" data-testid="plan-and-period">
         <GlassPanel title="Plan">
           {sub.isLoading ? (
             <div className="h-20 animate-pulse rounded-xl bg-muted" />
           ) : sub.isError ? (
             <ErrorState message="Could not load your plan." onRetry={() => void sub.refetch()} />
           ) : (
-            <div className="space-y-3">
-              <div className="flex flex-wrap items-center gap-2">
-                <p className="font-display text-2xl font-semibold">{s?.plan_name || s?.plan_code || "No plan"}</p>
-                {s?.status && <StatusBadge status={s.status.toLowerCase()} />}
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="space-y-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="font-display text-2xl font-semibold">{s?.plan_name || s?.plan_code || "No plan"}</p>
+                  {s?.status && <StatusBadge status={s.status.toLowerCase()} />}
+                </div>
+                <p className="text-sm text-muted-foreground">
+                  {s?.status?.toUpperCase() === "TRIAL" && s.trial_ends_at
+                    ? `Trial ends ${dateFmt.format(new Date(s.trial_ends_at))}.`
+                    : s?.current_period_end
+                      ? `This period ends ${dateFmt.format(new Date(s.current_period_end))}.`
+                      : "No active subscription."}
+                </p>
               </div>
-              <p className="text-sm text-muted-foreground">
-                {s?.status?.toUpperCase() === "TRIAL" && s.trial_ends_at
-                  ? `Trial ends ${dateFmt.format(new Date(s.trial_ends_at))}.`
-                  : s?.current_period_end
-                    ? `This period ends ${dateFmt.format(new Date(s.current_period_end))}.`
-                    : "No active subscription."}
-              </p>
               {/* Plan changes, add-ons, invoices and payment methods live on the subscriptions billing
                   page (owner, 2026-11-28); this page keeps only MarketFlow's usage and credits. */}
-              <a href={plansHref()} target="_blank" rel="noreferrer" className={buttonVariants({ variant: "outline", size: "sm" })}>
-                {s?.plan_code ? "Manage plan and billing" : "Choose a plan"}
-              </a>
-              <p className="text-xs text-muted-foreground">Invoices, payment methods and add-ons are on the billing page too.</p>
+              <div className="space-y-1 sm:text-right">
+                <a href={plansHref()} target="_blank" rel="noreferrer" className={buttonVariants({ variant: "outline", size: "sm" })}>
+                  {s?.plan_code ? "Manage plan and billing" : "Choose a plan"}
+                </a>
+                <p className="text-xs text-muted-foreground">Invoices, payment methods and add-ons are on the billing page too.</p>
+              </div>
             </div>
           )}
         </GlassPanel>
@@ -134,7 +140,7 @@ export default function BillingPage() {
           ) : (usage.data?.metrics ?? []).length === 0 ? (
             <p className="flex items-center gap-2 text-sm text-muted-foreground"><BarChart3 className="size-4" /> Nothing used yet this period.</p>
           ) : (
-            <ul className="space-y-4">{usage.data!.metrics.map((m) => <UsageRow key={m.key} m={m} />)}</ul>
+            <ul className="grid gap-x-8 gap-y-4 md:grid-cols-2">{usage.data!.metrics.map((m) => <UsageRow key={m.key} m={m} />)}</ul>
           )}
         </GlassPanel>
       </div>

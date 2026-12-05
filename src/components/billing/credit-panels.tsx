@@ -4,7 +4,8 @@ import { useState } from "react";
 import { ChevronDown, CreditCard, Loader2, MessageCircle, Smartphone, Zap } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { ToneBadge } from "@/components/ui-kit";
-import { useCreditHistory } from "@/hooks/use-billing";
+import { useCreditHistory, useUsage } from "@/hooks/use-billing";
+import { CreditsFigures, INCLUDED_METRIC, creditsRingState } from "./credits-state";
 import { creditCards, kes, type CreditService, type CreditSnapshot } from "@/lib/api/billing";
 import { BILLING_URL } from "@/lib/urls";
 import { cn } from "@/lib/utils";
@@ -75,12 +76,16 @@ export function CreditPanel({ snap, onBuy, buying, focused, history = true }: {
         <p className="mt-4 text-sm text-muted-foreground">This account is never billed for {snap.label.toLowerCase()}.</p>
       ) : (
         <>
-          <div className="mt-4">
-            <p className={cn("font-display text-3xl font-semibold tabular", low && "text-destructive")}>{balance}</p>
-            <p className="text-xs text-muted-foreground">
-              {snap.quota_balance > 0 ? `${snap.bundle_balance.toLocaleString()} from bundles, ${snap.quota_balance.toLocaleString()} included (plan or trial), used first` : "left to use"}
-            </p>
-          </div>
+          {history && snap.service === "ai_credits" && !snap.unlimited ? (
+            <AiCreditsFigures snap={snap} />
+          ) : (
+            <div className="mt-4">
+              <p className={cn("font-display text-3xl font-semibold tabular", low && "text-destructive")}>{balance}</p>
+              <p className="text-xs text-muted-foreground">
+                {snap.quota_balance > 0 ? `${snap.bundle_balance.toLocaleString()} from bundles, ${snap.quota_balance.toLocaleString()} included (plan or trial), used first` : "left to use"}
+              </p>
+            </div>
+          )}
           {!snap.covered && snap.reason && <p className="mt-2 text-sm text-warning">{REASON_TEXT[snap.reason] ?? "Not available for this account yet."}</p>}
           {snap.overage_pending_kes > 0 && (
             <p className="mt-2 text-sm">
@@ -119,9 +124,31 @@ export function CreditPanel({ snap, onBuy, buying, focused, history = true }: {
   );
 }
 
-function CreditHistory({ service }: { service: CreditService }) {
+/**
+ * The billing page's AI credits figures: the same left, used this month and plan line as the
+ * avatar ring's card (credits-state.tsx), with where the credits left come from.
+ */
+function AiCreditsFigures({ snap }: { snap: CreditSnapshot }) {
+  const usage = useUsage();
+  const state = creditsRingState(snap, usage.data?.metrics.find((m) => m.key === INCLUDED_METRIC));
+  if (!state) return null;
+  return (
+    <div className="mt-4 rounded-xl border bg-muted/30 p-3 text-sm">
+      <CreditsFigures state={state} />
+      {snap.quota_balance > 0 && (
+        <p className="mt-1 text-xs text-muted-foreground">
+          {snap.bundle_balance.toLocaleString()} left from bundles and {snap.quota_balance.toLocaleString()} from your plan or trial, which is used first.
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** Recent activity: CREDIT_HISTORY_PAGE rows at a time in a scrolling list, with Show more for the next page. */
+export function CreditHistory({ service }: { service: CreditService }) {
   const [open, setOpen] = useState(false);
   const history = useCreditHistory(service, open);
+  const rows = history.data?.pages.flatMap((p) => p.data) ?? [];
   return (
     <>
       <button type="button" className="mt-4 flex items-center gap-1 self-start text-sm font-medium text-primary" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
@@ -131,23 +158,33 @@ function CreditHistory({ service }: { service: CreditService }) {
         <div className="mt-2">
           {history.isLoading ? (
             <div className="h-16 animate-pulse rounded-xl bg-muted" />
-          ) : (history.data ?? []).length === 0 ? (
+          ) : history.isError ? (
+            <p className="text-sm text-destructive">Could not load the activity.</p>
+          ) : rows.length === 0 ? (
             <p className="text-sm text-muted-foreground">Nothing yet.</p>
           ) : (
-            <ul className="divide-y divide-border text-sm">
-              {history.data!.map((t) => (
-                <li key={t.id} className="flex items-center justify-between gap-3 py-2">
-                  <div className="min-w-0">
-                    <p className="truncate">
-                      {t.description || ACTION_LABEL[t.action] || t.action}
-                      {t.wallet === "plan" && <span className="text-muted-foreground">, plan credits</span>}
-                    </p>
-                    <p className="text-xs text-muted-foreground">{whenFmt.format(new Date(t.created_at))}</p>
-                  </div>
-                  <span className={cn("shrink-0 font-medium tabular", t.tokens > 0 && "text-success")}>{t.tokens > 0 ? "+" : ""}{t.tokens.toLocaleString()}</span>
-                </li>
-              ))}
-            </ul>
+            <>
+              <ul aria-label="Recent activity" className="max-h-80 divide-y divide-border overflow-y-auto pr-1 text-sm">
+                {rows.map((t) => (
+                  <li key={t.id} className="flex items-center justify-between gap-3 py-2">
+                    <div className="min-w-0">
+                      <p className="truncate">
+                        {t.description || ACTION_LABEL[t.action] || t.action}
+                        {t.wallet === "plan" && <span className="text-muted-foreground">, plan credits</span>}
+                      </p>
+                      <p className="text-xs text-muted-foreground">{whenFmt.format(new Date(t.created_at))}</p>
+                    </div>
+                    <span className={cn("shrink-0 font-medium tabular", t.tokens > 0 && "text-success")}>{t.tokens > 0 ? "+" : ""}{t.tokens.toLocaleString()}</span>
+                  </li>
+                ))}
+              </ul>
+              {history.hasNextPage && (
+                <Button variant="ghost" size="sm" className="mt-2 w-full" disabled={history.isFetchingNextPage} onClick={() => void history.fetchNextPage()}>
+                  {history.isFetchingNextPage ? <Loader2 className="animate-spin" aria-hidden /> : null}
+                  Show more
+                </Button>
+              )}
+            </>
           )}
         </div>
       )}

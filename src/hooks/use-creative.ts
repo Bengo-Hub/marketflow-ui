@@ -2,7 +2,9 @@
 
 import { keepPreviousData, useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useParams, useRouter } from "next/navigation";
+import { useEffect, useRef } from "react";
 import { toast } from "sonner";
+import { useRefreshCredits } from "./use-billing";
 import { apiErrorMessage } from "@/lib/api/errors";
 import { planRefusal, refusalLine, upgradeHref } from "@/lib/api/plan-limits";
 import { saveBlob } from "@/lib/download";
@@ -33,8 +35,28 @@ export function useBriefs(query: BriefListQuery, enabled = true) {
   });
 }
 
-/** The brief with its versions. While a poster is being made it checks again every 4 seconds. */
+/**
+ * The brief with its versions. While a poster is being made it checks again every 4 seconds.
+ * When a render finishes (fewer versions in progress than before) the credits reload, so the
+ * ring and the billing page show the charge or refund at once.
+ */
 export function useBrief(id: string) {
+  const query = useBriefQuery(id);
+  const refreshCredits = useRefreshCredits();
+  const busy = busyCount(query.data as CreativeBrief | undefined);
+  const lastBusy = useRef(busy);
+  useEffect(() => {
+    if (busy < lastBusy.current) refreshCredits();
+    lastBusy.current = busy;
+  }, [busy, refreshCredits]);
+  return query;
+}
+
+function busyCount(brief: CreativeBrief | undefined): number {
+  return (brief?.edges?.versions ?? []).filter((v) => IN_PROGRESS.includes(v.status)).length;
+}
+
+function useBriefQuery(id: string) {
   return useQuery({
     queryKey: ["creative-brief", id],
     queryFn: () => creativeApi.brief(id),
