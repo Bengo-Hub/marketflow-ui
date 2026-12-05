@@ -2,10 +2,10 @@
 
 import { DeleteVersionButton, RestoreVersionButton } from "@/components/studio/delete-version-button";
 import { useState } from "react";
-import { ArrowDown, ArrowUp, Check, Clapperboard, Coins, Film, LoaderCircle, Pencil, Play, RefreshCw, Rocket, RotateCcw, Send, Share2, Trash2, TriangleAlert } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, Plus, Clapperboard, Coins, Film, LoaderCircle, Pencil, Play, RefreshCw, Rocket, RotateCcw, Send, Share2, Trash2, TriangleAlert } from "lucide-react";
 import { BUY_AI_CREDITS_URL, BuyCreditsBadge } from "@/components/billing/buy-credits-badge";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { canMoveScene, canRemoveScene, moveScene, removeScene } from "@/lib/studio/scene-list";
+import { MAX_SCENES, addScene, canMoveScene, canRemoveScene, moveScene, removeScene } from "@/lib/studio/scene-list";
 import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -323,6 +323,9 @@ function ScriptReview({ briefId, version }: { briefId: string; version: Creative
           );
         })}
       </ol>
+      <Button type="button" size="sm" variant="outline" disabled={scenes.length >= MAX_SCENES} onClick={() => reorder(addScene(scenes, `s${Date.now()}`))}>
+        <Plus /> Add a scene
+      </Button>
 
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         {(["headline", "subline", "price", "cta"] as const).map((k) => (

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ScriptScene } from "@/lib/api/video-ads";
-import { canMoveScene, canRemoveScene, moveScene, removeScene } from "./scene-list";
+import { MAX_SCENES, addScene, canMoveScene, canRemoveScene, moveScene, removeScene } from "./scene-list";
 
 const scene = (id: string, shot: ScriptScene["shot"] = "b_roll"): ScriptScene => ({ id, shot, voiceover: id, caption: id, sfx: `${id} sound` });
 
@@ -22,5 +22,15 @@ describe("scene list", () => {
 
   it("keeps each scene's own fields, sound included", () => {
     expect(moveScene(list, 0, 1)[1].sfx).toBe("a sound");
+  });
+});
+
+describe("adding a scene", () => {
+  it("goes just before the end card, up to the limit", () => {
+    const list = [scene("a"), scene("end", "end_card")];
+    expect(addScene(list, "n").map((s) => s.id)).toEqual(["a", "n", "end"]);
+    expect(addScene([scene("a")], "n").map((s) => s.id)).toEqual(["a", "n"]);
+    const full = Array.from({ length: MAX_SCENES }, (_, i) => scene(`s${i}`));
+    expect(addScene(full, "n")).toBe(full);
   });
 });

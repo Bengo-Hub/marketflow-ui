@@ -27,3 +27,15 @@ export function moveScene(scenes: ScriptScene[], i: number, step: -1 | 1): Scrip
   [out[i], out[i + step]] = [out[i + step], out[i]];
   return out;
 }
+
+/** The most scenes a script may have in the editor. */
+export const MAX_SCENES = 12;
+
+/** A new empty scene just before the end card (or last when there is none). */
+export function addScene(scenes: ScriptScene[], id: string): ScriptScene[] {
+  if (scenes.length >= MAX_SCENES) return scenes;
+  const end = scenes.findIndex((s) => s.shot === "end_card");
+  const at = end === -1 ? scenes.length : end;
+  const fresh: ScriptScene = { id, shot: "b_roll", voiceover: "", caption: "" };
+  return [...scenes.slice(0, at), fresh, ...scenes.slice(at)];
+}
