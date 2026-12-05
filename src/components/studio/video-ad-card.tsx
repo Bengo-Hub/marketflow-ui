@@ -13,6 +13,8 @@ import { Field, GlassPanel, ToneBadge } from "@/components/ui-kit";
 import { DiscardDialog } from "@/components/studio/discard-dialog";
 import { RenderSteps, renderSteps } from "@/components/studio/render-steps";
 import { FacePicker } from "@/components/studio/face-picker";
+import { MusicMoodPicker } from "@/components/studio/music-mood-picker";
+import { moodFor } from "@/lib/studio/music-mood";
 import { BoostDialog } from "@/components/studio/boost-dialog";
 import { RunAdsDialog } from "@/components/studio/run-ads-dialog";
 import { BrandImagesRequired } from "@/components/media/brand-images-required";
@@ -180,6 +182,7 @@ function ScriptReview({ briefId, version }: { briefId: string; version: Creative
   const presenter = parts.kind !== "template";
   const [scenes, setScenes] = useState<ScriptScene[]>(parts.script?.scenes ?? []);
   const [card, setCard] = useState<EndCard>(parts.endCard);
+  const [mood, setMood] = useState<string | undefined>(parts.script?.mood);
   const [dirty, setDirty] = useState(false);
   const save = useSaveScript(briefId);
   const board = useMakeStoryboard(briefId);
@@ -222,7 +225,7 @@ function ScriptReview({ briefId, version }: { briefId: string; version: Creative
     });
     setDirty(true);
   };
-  const script: VideoScript = { ...(parts.script ?? { scenes: [] }), scenes };
+  const script: VideoScript = { ...(parts.script ?? { scenes: [] }), scenes, mood };
   const stillFor = (id: string) => parts.storyboard?.stills.find((s) => s.scene_id === id);
   const q = quote.data;
 
@@ -326,6 +329,15 @@ function ScriptReview({ briefId, version }: { briefId: string; version: Creative
       <Button type="button" size="sm" variant="outline" disabled={scenes.length >= MAX_SCENES} onClick={() => reorder(addScene(scenes, `s${Date.now()}`))}>
         <Plus /> Add a scene
       </Button>
+
+      <MusicMoodPicker
+        value={mood}
+        writers={parts.script?.mood}
+        onChange={(choice) => {
+          setMood(moodFor(choice, parts.script?.mood));
+          setDirty(true);
+        }}
+      />
 
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         {(["headline", "subline", "price", "cta"] as const).map((k) => (
