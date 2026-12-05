@@ -20,6 +20,7 @@ import { RedrawDialog, canRedraw } from "@/components/studio/redraw-dialog";
 import { adWords } from "@/lib/studio/post-caption";
 import { apiErrorMessage } from "@/lib/api/errors";
 import { creativeApi, expiresAt, IN_PROGRESS, mainAsset, posterFrame, STATUS_LABEL, type CreativeVersion, type Tier, type VersionStatus } from "@/lib/api/creative";
+import { uploadDeletedAfterPost } from "@/lib/studio/upload-post";
 import { API_URL } from "@/lib/urls";
 import { cn } from "@/lib/utils";
 
@@ -68,7 +69,8 @@ export function VersionCard({
   const isPoster = v.kind === "poster";
   // A motion poster ("Make it move") is a video, so it posts like a video ad (owner, 2026-12-03).
   const isMotion = v.kind === "video";
-  const postable = isPoster || isMotion;
+  // An upload deleted after posting has nothing left to post or download.
+  const postable = (isPoster || isMotion) && !uploadDeletedAfterPost(v);
   const expires = expiresAt(v);
   const restricted = v.metadata?.restricted_categories ?? [];
   const extended = !!v.metadata?.extended_at;
@@ -78,7 +80,13 @@ export function VersionCard({
   return (
     <article className="glass flex min-w-0 flex-col overflow-hidden rounded-[1.25rem]">
       <div className={cn("relative w-full bg-muted", ASPECT[v.format] ?? "aspect-[4/5]", v.format === "1080x1920" && "max-h-[32rem]")}>
-        {asset && finished ? (
+        {uploadDeletedAfterPost(v) ? (
+          // An owner's upload is deleted once it is posted (owner, 2026-12-05): no broken player.
+          <div className="flex size-full flex-col items-center justify-center gap-2 p-6 text-center text-sm text-muted-foreground">
+            <Check className="size-5 text-primary" aria-hidden />
+            Posted; your upload was deleted after posting.
+          </div>
+        ) : asset && finished ? (
           v.kind === "video" ? (
             <video src={asset.url} poster={posterFrame(v)} controls playsInline loop preload="metadata" className="size-full object-contain" />
           ) : (
@@ -163,7 +171,7 @@ export function VersionCard({
           )}
           {canApprove && !v.approved_at && !reviewer && !!v.metadata?.discarded_at && <RestoreVersionButton briefId={briefId} versionId={v.id} />}
           {canApprove && !v.approved_at && !reviewer && <DeleteVersionButton briefId={briefId} versionId={v.id} versionNo={v.version_no} />}
-          {asset && finished && (
+          {asset && finished && !uploadDeletedAfterPost(v) && (
             // The API serves the file as an attachment and records the download (an approved video then
             // starts its removal countdown), so the file is saved and no tab opens.
             <Button size="sm" variant="ghost" disabled={download.isPending} onClick={() => download.mutate(asset.id)}>

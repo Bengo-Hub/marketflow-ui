@@ -159,6 +159,25 @@ export interface PostPlan {
   timezone: string;
   posts: { connected_account_id: string; platform: Platform; display_name: string; at?: string; note?: string }[];
   skipped: { display_name: string; reason: string }[];
+  /** What posting the owner's own upload costs (only on an uploaded video or poster). */
+  upload_post?: UploadPostQuote;
+}
+
+/**
+ * What posting an owner's own uploaded video or poster costs (marketflow-api
+ * publishing.UploadPostQuote): AI credits for each platform on a plan that does not include it.
+ */
+export interface UploadPostQuote {
+  credits_per_platform: number;
+  /** The plan includes posting uploads: nothing is charged. */
+  included: boolean;
+  /** The platforms still to be charged (one already posted to costs nothing again). */
+  platforms: Platform[];
+  credits: number;
+  /** Spendable AI credits, -1 when there is no limit or it could not be read. */
+  balance: number;
+  enough: boolean;
+  upgrade_path: string;
 }
 
 /**
@@ -171,6 +190,13 @@ export function presetAccounts(plan: PostPlan | undefined): string[] {
 
 export const publishingApi = {
   postPlan: (versionId: string) => apiClient.get<PostPlan>(`${base}/post-plan`, { params: { version_id: versionId } }).then((r) => r.data),
+  /** What posting an upload costs on the plan (without a version: the price before uploading). */
+  uploadQuote: (params: { version_id?: string; platforms?: Platform[] } = {}) =>
+    apiClient
+      .get<UploadPostQuote>(`${base}/upload-quote`, {
+        params: { version_id: params.version_id, platforms: params.platforms?.length ? params.platforms.join(",") : undefined },
+      })
+      .then((r) => r.data),
   accounts: () => apiClient.get<{ data: PublishAccount[] }>(`${base}/accounts`).then((r) => r.data.data),
   tiktokCreatorInfo: (accountId: string) =>
     apiClient.get<TikTokCreatorInfo>(`${base}/accounts/${accountId}/tiktok-creator-info`).then((r) => r.data),

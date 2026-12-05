@@ -1,19 +1,25 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { BuyCreditsBadge } from "@/components/billing/buy-credits-badge";
+import { publishingApi } from "@/lib/api/publishing";
+import { uploadPriceNote } from "@/lib/studio/upload-post";
 import { Button } from "@/components/ui/button";
 import { DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { CapsuleTabs, Field } from "@/components/ui-kit";
 import { apiErrorMessage } from "@/lib/api/errors";
-import { studioExtrasApi, UPLOAD_MAX_BYTES, UPLOAD_MAX_SECONDS, type UploadTicket, type UploadUse } from "@/lib/api/studio-extras";
+import { POSTER_MAX_BYTES, studioExtrasApi, UPLOAD_MAX_BYTES, UPLOAD_MAX_SECONDS, type UploadTicket, type UploadUse } from "@/lib/api/studio-extras";
 
 export interface Picked {
   file: File;
   width: number;
   height: number;
   seconds: number;
+  /** A premade poster picture rather than a video. */
+  image?: boolean;
 }
 
 /** Reads a video's shown size and length in the browser, before anything is sent. */
@@ -67,6 +73,26 @@ export async function sendFile(t: UploadTicket, file: File, contentType: string,
   return parts;
 }
 
+/** Reads a picture's size in the browser, before anything is sent. */
+export function readImage(file: File): Promise<Picked> {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      resolve({ file, width: img.naturalWidth, height: img.naturalHeight, seconds: 0, image: true });
+      URL.revokeObjectURL(url);
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      reject(new Error("This file can't be read as a picture. Save it as a JPEG or PNG and try again."));
+    };
+    img.src = url;
+  });
+}
+
+/** The picture types a premade poster can be (marketflow-api poster_upload.go). */
+export const POSTER_TYPES = ["image/jpeg", "image/png", "image/webp"];
+
 const USES: { value: UploadUse; label: string; hint: string }[] = [
   { value: "post", label: "Post it", hint: "Post or boost it on your pages like a made ad." },
   { value: "scene", label: "Ad scene", hint: "A short clip (up to 30 seconds) to use as a scene in a made ad." },
@@ -74,22 +100,41 @@ const USES: { value: UploadUse; label: string; hint: string }[] = [
 ];
 
 /**
- * "Upload a video" (owner 2026-11-30): the file goes straight to storage, then MarketFlow
- * compresses it once the way video sites do (smaller, same look, within 1080p and 30 fps) and
- * deletes the original. It shows in the Studio like any video, ready to post. Free.
+ * "Upload a video or poster" (owner 2026-11-30, posters 2026-12-05): the file goes straight to
+ * storage. A video is compressed once the way video sites do (smaller, same look, within 1080p and
+ * 30 fps); a poster is cleaned (location and camera data removed) and sized for social feeds. The
+ * original is deleted either way, and the upload itself is deleted once it is posted. Uploading is
+ * free; posting it costs AI credits for each platform on a plan that does not include posting.
  */
 export function UploadVideoForm({ onDone }: { onDone: (briefId?: string) => void }) {
   const input = useRef<HTMLInputElement>(null);
   const [picked, setPicked] = useState<Picked | null>(null);
   const [title, setTitle] = useState("");
-  const [use, setUse] = useState<UploadUse>("post");
+  const [useChoice, setUse] = useState<UploadUse>("post");
   const [progress, setProgress] = useState<number | null>(null);
   const [problem, setProblem] = useState("");
+  // A poster is uploaded to post it; scenes and testimonials are videos.
+  const use: UploadUse = picked?.image ? "post" : useChoice;
+  const quote = useQuery({ queryKey: ["upload-quote"], queryFn: () => publishingApi.uploadQuote(), staleTime: 60_000, retry: false });
+  const priceNote = use === "post" ? uploadPriceNote(quote.data) : "";
+  const lowCredits = use === "post" && !!quote.data && !quote.data.included && quote.data.balance >= 0 && quote.data.balance < quote.data.credits_per_platform;
 
   const choose = async (file?: File) => {
     setProblem("");
     setPicked(null);
     if (!file) return;
+    if (file.type.startsWith("image/")) {
+      if (!POSTER_TYPES.includes(file.type)) return setProblem("A poster can be a JPEG, PNG or WebP picture. Save it as one of those and try again.");
+      if (file.size > POSTER_MAX_BYTES) return setProblem(`This poster is over ${POSTER_MAX_BYTES / 1024 / 1024} MB. Save it smaller (a JPEG usually is) and try again.`);
+      try {
+        setPicked(await readImage(file));
+        if (!title.trim()) setTitle(file.name.replace(/\.[^.]+$/, "").slice(0, 160));
+      } catch (e) {
+        setProblem((e as Error).message);
+      }
+      return;
+    }
+    if (!file.type.startsWith("video/")) return setProblem("Choose a video, or a poster picture (JPEG, PNG or WebP).");
     if (file.size > UPLOAD_MAX_BYTES) return setProblem("This video is over 1 GB. Choose a shorter or smaller one.");
     try {
       const v = await readVideo(file);
@@ -104,7 +149,7 @@ export function UploadVideoForm({ onDone }: { onDone: (briefId?: string) => void
   const upload = async () => {
     if (!picked) return;
     setProgress(0);
-    const contentType = picked.file.type || "video/mp4";
+    const contentType = picked.file.type || (picked.image ? "image/jpeg" : "video/mp4");
     try {
       const t = await studioExtrasApi.startUpload({
         title: title.trim(),
@@ -114,11 +159,15 @@ export function UploadVideoForm({ onDone }: { onDone: (briefId?: string) => void
         width: picked.width,
         height: picked.height,
         use,
-        duration_ms: Math.round(picked.seconds * 1000),
+        ...(picked.image ? {} : { duration_ms: Math.round(picked.seconds * 1000) }),
       });
       const parts = await sendFile(t, picked.file, contentType, setProgress);
       await studioExtrasApi.completeUpload(t.version_id, parts);
-      toast.success("Uploaded. MarketFlow is compressing it; it shows in the Studio when ready.");
+      toast.success(
+        picked.image
+          ? "Uploaded. Your poster is ready in the Studio: approve it, then post it."
+          : "Uploaded. MarketFlow is compressing it; it shows in the Studio when ready.",
+      );
       onDone(t.brief_id);
     } catch (e) {
       setProgress(null);
@@ -130,20 +179,42 @@ export function UploadVideoForm({ onDone }: { onDone: (briefId?: string) => void
   return (
     <>
       <div className="space-y-4">
-        <Field label="Video" hint={`Up to 1 GB and ${UPLOAD_MAX_SECONDS} seconds. It is made smaller without losing its look, and the original is deleted.`}>
-          <Input ref={input} type="file" accept="video/*" disabled={busy} onChange={(e) => void choose(e.target.files?.[0])} />
+        <Field
+          label="Video or poster"
+          hint={`A video up to 1 GB and ${UPLOAD_MAX_SECONDS} seconds, or a poster picture up to ${POSTER_MAX_BYTES / 1024 / 1024} MB. It is made ready for social media without losing its look, and the original is deleted.`}
+        >
+          <Input
+            ref={input}
+            type="file"
+            accept={`video/*,${POSTER_TYPES.join(",")}`}
+            aria-label="Video or poster"
+            disabled={busy}
+            onChange={(e) => void choose(e.target.files?.[0])}
+          />
         </Field>
         {picked && (
           <p className="text-sm text-muted-foreground">
-            {picked.width}x{picked.height}, {Math.round(picked.seconds)} s, {(picked.file.size / 1024 / 1024).toFixed(1)} MB
+            {picked.image ? "Poster, " : ""}
+            {picked.width}x{picked.height}
+            {picked.image ? "" : `, ${Math.round(picked.seconds)} s`}, {(picked.file.size / 1024 / 1024).toFixed(1)} MB
           </p>
         )}
         <Field label="Name" htmlFor="upload-title" hint="Only you see this.">
           <Input id="upload-title" value={title} maxLength={160} disabled={busy} onChange={(e) => setTitle(e.target.value)} />
         </Field>
-        <Field label="What is it for?" hint={USES.find((u) => u.value === use)?.hint}>
-          <CapsuleTabs label="What is it for?" value={use} onChange={setUse} options={USES.map(({ value, label }) => ({ value, label }))} />
-        </Field>
+        {picked?.image ? (
+          <p className="text-sm text-muted-foreground">A poster is uploaded to post it on Facebook and Instagram.</p>
+        ) : (
+          <Field label="What is it for?" hint={USES.find((u) => u.value === use)?.hint}>
+            <CapsuleTabs label="What is it for?" value={use} onChange={setUse} options={USES.map(({ value, label }) => ({ value, label }))} />
+          </Field>
+        )}
+        {priceNote && (
+          <p className="text-sm text-muted-foreground" data-testid="upload-price">
+            {priceNote} It is deleted from MarketFlow once it is posted.
+          </p>
+        )}
+        {lowCredits && <BuyCreditsBadge inline message="You will need AI credits to post it." />}
         {busy && (
           <div className="space-y-1" role="status" aria-live="polite">
             <div className="h-2 overflow-hidden rounded-full bg-muted">

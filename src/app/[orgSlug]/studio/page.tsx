@@ -168,7 +168,7 @@ export default function StudioPage() {
                 <CalendarDays /> Calendar
               </Link>
               <Button variant="outline" onClick={() => setUploading(true)}>
-                <Upload /> Upload a video
+                <Upload /> Upload a video or poster
               </Button>
               {admin && (
                 <Button variant="outline" onClick={() => setRequesting(true)}>
@@ -254,7 +254,7 @@ export default function StudioPage() {
       <Dialog open={uploading} onOpenChange={(o) => setUploading(o)}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Upload a video</DialogTitle>
+            <DialogTitle>Upload a video or poster</DialogTitle>
           </DialogHeader>
           {uploading && <UploadVideoForm onDone={(id) => (id ? router.push(`/${orgSlug}/studio/${id}`) : setUploading(false))} />}
         </DialogContent>

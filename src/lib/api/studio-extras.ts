@@ -112,6 +112,8 @@ export interface UploadedVideo {
 /** The largest video that can be uploaded (httpware video-sources) and the longest one used. */
 export const UPLOAD_MAX_BYTES = 1024 * 1024 * 1024;
 export const UPLOAD_MAX_SECONDS = 180;
+/** The largest premade poster picture that can be uploaded (httpware images type, 5 MB). */
+export const POSTER_MAX_BYTES = 5 * 1024 * 1024;
 
 export interface YouTubePlaylist {
   id: string;

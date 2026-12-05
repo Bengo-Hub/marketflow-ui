@@ -24,6 +24,10 @@ import { studioExtrasApi, type PostPlanExtras, type YouTubePostOptions } from "@
 const bestFmt = new Intl.DateTimeFormat(undefined, { weekday: "short", hour: "2-digit", minute: "2-digit" });
 import { reconnectToDeleteHint } from "@/lib/studio/delete-from-platform";
 import { mergeCaption } from "@/lib/studio/post-seed";
+import { uploadPostCost } from "@/lib/studio/upload-post";
+import { BuyCreditsBadge } from "@/components/billing/buy-credits-badge";
+import { creditsExhaustedMessage, isCreditsExhausted } from "@/lib/api/credits-exhausted";
+import { billingHref } from "@/lib/urls";
 
 /** The local date and time a datetime-local input shows, for a Date. */
 export function toLocalInput(d: Date) {
@@ -122,6 +126,9 @@ export function PublishDialog({
   const [bestTimeTick, setBestTime] = useState<boolean | null>(null);
   const bestTime = bestTimeTick ?? preset.data?.best_time ?? false;
   const pickedPlatforms = useMemo(() => [...new Set(pickedAccounts.map((a) => a.platform))], [pickedAccounts]);
+  // An owner's own upload costs AI credits for each platform on a plan without it (owner, 2026-12-05).
+  const uploadCost = uploadPostCost(preset.data, pickedPlatforms);
+  const [creditsRefusal, setCreditsRefusal] = useState<string | null>(null);
   const whenDate = new Date(when);
   const whenInvalid = later && (Number.isNaN(whenDate.getTime()) || whenDate.getTime() < openedAt);
 
@@ -142,6 +149,7 @@ export function PublishDialog({
 
   const submit = () => {
     setError(null);
+    setCreditsRefusal(null);
     const ytOptions: YouTubePostOptions | undefined =
       youtube && (playlistIds.length > 0 || (newPlaylistOn && newPlaylist.trim()))
         ? { playlist_ids: playlistIds, new_playlist: newPlaylistOn ? newPlaylist.trim() : undefined }
@@ -166,7 +174,8 @@ export function PublishDialog({
           setPicked(null);
           onOpenChange(false);
         },
-        onError: (e) => setError(apiErrorMessage(e, "Could not schedule the post")),
+        onError: (e) =>
+          isCreditsExhausted(e) ? setCreditsRefusal(creditsExhaustedMessage(e)) : setError(apiErrorMessage(e, "Could not schedule the post")),
       },
     );
   };
@@ -386,6 +395,24 @@ export function PublishDialog({
             <p className="text-xs text-muted-foreground">{tiktokBlock}</p>
           )}
 
+          {uploadCost.line && (
+            <p className="text-sm text-muted-foreground" data-testid="upload-post-cost">
+              {uploadCost.line}
+            </p>
+          )}
+          {(uploadCost.short || creditsRefusal) && (
+            <div className="space-y-1">
+              <BuyCreditsBadge message={creditsRefusal ?? "You need more AI credits to post this upload."} />
+              <p className="text-xs text-muted-foreground">
+                Or{" "}
+                <a href={billingHref()} className="font-medium text-primary hover:underline">
+                  choose a plan that includes posting
+                </a>{" "}
+                and post your uploads free.
+              </p>
+            </div>
+          )}
+
           {error && (
             <p role="alert" className="text-sm text-destructive">
               {error}
@@ -397,7 +424,10 @@ export function PublishDialog({
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={schedule.isPending}>
             Cancel
           </Button>
-          <Button onClick={submit} disabled={schedule.isPending || picked.length === 0 || whenInvalid || caption.length > CAPTION_LIMIT || !!tiktokBlock}>
+          <Button
+            onClick={submit}
+            disabled={schedule.isPending || picked.length === 0 || whenInvalid || caption.length > CAPTION_LIMIT || !!tiktokBlock || uploadCost.short}
+          >
             {schedule.isPending ? "Working..." : later || bestTime ? "Schedule" : "Post now"}
           </Button>
         </DialogFooter>
