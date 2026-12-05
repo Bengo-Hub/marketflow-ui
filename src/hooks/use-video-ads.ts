@@ -1,6 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useParams } from "next/navigation";
 import { toast } from "sonner";
 import { isBrandImagesRequired } from "@/lib/api/brand-images";
 import { apiErrorMessage } from "@/lib/api/errors";
@@ -14,6 +15,12 @@ export function useVoices() {
 /** The ad templates for the new video ad form (from marketflow-ai's template library). */
 export function useAdTemplates() {
   return useQuery({ queryKey: ["creative-ad-templates"], queryFn: videoAdsApi.adTemplates, staleTime: 15 * 60_000, retry: 1 });
+}
+
+/** The business's default video size, so the form shows what is made when left alone. */
+export function useVideoDefaults() {
+  const { orgSlug } = useParams<{ orgSlug: string }>();
+  return useQuery({ queryKey: ["creative-video-defaults", orgSlug], queryFn: videoAdsApi.videoDefaults, staleTime: 15 * 60_000, retry: 1 });
 }
 
 /** The live price of rendering a script now (the scene cache counted) and the balance. */

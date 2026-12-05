@@ -21,7 +21,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { CapsuleTabs, Field, GlassPanel } from "@/components/ui-kit";
-import { useAdTemplates, useCreateVideoAd, useVoices } from "@/hooks/use-video-ads";
+import { useAdTemplates, useCreateVideoAd, useVideoDefaults, useVoices } from "@/hooks/use-video-ads";
 import { FORMATS, type CreativeBrief, type PosterFormat } from "@/lib/api/creative";
 import { VIDEO_KIND_FEATURE, VIDEO_KINDS, accentsOf, deliveryOptions, templateKind, templatesFor, voicesFor, type Delivery, type VideoKind } from "@/lib/api/video-ads";
 import { showNewDraft } from "@/lib/studio/show-new-draft";
@@ -53,6 +53,8 @@ export function VideoAdForm({ brief }: { brief: CreativeBrief }) {
   // natively); the tenant's own default applies when the owner leaves the size alone.
   const [format, setFormat] = useState<PosterFormat>(prefill.format ?? "1080x1920");
   const [formatChosen, setFormatChosen] = useState(!!prefill.format);
+  // Left alone, the size is the business's default (GET /creative/video-defaults), so what is shown is what is made.
+  const videoDefaults = useVideoDefaults();
   const [seconds, setSeconds] = useState<number>(prefill.seconds ?? 30);
   const [language, setLanguage] = useState<"en" | "sw" | "mix">(prefill.language ?? (brief.language === "sw" || brief.language === "mix" ? brief.language : "en"));
   const [delivery, setDelivery] = useState<Delivery>(prefill.delivery ?? "ad");
@@ -126,7 +128,7 @@ export function VideoAdForm({ brief }: { brief: CreativeBrief }) {
           <CapsuleTabs
             label="Size"
             options={FORMATS.map((f) => ({ value: f.value, label: f.label }))}
-            value={format}
+            value={formatChosen ? format : (videoDefaults.data?.format ?? format)}
             onChange={(f) => {
               setFormat(f);
               setFormatChosen(true);

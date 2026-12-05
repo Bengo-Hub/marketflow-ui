@@ -320,6 +320,8 @@ export const videoAdsApi = {
   revision: (id: string) => apiClient.post<CreativeVersion>(`${base}/versions/${id}/revision`).then((r) => r.data),
   voices: () =>
     aiClient.get<{ voices: Voice[]; deliveries: DeliveryOption[] }>("/api/v1/os/creative/voices").then((r) => r.data),
+  /** The size a new video ad gets when the owner leaves it alone (the business's, else the platform's). */
+  videoDefaults: () => apiClient.get<{ format: PosterFormat }>(`${base}/video-defaults`).then((r) => r.data),
   adTemplates: () =>
     apiClient.get<AdTemplateList>(`${base}/ad-templates`).then((r) => ({ templates: r.data.templates ?? [], defaults: r.data.defaults ?? {} })),
 };
