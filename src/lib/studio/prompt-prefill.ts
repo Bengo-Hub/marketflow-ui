@@ -30,6 +30,45 @@ export function parsePromptPrefill(text: string): PromptPrefill {
   return out;
 }
 
+/** The video form's settings a handoff brought (marketflow-ai make_media.go videoPrefill). */
+export interface VideoPrefill extends PromptPrefill {
+  kind?: "template" | "presenter" | "presenter_premium";
+  delivery?: "ad" | "ugc" | "kids" | "story" | "info";
+  approach?: string;
+  language?: "en" | "sw" | "mix";
+}
+
+const KINDS = ["template", "presenter", "presenter_premium"] as const;
+const DELIVERY_CODES = ["ad", "ugc", "kids", "story", "info"] as const;
+const LANGS = ["en", "sw", "mix"] as const;
+
+const oneOf = <T extends string>(list: readonly T[], v: unknown): T | undefined =>
+  typeof v === "string" && (list as readonly string[]).includes(v) ? (v as T) : undefined;
+
+/**
+ * Where the video form starts for a brief: the words typed in this browser first, else what a
+ * Team, chat or WhatsApp handoff kept on the brief (metadata.video_prefill, and the owner's words
+ * in metadata.request). One writer, the Studio's, then writes the script (owner, 2026-12-05).
+ */
+export function videoPrefillFor(briefId: string, metadata: Record<string, unknown> | null | undefined): VideoPrefill {
+  const typed = briefPromptPrefill(briefId);
+  const m = metadata ?? {};
+  const kept = (m.video_prefill && typeof m.video_prefill === "object" ? m.video_prefill : {}) as Record<string, unknown>;
+  const words = typeof m.request === "string" ? parsePromptPrefill(m.request) : {};
+  const out: VideoPrefill = { ...words };
+  const sec = Number(kept.seconds);
+  if (Number.isFinite(sec) && sec > 0) {
+    out.seconds = LENGTHS.reduce((best, l) => (Math.abs(l - sec) < Math.abs(best - sec) ? l : best), 30 as (typeof LENGTHS)[number]);
+  }
+  out.kind = oneOf(KINDS, kept.kind);
+  if (out.kind && out.kind !== "template") out.presenter = true;
+  out.delivery = oneOf(DELIVERY_CODES, kept.delivery);
+  out.language = oneOf(LANGS, kept.language);
+  if (typeof kept.approach === "string" && kept.approach.trim()) out.approach = kept.approach.trim().slice(0, 60);
+  // The owner's own typing in this browser wins over what was kept.
+  return { ...out, ...typed };
+}
+
 const key = (briefId: string) => `mf-brief-prompt:${briefId}`;
 
 export function rememberBriefPrompt(briefId: string, text: string) {

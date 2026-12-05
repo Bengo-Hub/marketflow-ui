@@ -5,7 +5,7 @@ import { useParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { brandImagesKey } from "@/components/media/brand-images-panel";
 import { brandImagesApi } from "@/lib/api/brand-images";
-import { briefPromptPrefill } from "@/lib/studio/prompt-prefill";
+import { videoPrefillFor } from "@/lib/studio/prompt-prefill";
 import { planIsPresenter } from "@/lib/studio/brief-choices";
 import { SearchableCombobox } from "@bengo-hub/shared-ui-lib/combobox";
 import { FeatureLock, useFeature } from "@bengo-hub/shared-ui-lib/subscription";
@@ -38,24 +38,24 @@ export function VideoAdForm({ brief }: { brief: CreativeBrief }) {
   const create = useCreateVideoAd(brief.id);
   const voices = useVoices();
   const adTemplates = useAdTemplates();
-  const [approach, setApproach] = useState("");
   const [moves, setMoves] = useState<TacticsRemixValue>({ tactics: [] });
   // Pictures are gathered and the best few ticked for the owner (asset-picker.tsx): no links to paste.
   const pictures = useAssetPicker(brief.id, MAX_PHOTOS, MAX_CLIPS);
   // A ready style from the resource pool, prelinked when one was made for this product (null: not changed yet).
   const [poolStyle, setPoolStyle] = useState<string | null>(null);
   const styleId = poolStyle ?? initialPoolRemix(pictures.list.data);
-  // What the owner's words in the Studio box already said for this brief (prompt-prefill.ts).
-  const [prefill] = useState(() => briefPromptPrefill(brief.id));
+  // What the owner's words, or a Team, chat or WhatsApp handoff, already set for this brief (prompt-prefill.ts).
+  const [prefill] = useState(() => videoPrefillFor(brief.id, brief.metadata));
+  const [approach, setApproach] = useState(prefill.approach ?? "");
   // A presenter ad from the owner's words or the Creative Plan the owner chose (metadata.plan).
-  const [kind, setKind] = useState<VideoKind>(prefill.presenter || planIsPresenter(brief.metadata) ? "presenter" : "template");
+  const [kind, setKind] = useState<VideoKind>(prefill.kind ?? (prefill.presenter || planIsPresenter(brief.metadata) ? "presenter" : "template"));
   // Vertical 9:16 is the platform default (owner 2026-11-29: Shorts, Reels and TikTok play it
   // natively); the tenant's own default applies when the owner leaves the size alone.
   const [format, setFormat] = useState<PosterFormat>(prefill.format ?? "1080x1920");
   const [formatChosen, setFormatChosen] = useState(!!prefill.format);
   const [seconds, setSeconds] = useState<number>(prefill.seconds ?? 30);
-  const [language, setLanguage] = useState<"en" | "sw" | "mix">(brief.language === "sw" || brief.language === "mix" ? brief.language : "en");
-  const [delivery, setDelivery] = useState<Delivery>("ad");
+  const [language, setLanguage] = useState<"en" | "sw" | "mix">(prefill.language ?? (brief.language === "sw" || brief.language === "mix" ? brief.language : "en"));
+  const [delivery, setDelivery] = useState<Delivery>(prefill.delivery ?? "ad");
   const [voice, setVoice] = useState("");
   const [actor, setActor] = useState(prefill.actor ?? "");
   const [face, setFace] = useState("");

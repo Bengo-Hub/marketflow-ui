@@ -272,8 +272,8 @@ function PlanView({
         <div className="space-y-2">
           <p className="text-xs text-muted-foreground">
             Approving now writes and reviews the drafts
-            {copy ? ` (${copy.credits} credits plus 1 for the request)` : ""}. A video script can then go to the Studio
-            with its storyboard; nothing is rendered, posted or paid for until you say so.
+            {copy ? ` (${copy.credits} credits plus 1 for the request)` : ""}. A video then opens in the Studio,
+            which writes its script and storyboard; nothing is rendered, posted or paid for until you say so.
           </p>
           <Button onClick={onApprove} disabled={approving} className="gap-2">
             {approving && <Loader2 className="h-4 w-4 animate-spin" />}
@@ -545,14 +545,14 @@ export function ManagerConsole({
     onError: (e) => toast.error(apiError(e, "Could not save the brand context")),
   });
 
-  // An approved turn's video script becomes a Studio draft with its storyboard (marketflow-ai
+  // An approved turn's video becomes a Studio brief with the form filled in; the Studio writes the script (marketflow-ai
   // make-media); the render stays a separate, paid step in the Studio.
   const [made, setMade] = useState<MadeMedia | null>(null);
   const makeMedia = useMutation({
     mutationFn: (runId: string) => marketingOsApi.makeMedia(runId),
     onSuccess: (m) => {
       setMade(m);
-      toast.success("Opening in the Studio. The storyboard is being drawn.");
+      toast.success("Opening in the Studio with your request filled in.");
       router.push(studioHref(orgSlug, m.studio_path, { make: "video", from: "team" }));
     },
     onError: (e) => {
@@ -838,7 +838,7 @@ export function ManagerConsole({
                         {a.key === mediaKey ? "Open in the Studio" : a.label}
                       </Link>
                     ) : a.key !== mediaKey ? (
-                      <BlockedAction key={a.key} label={a.label} why="This step is in the Studio, after the storyboard. Press the first button to start." />
+                      <BlockedAction key={a.key} label={a.label} why="This step is in the Studio, after the script and storyboard. Press Write it in the Studio to start." />
                     ) : (
                       <Button
                         key={a.key}
@@ -895,11 +895,19 @@ export function ManagerConsole({
               </div>
             )}
             {made && (
-              <p className="text-sm text-muted-foreground">
-                The script is in the Studio as a {made.seconds}-second {made.kind.replace("_", " ")} video and the
-                storyboard is being drawn. Check the pictures there, then render when you are happy; the render is
-                quoted before anything is charged.
-              </p>
+              <div className="space-y-2 rounded-md border p-3">
+                <p className="text-sm text-muted-foreground">
+                  Your {made.seconds}-second {made.kind.replace("_", " ")} video is set up in the Studio with your request
+                  filled in. Next: 1. press Write the script, 2. check the storyboard, 3. render. The price shows before
+                  anything is charged.
+                </p>
+                <Link
+                  href={studioHref(orgSlug, made.studio_path, { make: "video", from: "team" })}
+                  className={buttonVariants({ size: "sm" })}
+                >
+                  Open in the Studio
+                </Link>
+              </div>
             )}
             <BrandImagesRequired error={makeMedia.error} />
             {isCreditsExhausted(makeMedia.error) && <BuyCreditsBadge message="Making the video needs AI credits." />}

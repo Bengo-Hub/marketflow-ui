@@ -51,6 +51,7 @@ import {
 import { adWords } from "@/lib/studio/post-caption";
 import { adLandingUrl } from "@/lib/urls";
 import { useTenantProfile } from "@/hooks/use-tenant-profile";
+import { quoteErrorText } from "@/lib/studio/quote-error";
 
 const SHOTS: Shot[] = ["presenter", "product_clip", "product_scene", "b_roll", "owner_footage", "end_card"];
 const PRESENTER_LIMIT = 200;
@@ -405,7 +406,7 @@ function ScriptReview({ briefId, version }: { briefId: string; version: Creative
       {!dirty && (!presenter || approved) && (
         <div className="space-y-2 rounded-xl border p-3" aria-live="polite">
           {quote.isLoading && <p className="text-sm text-muted-foreground">Working out the price...</p>}
-          {quote.isError && <p className="text-sm text-destructive">The price could not be worked out right now. Try again in a minute.</p>}
+          {quote.isError && <p className="text-sm text-destructive">{quoteErrorText(quote.error)}</p>}
           {q && (
             <>
               <p className="text-sm">

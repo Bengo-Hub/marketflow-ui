@@ -59,7 +59,7 @@ function StudioActions({ orgSlug, res }: { orgSlug: string; res: AskResponse }) 
   const video = useMutation({
     mutationFn: (runId: string) => marketingOsApi.makeMedia(runId),
     onSuccess: (m) => {
-      toast.success("Opening in the Studio. The storyboard is being drawn.");
+      toast.success("Opening in the Studio with your request filled in.");
       router.push(studioHref(orgSlug, m.studio_path, { make: "video", from: "chat" }));
     },
   });

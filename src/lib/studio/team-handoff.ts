@@ -2,12 +2,12 @@ import { MEDIA_ACTIONS, type AskResponse } from "@/lib/api/marketing-os";
 import { posterSeed, type PosterSeed } from "@/lib/studio/poster-seed";
 
 /**
- * What a marketing team answer can hand to the Studio (item 38): a video from an approved
- * script, a poster from a poster brief, or social posts to schedule. The team page and /chat
+ * What a marketing team answer can hand to the Studio (item 38): a video request (the Studio writes its
+ * script), a poster from a poster brief, or social posts to schedule. The team page and /chat
  * read the same thing, so every hand-off lands on the same Studio journey.
  */
 export interface TeamHandoff {
-  /** The run whose approved script becomes a video (make-media). */
+  /** The run whose video request opens in the Studio with the form filled in (make-media). */
   videoRunId?: string;
   poster?: PosterSeed;
   posts: Record<string, unknown>[];
