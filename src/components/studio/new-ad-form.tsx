@@ -1,23 +1,36 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { X } from "lucide-react";
 import { AIFieldButton } from "@/components/marketing-os/ai-field-button";
-import { TodayPromptsRow } from "@/components/marketing-os/today-prompts";
+import { StoryIdeasRow, TodayPromptsRow } from "@/components/marketing-os/today-prompts";
+import type { TodayPrompt } from "@/lib/api/today-prompts";
 import { marketingOsApi } from "@/lib/api/marketing-os";
 import { SearchableCombobox, type ComboboxOption } from "@bengo-hub/shared-ui-lib/combobox";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { CapsuleTabs, Field } from "@/components/ui-kit";
 import { useOfferingSearch } from "@/hooks/use-creative";
 import { apiErrorMessage } from "@/lib/api/errors";
-import { MAX_AUDIENCES, studioExtrasApi } from "@/lib/api/studio-extras";
+import { MAX_AUDIENCES, storyLimitOf, studioExtrasApi, type StoryLimit } from "@/lib/api/studio-extras";
 import { TeaserSeriesFields, emptyTeaser, teaserInput, waitlistOk, type TeaserDraft } from "@/components/studio/teaser-series-fields";
+import {
+  FEATURE_STORY_IDEAS,
+  FEATURE_STORY_SERIES,
+  StorySeriesFields,
+  emptyStory,
+  storyDraftFromIdea,
+  storyInput,
+  storyOk,
+  type StoryDraft,
+} from "@/components/studio/story-series-fields";
+import { upgradeHref } from "@/lib/studio/autopilot-plan";
 import { FeatureLock, useFeature } from "@bengo-hub/shared-ui-lib/subscription";
 import { FEATURE_TEASER_SERIES } from "@/components/studio/tactics-remix-fields";
 import { creativeApi, OBJECTIVES, type Objective, type Offering } from "@/lib/api/creative";
@@ -58,10 +71,36 @@ export function NewAdForm({ onDone }: { onDone: (briefId?: string) => void }) {
   // "Who is it for?" takes several audiences (owner, 2026-11-30): picked chips and typed ones.
   const [audiences, setAudiences] = useState<string[]>([]);
   const [typedAudience, setTypedAudience] = useState("");
-  const [kind, setKind] = useState<"single" | "teaser">("single");
+  const [kind, setKindState] = useState<"single" | "teaser" | "story">("single");
   const [series, setSeries] = useState<TeaserDraft>(emptyTeaser);
   const seriesInPlan = useFeature(FEATURE_TEASER_SERIES);
+  // Story series (owner, 2026-12-05): Growth and up, like the teaser series.
+  const [storyDraft, setStoryDraft] = useState<StoryDraft>(emptyStory);
+  const storyInPlan = useFeature(FEATURE_STORY_SERIES);
+  const storyIdeasInPlan = useFeature(FEATURE_STORY_IDEAS);
+  // A refused series over the plan's monthly story episodes (402), shown under the form.
+  const [storyLimit, setStoryLimit] = useState<StoryLimit | null>(null);
+  const setKind = (k: "single" | "teaser" | "story") => {
+    setStoryLimit(null);
+    setKindState(k);
+  };
   const qc = useQueryClient();
+  const story = useMutation({
+    mutationFn: studioExtrasApi.createStorySeries,
+    onSuccess: (briefs) => {
+      void qc.invalidateQueries({ queryKey: ["creative-briefs"] });
+      toast.success(`Story series ready: ${briefs.length} episodes, made in order.`);
+      onDone(briefs[0]?.id);
+    },
+    onError: (e) => {
+      const limit = storyLimitOf(e);
+      if (limit) {
+        setStoryLimit(limit);
+        return;
+      }
+      toast.error(apiErrorMessage(e, "Could not create the story series"));
+    },
+  });
   const teaser = useMutation({
     mutationFn: studioExtrasApi.createTeaserSeries,
     onSuccess: (briefs) => {
@@ -180,10 +219,44 @@ export function NewAdForm({ onDone }: { onDone: (briefId?: string) => void }) {
   };
 
   const allAudiences = typedAudience.trim() && !audiences.includes(typedAudience.trim()) ? [...audiences, typedAudience.trim()].slice(0, MAX_AUDIENCES) : audiences;
-  const titleOk = title.trim().length > 0 && title.trim().length <= (kind === "teaser" ? 120 : 160);
-  const valid = titleOk && (kind === "single" || (!!offering && waitlistOk(series.waitlist)));
-  const pending = single.isPending || teaser.isPending;
+  const isSeries = kind !== "single";
+  const titleOk = title.trim().length > 0 && title.trim().length <= (isSeries ? 120 : 160);
+  const valid =
+    titleOk &&
+    (kind === "single" || (kind === "teaser" && !!offering && waitlistOk(series.waitlist)) || (kind === "story" && !!offering && storyOk(storyDraft)));
+  const pending = single.isPending || teaser.isPending || story.isPending;
+
+  // A story idea fills the whole Story series form: the name, what it is about, the audience and
+  // the story itself. The offering is matched in the catalogue by its exact name, else kept as written.
+  const pickStoryIdea = async (idea: TodayPrompt) => {
+    if (!idea.story) return;
+    setStoryLimit(null);
+    setTitle(idea.title.slice(0, 120));
+    setStoryDraft((d) => storyDraftFromIdea(idea.story!, d));
+    if (idea.audience) addAudience(idea.audience);
+    const name = idea.offering.trim();
+    if (!name) return;
+    const found = await creativeApi.offerings(name).catch(() => [] as Offering[]);
+    for (const o of found) known.current.set(`${o.source}:${o.source_id}`, o);
+    const exact = found.find((o) => o.name.trim().toLowerCase() === name.toLowerCase());
+    if (exact) {
+      setPicked(`${exact.source}:${exact.source_id}`);
+      setOffering(snapshot(exact));
+      setChoices(null);
+    } else {
+      const value = `typed:${name}`;
+      setPicked(value);
+      setOffering({ name });
+      setChoices(null);
+    }
+  };
+
   const submit = () => {
+    if (kind === "story") {
+      setStoryLimit(null);
+      story.mutate(storyInput(storyDraft, { title: title.trim(), offering: offering ?? {}, audiences: allAudiences, language }));
+      return;
+    }
     if (kind === "teaser") {
       teaser.mutate(teaserInput(series, { title: title.trim(), offering: offering ?? {}, audiences: allAudiences, language }));
       return;
@@ -205,7 +278,16 @@ export function NewAdForm({ onDone }: { onDone: (briefId?: string) => void }) {
   return (
     <>
       <div className="space-y-4">
-        <Field label="Type of ad" hint={kind === "teaser" ? "3 to 5 short vertical ads that build curiosity: the clues never name it, the last ad reveals it. Each one points to the next and is planned in order." : "One ad for one product, service or promotion."}>
+        <Field
+          label="Type of ad"
+          hint={
+            kind === "teaser"
+              ? "3 to 5 short vertical ads that build curiosity: the clues never name it, the last ad reveals it. Each one points to the next and is planned in order."
+              : kind === "story"
+                ? "3 to 8 short drama-style video episodes with the same characters. Each episode ends on a cliffhanger; the finale shows how your offering is the answer."
+                : "One ad for one product, service or promotion."
+          }
+        >
           <CapsuleTabs
             label="Type of ad"
             value={kind}
@@ -213,11 +295,13 @@ export function NewAdForm({ onDone }: { onDone: (briefId?: string) => void }) {
             options={[
               { value: "single", label: "Single ad" },
               { value: "teaser", label: "Teaser series" },
+              { value: "story", label: "Story series" },
             ]}
           />
         </Field>
+        {kind === "story" && storyIdeasInPlan && <StoryIdeasRow onPick={(idea) => void pickStoryIdea(idea)} />}
         <Field
-          label={kind === "teaser" ? "What does the series reveal?" : "What is the ad for?"}
+          label={kind === "teaser" ? "What does the series reveal?" : kind === "story" ? "What is the story about?" : "What is the ad for?"}
           hint={catalogueDown ? "Your catalogue can't be reached right now, so type the product or service." : "A product, service or running promotion. Type a name to add one that isn't listed."}
         >
           {catalogueDown ? (
@@ -287,7 +371,12 @@ export function NewAdForm({ onDone }: { onDone: (briefId?: string) => void }) {
                 form={() => ({
                   offer: typeof offering?.name === "string" ? offering.name : "",
                   description: typeof offering?.description === "string" ? offering.description : "",
-                  kind: kind === "teaser" ? "teaser series of 3 to 5 short vertical ads" : "single ad",
+                  kind:
+                    kind === "teaser"
+                      ? "teaser series of 3 to 5 short vertical ads"
+                      : kind === "story"
+                        ? "story series of 3 to 8 drama-style video episodes with recurring characters"
+                        : "single ad",
                   goal: kind === "single" ? objective : "",
                   audience: allAudiences.join(", "),
                   language: language === "sw" ? "Swahili" : language === "mix" ? "Swahili and English mixed" : "English",
@@ -306,13 +395,18 @@ export function NewAdForm({ onDone }: { onDone: (briefId?: string) => void }) {
             {question && <p className="text-sm text-muted-foreground" role="status">{question}</p>}
           </div>
         </Field>
-        <Field label={kind === "teaser" ? "Series name" : "Ad name"} required htmlFor="ad-title" hint="Only you see this.">
-          <Input id="ad-title" value={title} maxLength={kind === "teaser" ? 120 : 160} onChange={(e) => setTitle(e.target.value)} />
+        <Field label={isSeries ? "Series name" : "Ad name"} required htmlFor="ad-title" hint="Only you see this.">
+          <Input id="ad-title" value={title} maxLength={isSeries ? 120 : 160} onChange={(e) => setTitle(e.target.value)} />
         </Field>
         {kind === "single" ? (
           <Field label="Goal">
             <CapsuleTabs label="Goal" value={objective} onChange={setObjective} options={OBJECTIVES} />
           </Field>
+        ) : kind === "story" ? (
+          // Growth and up (owner, 2026-12-05): the lock names the plan that adds it.
+          <FeatureLock feature={FEATURE_STORY_SERIES} mode="badge">
+            <StorySeriesFields value={storyDraft} onChange={setStoryDraft} />
+          </FeatureLock>
         ) : (
           // Growth and up (owner, 2026-12-03): the lock names the plan that adds it.
           <FeatureLock feature={FEATURE_TEASER_SERIES} mode="badge">
@@ -391,6 +485,21 @@ export function NewAdForm({ onDone }: { onDone: (briefId?: string) => void }) {
             {planning && <CreativePlanStep onChange={setPlan} />}
           </div>
         )}
+        {kind === "story" && storyLimit && (
+          <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-warning/40 bg-warning/5 p-3 text-sm">
+            <div className="min-w-0 flex-1 space-y-1">
+              <p className="font-medium">This month&apos;s story episodes are used up</p>
+              <p className="text-muted-foreground">
+                {storyLimit.limit !== undefined && storyLimit.used !== undefined
+                  ? `Your plan includes ${storyLimit.limit} story episodes a month and ${storyLimit.used} are planned. This series has ${storyDraft.episodes}. Make a shorter series or move to a bigger plan.`
+                  : storyLimit.message}
+              </p>
+            </div>
+            <Link href={upgradeHref(orgSlug, storyLimit.upgradePath)} className={buttonVariants({ size: "sm" })}>
+              See plans
+            </Link>
+          </div>
+        )}
       </div>
       <DialogFooter>
         <Button variant="outline" onClick={() => onDone()}>
@@ -400,9 +509,19 @@ export function NewAdForm({ onDone }: { onDone: (briefId?: string) => void }) {
           <FeatureLock feature={FEATURE_TEASER_SERIES} mode="badge">
             <Button disabled>{`Create ${series.parts} ads`}</Button>
           </FeatureLock>
+        ) : kind === "story" && !storyInPlan ? (
+          <FeatureLock feature={FEATURE_STORY_SERIES} mode="badge">
+            <Button disabled>{`Create ${storyDraft.episodes} episodes`}</Button>
+          </FeatureLock>
         ) : (
           <Button disabled={!valid || pending} onClick={submit}>
-            {pending ? "Creating..." : kind === "teaser" ? `Create ${series.parts} ads` : "Create ad"}
+            {pending
+              ? "Creating..."
+              : kind === "teaser"
+                ? `Create ${series.parts} ads`
+                : kind === "story"
+                  ? `Create ${storyDraft.episodes} episodes`
+                  : "Create ad"}
           </Button>
         )}
       </DialogFooter>

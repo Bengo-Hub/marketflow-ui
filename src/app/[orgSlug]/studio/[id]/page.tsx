@@ -23,6 +23,7 @@ import { cn } from "@/lib/utils";
 import { boostAlternatives } from "@/lib/studio/boost-alternatives";
 import { DRAFTS_ANCHOR, showNewDraft } from "@/lib/studio/show-new-draft";
 import { JourneyBar } from "@/components/studio/journey-bar";
+import { SeriesBoard } from "@/components/studio/series-board";
 import { deriveJourney, stepIndex, type JourneyKey } from "@/lib/studio/journey";
 import { handoffMessage, readHandoff } from "@/lib/studio/handoff";
 import { readPostSeed } from "@/lib/studio/post-seed";
@@ -176,6 +177,9 @@ export default function AdPage() {
           }}
         />
       )}
+
+      {/* A teaser or story series part shows the whole series in order and a story's bible (owner, 2026-12-05). */}
+      <SeriesBoard briefId={b.id} meta={b.metadata} />
 
       {post?.needs && post.needs.length > 0 && (
         <GlassPanel>

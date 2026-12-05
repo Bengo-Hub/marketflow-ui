@@ -31,6 +31,86 @@ export interface TeaserSeriesInput {
   clues?: string[];
 }
 
+/** A story series' genres (marketflow-api creative.StoryBible.Genre). */
+export const STORY_GENRES = ["drama", "comedy", "romance", "mystery", "inspiring"] as const;
+export type StoryGenre = (typeof STORY_GENRES)[number];
+
+/** One recurring character of a story series. */
+export interface StoryCast {
+  name: string;
+  role: string;
+  look?: string;
+  voice?: "female" | "male";
+}
+
+/** What every episode of a story series shares. */
+export interface StoryBible {
+  premise: string;
+  genre?: string;
+  cast: StoryCast[];
+}
+
+/** A story series (marketflow-api POST /creative/story-series, creative/story_series.go). */
+export interface StorySeriesInput {
+  title: string;
+  offering: Record<string, unknown>;
+  audiences?: string[];
+  language?: "en" | "sw" | "mix";
+  /** 3 to 8 episodes, the last one the finale. */
+  episodes: number;
+  start_at?: string;
+  interval_days: number;
+  bible: StoryBible;
+  /** One line per episode; an empty one is left to the writer. */
+  beats?: string[];
+  cta?: string;
+}
+
+/** One ad of a series on the series board (marketflow-api creative/series_board.go). */
+export interface SeriesBoardPart {
+  brief_id: string;
+  title: string;
+  index: number;
+  total: number;
+  stage: string;
+  line?: string;
+  publish_at?: string;
+  status: "planned" | "making" | "failed" | "to_review" | "approved" | "scheduled" | "posted" | "archived";
+  posted_at?: string;
+  current: boolean;
+}
+
+/** A teaser or story series in order, with a story series' bible. */
+export interface SeriesBoard {
+  id: string;
+  kind: "teaser" | "story";
+  total: number;
+  cta?: string;
+  story?: StoryBible;
+  parts: SeriesBoardPart[];
+}
+
+/** A refused story series over the plan's monthly episodes (402 usage_limit_exceeded). */
+export interface StoryLimit {
+  message: string;
+  limit?: number;
+  used?: number;
+  upgradePath: string;
+}
+
+/** Reads a 402 usage_limit_exceeded for story episodes, null for any other error. */
+export function storyLimitOf(err: unknown): StoryLimit | null {
+  const r = (err as { response?: { status?: number; data?: Record<string, unknown> } })?.response;
+  const d = r?.data;
+  if (r?.status !== 402 || d?.code !== "usage_limit_exceeded") return null;
+  return {
+    message: typeof d.error === "string" ? d.error : "Your plan's story episodes for this month are used.",
+    limit: typeof d.limit === "number" ? d.limit : undefined,
+    used: typeof d.used === "number" ? d.used : undefined,
+    upgradePath: typeof d.upgrade_path === "string" ? d.upgrade_path : "/settings/billing",
+  };
+}
+
 /** The default curiosity ladder, mirrored from the API so the form can show it. */
 export function defaultClues(parts: number): string[] {
   const cover = "The thing is covered (a cloth, a box, a shadow) with a question mark; nothing about it is shown or said";
@@ -157,6 +237,11 @@ export const studioExtrasApi = {
     apiClient.post(`/api/v1/creative/uploads/${encodeURIComponent(versionId)}/complete`, { parts }).then((r) => r.data),
   createTeaserSeries: (data: TeaserSeriesInput) =>
     apiClient.post<{ briefs: CreativeBrief[] }>("/api/v1/creative/teaser-series", data).then((r) => r.data.briefs),
+  createStorySeries: (data: StorySeriesInput) =>
+    apiClient.post<{ briefs: CreativeBrief[] }>("/api/v1/creative/story-series", data).then((r) => r.data.briefs),
+  /** The series an ad belongs to, in order with statuses (404 not_in_series for a single ad). */
+  seriesBoard: (briefId: string) =>
+    apiClient.get<SeriesBoard>(`/api/v1/creative/briefs/${encodeURIComponent(briefId)}/series`).then((r) => r.data),
   youtubePlaylists: (accountId: string, refresh = false) =>
     apiClient
       .get<{ playlists: YouTubePlaylist[] }>(`/api/v1/publishing/accounts/${accountId}/youtube-playlists`, { params: refresh ? { refresh: 1 } : undefined })
