@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -483,6 +483,11 @@ function AgentCard({ agent: a, plan, onEdit, onChange }: { agent: AutopilotAgent
 
 function Settings({ agent, onDone }: { agent: AutopilotAgent; onDone: () => void }) {
   const { orgSlug } = useParams<{ orgSlug: string }>();
+  const panelRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    panelRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    panelRef.current?.focus({ preventScroll: true });
+  }, [agent.id]);
   const cfg = agent.metadata?.autopilot;
   const catalogue = useOfferingSearch("");
   // Search beyond the first page of the catalogue (owner, 2026-12-05): any product or service can
@@ -618,6 +623,9 @@ function Settings({ agent, onDone }: { agent: AutopilotAgent; onDone: () => void
     setPicked((p) => (on ? [...p, snapshot(o)] : p.filter((x) => x.source_id !== o.source_id)));
 
   return (
+    // The panel opens above the agent list: bring it into view, or a Settings click on an agent
+    // further down looks like it did nothing (owner, 2026-12-05).
+    <div ref={panelRef} tabIndex={-1} className="scroll-mt-24 outline-none">
     <GlassPanel title={`Settings for ${agent.name}`}>
       <div className="space-y-4">
         <fieldset className="space-y-2">
@@ -926,6 +934,7 @@ function Settings({ agent, onDone }: { agent: AutopilotAgent; onDone: () => void
         </div>
       </div>
     </GlassPanel>
+    </div>
   );
 }
 
