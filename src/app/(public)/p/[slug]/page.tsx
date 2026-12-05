@@ -11,7 +11,8 @@ import { ProfileTracker } from "@/components/public-profile/profile-tracker";
 import { SupportForm } from "@/components/public-profile/support-form";
 import { VideoFacade } from "@/components/public-profile/video-facade";
 import { WhatsAppIcon } from "@/components/public-profile/whatsapp-icon";
-import { flpJoinUrl, flpShopUrl, jsonLd, offeringHref, safeUrl, videoEmbed, whatsAppLink } from "@/components/public-profile/links";
+import { flpJoinUrl, flpShopUrl, offeringHref, safeUrl, videoEmbed, whatsAppLink } from "@/components/public-profile/links";
+import { jsonLdScript, publicBaseUrl } from "@/lib/seo";
 import { getAuthTenantPublic, getPublicProfile, getPublicTestimonials, getTenantBrandColor, type Offering, type PublicProfile } from "@/lib/api/public";
 import { brandCss } from "@/lib/brand";
 import { resolvePublicLink } from "@/lib/public-link";
@@ -42,13 +43,20 @@ function view(p: PublicProfile) {
   };
 }
 
+/** On the business's own domain the page lives at that domain's "/", so search indexes it there. */
+async function profileCanonical(slug: string): Promise<string> {
+  const h = await headers();
+  const tenant = h.get(DOMAIN_TENANT_HEADER);
+  return tenant ? `${publicBaseUrl(h.get("x-forwarded-host") ?? h.get("host"), tenant)}/` : publicProfileUrl(slug);
+}
+
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
   const p = await getPublicProfile(slug);
   if (!p) return { title: "Page not found" };
   const v = view(p);
   const title = v.tagline ? `${v.name}: ${v.tagline}` : v.name;
-  const url = publicProfileUrl(p.slug);
+  const url = await profileCanonical(p.slug);
   return {
     title,
     description: v.bio || undefined,
@@ -93,12 +101,12 @@ export default async function PublicProfilePage({
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{
-          __html: jsonLd({
+          __html: jsonLdScript({
             "@context": "https://schema.org",
             "@type": v.isFLP ? "Person" : "LocalBusiness",
             name: v.name,
             description: v.bio || undefined,
-            url: publicProfileUrl(profile.slug),
+            url: await profileCanonical(profile.slug),
             ...(v.isFLP && v.tagline ? { jobTitle: v.tagline } : {}),
           }),
         }}

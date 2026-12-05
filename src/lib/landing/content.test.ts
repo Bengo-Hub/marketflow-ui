@@ -1,12 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { FAQS, VERA_ATTRIBUTES, VERA_QUICK_ACTIONS, homeStructuredData, jsonLdScript } from "./content";
+import { FAQS, VERA_ATTRIBUTES, VERA_QUICK_ACTIONS, homeStructuredData } from "./content";
 
 describe("home page structured data", () => {
-  it("escapes < so a string cannot close the script tag", () => {
-    expect(jsonLdScript({ a: "</script><script>x" })).not.toContain("</script>");
-    expect(JSON.parse(jsonLdScript({ a: "<b>" }))).toEqual({ a: "<b>" });
-  });
-
   it("lists every visible FAQ, and claims no rating or price", () => {
     const [app, faq] = homeStructuredData();
     expect(faq.mainEntity).toHaveLength(FAQS.length);

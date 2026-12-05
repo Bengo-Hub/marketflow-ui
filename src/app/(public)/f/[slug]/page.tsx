@@ -10,6 +10,7 @@ import { getPublicTestimonials, type PublicProfile } from "@/lib/api/public";
 import { APP_URL, funnelUrl } from "@/lib/urls";
 import { AB_HEADER, applyVariant, parseBucket, variantFor } from "@/lib/funnel-ab";
 import { DOMAIN_TENANT_HEADER, domainAllows } from "@/lib/tenant-domains";
+import { publicBaseUrl } from "@/lib/seo";
 import { loadFunnel, type FunnelBusiness } from "./funnel-data";
 import { FunnelForm } from "./funnel-form";
 import { blockType, DEFAULT_LEAD_FIELDS, formFields, isAdFunnel, needsDefaultForm, primaryStepIndex, splitBenefits, starCount, tidyClipped } from "./layout-plan";
@@ -26,14 +27,18 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const title = f.headline ? `${f.headline} | ${business.name}` : f.name;
   const description = tidyClipped(f.subheadline || f.description) || undefined;
   const image = safeUrl(f.hero_image_url) ?? business.logo;
+  // On the business's own domain the funnel is indexed under that domain.
+  const h = await headers();
+  const tenant = h.get(DOMAIN_TENANT_HEADER);
+  const url = tenant ? `${publicBaseUrl(h.get("x-forwarded-host") ?? h.get("host"), tenant)}/f/${encodeURIComponent(f.slug)}` : funnelUrl(f.slug);
   return {
     title,
     description,
-    alternates: { canonical: funnelUrl(f.slug) },
+    alternates: { canonical: url },
     openGraph: {
       title,
       description,
-      url: funnelUrl(f.slug),
+      url,
       siteName: business.name,
       images: image ? [image.startsWith("/") ? `${APP_URL}${image}` : image] : undefined,
     },

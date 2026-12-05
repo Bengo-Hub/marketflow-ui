@@ -6,7 +6,8 @@ import { Gap, Journey } from "@/components/landing/journey";
 import { Audiences, Closing, Faq, GoogleData, SiteFooter, StickyCta } from "@/components/landing/sections";
 import { Pricing } from "@/components/landing/pricing";
 import { VeraLoader } from "@/components/landing/vera";
-import { homeStructuredData, jsonLdScript } from "@/lib/landing/content";
+import { homeStructuredData } from "@/lib/landing/content";
+import { jsonLdScript } from "@/lib/seo";
 import { APP_URL } from "@/lib/urls";
 
 export const metadata: Metadata = {

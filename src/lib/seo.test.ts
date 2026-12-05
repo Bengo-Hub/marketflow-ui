@@ -1,0 +1,39 @@
+import { describe, expect, it } from "vitest";
+import { isIndexablePath, jsonLdScript, publicBaseUrl, robotsFor, sitemapFor } from "./seo";
+import { APP_URL } from "./urls";
+
+describe("jsonLdScript", () => {
+  it("escapes < so a string cannot close the script tag", () => {
+    expect(jsonLdScript({ a: "</script><script>x" })).not.toContain("</script>");
+    expect(JSON.parse(jsonLdScript({ a: "<b>" }))).toEqual({ a: "<b>" });
+  });
+});
+
+describe("publicBaseUrl", () => {
+  it("uses the business's domain only when the proxy marked the request", () => {
+    expect(publicBaseUrl("shop.example.com:443", "acme")).toBe("https://shop.example.com");
+    expect(publicBaseUrl("evil.example.com", null)).toBe(APP_URL);
+    expect(publicBaseUrl("", "acme")).toBe(APP_URL);
+  });
+});
+
+describe("isIndexablePath", () => {
+  it("allows the home page, public pages and files", () => {
+    for (const p of ["/", "/p/acme", "/f/spring-offer/", "/images/a.webp", "/sitemap.xml", "/robots.txt"]) {
+      expect(isIndexablePath(p)).toBe(true);
+    }
+  });
+  it("keeps workspace, sign-in and platform pages out", () => {
+    for (const p of ["/acme/leads", "/auth/callback", "/platform", "/join", "/p/acme/edit", "/veto/abc"]) {
+      expect(isIndexablePath(p)).toBe(false);
+    }
+  });
+});
+
+describe("robots and sitemap", () => {
+  it("points each host at its own sitemap", () => {
+    expect(robotsFor("https://shop.example.com", true).sitemap).toBe("https://shop.example.com/sitemap.xml");
+    expect(robotsFor(APP_URL, false).rules).toEqual([expect.objectContaining({ disallow: expect.arrayContaining(["/api/", "/auth/"]) })]);
+    expect(sitemapFor("https://shop.example.com")).toEqual([expect.objectContaining({ url: "https://shop.example.com/" })]);
+  });
+});

@@ -1,12 +1,13 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { AB_COOKIE, AB_HEADER, newBucket, parseBucket } from "@/lib/funnel-ab";
 import { DOMAIN_TENANT_HEADER, isTenantDomain, isTenantDomainPath, normaliseHost, resolveTenantHost, tenantRewritePath } from "@/lib/tenant-domains";
+import { isIndexablePath } from "@/lib/seo";
 import { APP_URL, AUTH_API_URL } from "@/lib/urls";
 
 const APP_HOST = new URL(APP_URL).host;
 
 /**
- * Two jobs:
+ * Three jobs (the third, at the end: workspace pages on the app's host get X-Robots-Tag noindex):
  * - A business's own domain (SSO Domains screen, Pro plan and up): "/" serves its public page,
  *   and the tenant goes to the pages in a header so they refuse any other tenant's slug there.
  *   Only public paths are served there, and a host auth-api does not vouch for goes to the app.
@@ -48,6 +49,11 @@ export async function proxy(request: NextRequest) {
   const response = rewrite ? NextResponse.rewrite(rewrite, { request: { headers } }) : NextResponse.next({ request: { headers } });
   if (isFunnel && existing === null) {
     response.cookies.set(AB_COOKIE, headers.get(AB_HEADER)!, { path: "/f", maxAge: 60 * 60 * 24 * 90, sameSite: "lax", secure: true, httpOnly: true });
+  }
+  // On the app's own host only the home page and public pages may be indexed. A business's domain
+  // serves public pages only, and those that must stay out of search say so themselves.
+  if (!headers.has(DOMAIN_TENANT_HEADER) && !isIndexablePath(request.nextUrl.pathname)) {
+    response.headers.set("X-Robots-Tag", "noindex");
   }
   return response;
 }

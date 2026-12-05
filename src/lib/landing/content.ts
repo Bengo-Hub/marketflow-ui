@@ -40,10 +40,6 @@ export const FAQS: Faq[] = [
   },
 ];
 
-/** Escapes a JSON-LD payload for a script tag, as the Next.js JSON-LD guide recommends. */
-export function jsonLdScript(data: unknown): string {
-  return JSON.stringify(data).replace(/</g, "\\u003c");
-}
 
 /**
  * Structured data for the home page: what MarketFlow is (a web application by Codevertex Africa)
