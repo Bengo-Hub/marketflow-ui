@@ -12,6 +12,7 @@ import { kes } from "@/lib/api/billing";
 import { FORMATS, type CreativeBrief, type CreativeVersion, type PosterFormat, type Tier } from "@/lib/api/creative";
 import { cn } from "@/lib/utils";
 import { readSeed } from "@/lib/studio/poster-seed";
+import { planPosterTier, posterPromptDefault, shortHeadline } from "@/lib/studio/brief-choices";
 
 const MAX_PHOTOS = 4;
 const MAX_LINE = 200;
@@ -50,8 +51,10 @@ function defaults(brief: CreativeBrief) {
   const promo = o.type === "PROMOTION";
   const ends = o.ends_at ? new Date(o.ends_at).toLocaleDateString("en-KE", { day: "numeric", month: "short" }) : "";
   return {
-    prompt: o.name ? `${o.name}${o.description ? `: ${o.description}` : ""}. A clean, bright product photo on a simple background.` : "",
-    headline: o.name ?? "",
+    // The owner's own words first; a service shows people using it (brief-choices.ts).
+    prompt: posterPromptDefault(brief),
+    // A short headline, not the long offering name (owner, 2026-12-04).
+    headline: shortHeadline(o.name ?? ""),
     subline: promo ? [o.promo_code && `Use code ${o.promo_code}`, ends && `ends ${ends}`].filter(Boolean).join(", ") : "",
     price: typeof o.price === "number" && o.price > 0 ? kes(o.price) : "",
     cta: brief.objective === "leads" ? "Message us on WhatsApp" : brief.objective === "traffic" ? "Visit our website" : "Order now",
@@ -64,7 +67,8 @@ export function PosterForm({ brief, base, onStarted }: { brief: CreativeBrief; b
   const pictures = useAssetPicker(brief.id, MAX_PHOTOS);
   const [prompt, setPrompt] = useState(start.prompt ?? "");
   const [format, setFormat] = useState<PosterFormat>(base?.format ?? readSeed(brief.metadata)?.format ?? "1080x1350");
-  const [tier, setTier] = useState<Tier>(base?.tier ?? "standard");
+  // The quality the owner planned (metadata.plan) until a poster or the owner sets one.
+  const [tier, setTier] = useState<Tier>(base?.tier ?? planPosterTier(brief.metadata) ?? "standard");
   const [headline, setHeadline] = useState(start.headline ?? "");
   const [subline, setSubline] = useState(start.subline ?? "");
   const [price, setPrice] = useState(start.price ?? "");

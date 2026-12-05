@@ -188,6 +188,9 @@ export function NewAdForm({ onDone }: { onDone: (briefId?: string) => void }) {
       teaser.mutate(teaserInput(series, { title: title.trim(), offering: offering ?? {}, audiences: allAudiences, language }));
       return;
     }
+    // The owner's own words reach the script writer and the poster (metadata.request, owner 2026-12-04).
+    const request = describe.trim().slice(0, 600);
+    const metadata = { ...(planning && plan ? { plan } : {}), ...(request ? { request } : {}) };
     single.mutate({
       title: title.trim(),
       objective,
@@ -195,7 +198,7 @@ export function NewAdForm({ onDone }: { onDone: (briefId?: string) => void }) {
       audiences: allAudiences,
       offering: offering ?? undefined,
       // The chosen Creative Plan option, when the owner made one (metadata.plan).
-      metadata: planning && plan ? { plan } : undefined,
+      metadata: Object.keys(metadata).length ? metadata : undefined,
     });
   };
 

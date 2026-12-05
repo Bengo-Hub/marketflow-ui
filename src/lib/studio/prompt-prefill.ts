@@ -2,7 +2,7 @@
  * The owner's own words from the Studio box (owner test 2026-12-03): the brief keeps the form's
  * fields, and the video ad form starts from what the words already say (length, presenter, the
  * presenter's description, shape when written). Kept in this browser for the brief just made;
- * nothing is sent anywhere and nothing starts on its own.
+ * nothing starts on its own. The brief also keeps the words as metadata.request (brief-choices.ts).
  */
 export interface PromptPrefill {
   seconds?: 15 | 30 | 45 | 60;

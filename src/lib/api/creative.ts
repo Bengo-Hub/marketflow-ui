@@ -92,7 +92,7 @@ export interface BriefInput {
   audience?: string;
   language?: "en" | "sw" | "mix";
   status?: "active" | "archived";
-  /** Kept on the brief; the Studio form sends only `plan` (lib/studio/creative-plan.ts). */
+  /** Kept on the brief; the Studio form sends `plan` (lib/studio/creative-plan.ts) and `request`, the owner's own words (lib/studio/brief-choices.ts). */
   metadata?: Record<string, unknown>;
 }
 

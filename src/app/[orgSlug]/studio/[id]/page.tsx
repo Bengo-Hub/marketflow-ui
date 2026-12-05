@@ -27,6 +27,7 @@ import { deriveJourney, stepIndex, type JourneyKey } from "@/lib/studio/journey"
 import { handoffMessage, readHandoff } from "@/lib/studio/handoff";
 import { readPostSeed } from "@/lib/studio/post-seed";
 import { textCardWords } from "@/lib/studio/text-card";
+import { planIsVideo } from "@/lib/studio/brief-choices";
 
 /** Scrolls to a version's card, or to the form when there is none yet. */
 function goTo(versionId?: string) {
@@ -57,8 +58,11 @@ export default function AdPage() {
   const lastStep = useRef<{ key: JourneyKey; versionId?: string } | null>(null);
   const versionsNow = brief.data?.edges?.versions ?? [];
   // With no choice made, the tab follows what the brief already has: a video ad and no poster opens the video tab.
+  // A brief with nothing made yet opens on what its Creative Plan chose (metadata.plan, owner 2026-12-04).
+  const hasVideo = versionsNow.some((v) => v.kind === "video_ad");
+  const hasPoster = versionsNow.some((v) => v.kind === "poster");
   const make: "poster" | "video" =
-    chosen ?? (versionsNow.some((v) => v.kind === "video_ad") && !versionsNow.some((v) => v.kind === "poster") ? "video" : "poster");
+    chosen ?? ((hasVideo && !hasPoster) || (!hasVideo && !hasPoster && planIsVideo(brief.data?.metadata)) ? "video" : "poster");
   const journey = brief.data ? deriveJourney(brief.data, make) : null;
   const journeyKey = journey?.current;
   const journeyVersion = journey?.versionId;

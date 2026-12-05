@@ -6,6 +6,7 @@ import { useQuery } from "@tanstack/react-query";
 import { brandImagesKey } from "@/components/media/brand-images-panel";
 import { brandImagesApi } from "@/lib/api/brand-images";
 import { briefPromptPrefill } from "@/lib/studio/prompt-prefill";
+import { planIsPresenter } from "@/lib/studio/brief-choices";
 import { SearchableCombobox } from "@bengo-hub/shared-ui-lib/combobox";
 import { FeatureLock, useFeature } from "@bengo-hub/shared-ui-lib/subscription";
 import { BuyCreditsBadge, useAiCreditsOut } from "@/components/billing/buy-credits-badge";
@@ -46,7 +47,8 @@ export function VideoAdForm({ brief }: { brief: CreativeBrief }) {
   const styleId = poolStyle ?? initialPoolRemix(pictures.list.data);
   // What the owner's words in the Studio box already said for this brief (prompt-prefill.ts).
   const [prefill] = useState(() => briefPromptPrefill(brief.id));
-  const [kind, setKind] = useState<VideoKind>(prefill.presenter ? "presenter" : "template");
+  // A presenter ad from the owner's words or the Creative Plan the owner chose (metadata.plan).
+  const [kind, setKind] = useState<VideoKind>(prefill.presenter || planIsPresenter(brief.metadata) ? "presenter" : "template");
   // Vertical 9:16 is the platform default (owner 2026-11-29: Shorts, Reels and TikTok play it
   // natively); the tenant's own default applies when the owner leaves the size alone.
   const [format, setFormat] = useState<PosterFormat>(prefill.format ?? "1080x1920");
