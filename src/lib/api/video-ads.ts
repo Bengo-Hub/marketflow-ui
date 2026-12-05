@@ -59,6 +59,10 @@ export interface ScriptScene {
   speaker?: Speaker;
   /** Where the scene happens, from the setting brief (place, neighbourhood, vibe, people, props). */
   setting?: string;
+  /** The sound under the scene ("notification ping", "cash register"); the writer's, editable. */
+  sfx?: string;
+  /** Where the scene starts in the voice track (the writer sets it; kept on edits). */
+  start_s?: number;
   /** The camera move of a scene made from the owner's photo ("slow orbit"). */
   move?: string;
 }
@@ -68,6 +72,10 @@ export interface VideoScript {
   hooks?: string[];
   scenes: ScriptScene[];
   cta?: string;
+  /** The music mood the writer chose (calm, build, tension, release). */
+  mood?: string;
+  /** The presenter the writer described. */
+  actor?: string;
   /** The ad template the writer followed. */
   approach?: string;
 }

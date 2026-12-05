@@ -2,9 +2,10 @@
 
 import { DeleteVersionButton, RestoreVersionButton } from "@/components/studio/delete-version-button";
 import { useState } from "react";
-import { Check, Clapperboard, Coins, Film, LoaderCircle, Pencil, Play, RefreshCw, Rocket, RotateCcw, Send, Share2, Trash2, TriangleAlert } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, Clapperboard, Coins, Film, LoaderCircle, Pencil, Play, RefreshCw, Rocket, RotateCcw, Send, Share2, Trash2, TriangleAlert } from "lucide-react";
 import { BUY_AI_CREDITS_URL, BuyCreditsBadge } from "@/components/billing/buy-credits-badge";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { canMoveScene, canRemoveScene, moveScene, removeScene } from "@/lib/studio/scene-list";
 import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -201,6 +202,12 @@ function ScriptReview({ briefId, version }: { briefId: string; version: Creative
   const quote = useVideoAdQuote(version.id, !dirty && (!presenter || approved));
   const shots = presenter ? SHOTS : SHOTS.filter((s) => s !== "presenter");
 
+  // Scene order and removal (scene-list.ts): the end card stays last, at least two scenes stay.
+  const reorder = (next: ScriptScene[]) => {
+    if (next === scenes) return;
+    setScenes(next);
+    setDirty(true);
+  };
   const change = (i: number, patch: Partial<ScriptScene>) => {
     setScenes((list) => list.map((s, j) => (j === i ? { ...s, ...patch } : s)));
     setDirty(true);
@@ -296,6 +303,20 @@ function ScriptReview({ briefId, version }: { briefId: string; version: Creative
                       <Input id={`vis-${version.id}-${i}`} maxLength={300} value={s.visual ?? ""} onChange={(e) => change(i, { visual: e.target.value })} />
                     </Field>
                   )}
+                  <Field label="Sound" htmlFor={`sfx-${version.id}-${i}`} hint="A short sound under this scene, for example a message ping. Leave empty for none.">
+                    <Input id={`sfx-${version.id}-${i}`} maxLength={80} value={s.sfx ?? ""} onChange={(e) => change(i, { sfx: e.target.value })} />
+                  </Field>
+                  <div className="flex flex-wrap gap-1.5">
+                    <Button type="button" size="sm" variant="ghost" disabled={!canMoveScene(scenes, i, -1)} onClick={() => reorder(moveScene(scenes, i, -1))} aria-label={`Move scene ${i + 1} up`}>
+                      <ArrowUp /> Up
+                    </Button>
+                    <Button type="button" size="sm" variant="ghost" disabled={!canMoveScene(scenes, i, 1)} onClick={() => reorder(moveScene(scenes, i, 1))} aria-label={`Move scene ${i + 1} down`}>
+                      <ArrowDown /> Down
+                    </Button>
+                    <Button type="button" size="sm" variant="ghost" disabled={!canRemoveScene(scenes, i)} onClick={() => reorder(removeScene(scenes, i))} aria-label={`Remove scene ${i + 1}`}>
+                      <Trash2 /> Remove
+                    </Button>
+                  </div>
                 </div>
               </div>
             </li>
