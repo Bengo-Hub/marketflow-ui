@@ -503,6 +503,8 @@ function ScriptReview({ briefId, version }: { briefId: string; version: Creative
                 {!showUSD && q.balance >= 0 && <span className="text-muted-foreground"> of {q.balance} left</span>}
                 {!!q.plan?.cached_scenes && <span className="text-muted-foreground">. {q.plan.cached_scenes} unchanged scenes are reused for free</span>}
               </p>
+              {/* The charge is topped up to the real provider cost (owner, 2026-12-05): say so in the quote. */}
+              <p className="text-xs text-muted-foreground">The price can rise a little if a backup provider or a quality redo is needed.</p>
               {!showUSD && q.plan?.enhanced && !!q.plain_credits && q.plain_credits < q.credits_needed && (
                 <p className="text-xs text-muted-foreground">
                   This includes {q.credits_needed - q.plain_credits} credits for the moving scenes made from your photos and clips. With fewer

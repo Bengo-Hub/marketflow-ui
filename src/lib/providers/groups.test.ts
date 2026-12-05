@@ -23,12 +23,13 @@ const apiGroups: ProviderGroup[] = [
 describe("sectionsFor", () => {
   it("puts each provider once, under the first group that lists it", () => {
     const s = sectionsFor(media, groups);
-    expect(s.map((x) => x.id)).toEqual(["image", "voice", "section:Routing and quality checks", "other"]);
+    expect(s.map((x) => x.id)).toEqual(["image", "voice", "section:Free stock photos", "section:Routing and quality checks", "other"]);
     expect(s[0].providers.map((p) => p.id)).toEqual(["fal", "higgsfield"]);
     expect(s[0].defaultName).toBe("fal.ai");
-    // The routing and self-review settings cards get their own heading after the groups.
-    expect(s[2].providers.map((p) => p.id)).toEqual(["routing", "review"]);
-    expect(s[3].providers.map((p) => p.id)).toEqual(["creatomate"]);
+    // The free stock photo keys and the routing and self-review settings cards get their own headings after the groups.
+    expect(s[2].providers.map((p) => p.id)).toEqual(["pexels", "unsplash"]);
+    expect(s[3].providers.map((p) => p.id)).toEqual(["routing", "review"]);
+    expect(s[4].providers.map((p) => p.id)).toEqual(["creatomate"]);
   });
   it("puts the free-tier models right under language models and routing after the groups", () => {
     const s = sectionsFor(ai, apiGroups);
