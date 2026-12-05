@@ -43,8 +43,19 @@ export type VideoKind = "template" | "presenter" | "presenter_premium";
 export type Shot = "presenter" | "product_clip" | "product_scene" | "b_roll" | "owner_footage" | "end_card";
 export type Delivery = "ad" | "ugc" | "kids" | "story" | "info";
 
+/** Music only (no narrator; the captions carry the message) or music and voice (owner, 2026-12-05). */
+export type AudioMode = "music" | "music_voice";
+
+/** The two soundtrack choices; music only is the default. */
+export const AUDIO_MODES: { value: AudioMode; label: string; hint: string }[] = [
+  { value: "music", label: "Music only", hint: "Background music with the message on screen, like most ads you see. No voice-over is made or charged; a presenter still speaks." },
+  { value: "music_voice", label: "Music and voice", hint: "A voice reads the script; the music dips under each line and lifts between them." },
+];
+
 export interface VideoAdInput {
   kind: VideoKind;
+  /** The soundtrack: music only (default) or music and voice. */
+  audio_mode?: AudioMode;
   /** Omitted: the tenant's default video size, else the platform's (1920x1080). */
   format?: PosterFormat;
   seconds: number;
@@ -317,6 +328,8 @@ export function videoParts(v: CreativeVersion) {
     scene_cache?: unknown[];
     photo_urls?: string[];
     delivery?: Delivery;
+    /** The soundtrack; a version made before modes existed has a narrator. */
+    audio_mode?: AudioMode;
     /** A two-voice ad's voices by speaker (male, female). */
     voices_used?: Partial<Record<"male" | "female", string>>;
     two_voice_note?: string;
@@ -332,6 +345,7 @@ export function videoParts(v: CreativeVersion) {
     hookScores: meta.hook_scores ?? [],
     photos: meta.photo_urls ?? [],
     delivery: meta.delivery ?? "ad",
+    audioMode: meta.audio_mode ?? "music_voice",
     voicesUsed: meta.voices_used ?? {},
     twoVoiceNote: meta.two_voice_note ?? "",
   };
@@ -386,7 +400,7 @@ export const videoAdsApi = {
 };
 
 export const VIDEO_KINDS: { value: VideoKind; label: string; hint: string }[] = [
-  { value: "template", label: "Your photos", hint: "Your photos and clips with a voice-over. About 12 credits for 30 s." },
+  { value: "template", label: "Your photos", hint: "Your photos and clips with music, and a voice-over if you choose one. About 12 credits for 30 s." },
   { value: "presenter", label: "Presenter", hint: "A presenter talks to camera; product scenes move. Priced scene by scene." },
   { value: "presenter_premium", label: "Premium presenter", hint: "Sharper presenter video at 720p. Priced scene by scene." },
 ];

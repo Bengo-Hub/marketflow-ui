@@ -23,7 +23,7 @@ import { Input } from "@/components/ui/input";
 import { CapsuleTabs, Field, GlassPanel } from "@/components/ui-kit";
 import { useAdTemplates, useCreateVideoAd, useVideoDefaults, useVoices } from "@/hooks/use-video-ads";
 import { FORMATS, type CreativeBrief, type PosterFormat } from "@/lib/api/creative";
-import { VIDEO_KIND_FEATURE, VIDEO_KINDS, accentsOf, deliveryOptions, templateKind, templatesFor, voicesFor, type Delivery, type VideoKind } from "@/lib/api/video-ads";
+import { AUDIO_MODES, VIDEO_KIND_FEATURE, VIDEO_KINDS, accentsOf, deliveryOptions, templateKind, templatesFor, voicesFor, type AudioMode, type Delivery, type VideoKind } from "@/lib/api/video-ads";
 import { showNewDraft } from "@/lib/studio/show-new-draft";
 
 const LENGTHS = [15, 30, 45, 60] as const;
@@ -59,6 +59,8 @@ export function VideoAdForm({ brief }: { brief: CreativeBrief }) {
   const [seconds, setSeconds] = useState<number>(prefill.seconds ?? 30);
   const [language, setLanguage] = useState<"en" | "sw" | "mix">(prefill.language ?? (brief.language === "sw" || brief.language === "mix" ? brief.language : "en"));
   const [delivery, setDelivery] = useState<Delivery>(prefill.delivery ?? "ad");
+  // Music only is the default (owner, 2026-12-05): the message is on screen, no voice-over is charged.
+  const [audioMode, setAudioMode] = useState<AudioMode>("music");
   const [voice, setVoice] = useState("");
   const [voiceGender, setVoiceGender] = useState<"" | "female" | "male">("");
   const [accentSet, setVoiceAccent] = useState<string | null>(null);
@@ -85,6 +87,8 @@ export function VideoAdForm({ brief }: { brief: CreativeBrief }) {
   const musicURL = music.trim();
   const musicBlocked = musicURL !== "" && (!musicURL.startsWith("https://") || !musicLicensed);
   const presenter = kind !== "template";
+  // The voice choices matter only when someone speaks: a narrator, or a presenter.
+  const speaks = audioMode === "music_voice" || presenter;
   const hint = VIDEO_KINDS.find((k) => k.value === kind)?.hint;
   // The api refuses a kind of video the plan leaves out (creative.CheckVideoFeature, 403) and
   // any paid step at 0 AI credits (402): both are shown here before the script is asked for.
@@ -108,9 +112,10 @@ export function VideoAdForm({ brief }: { brief: CreativeBrief }) {
             seconds,
             language,
             delivery,
-            voice: voice || undefined,
-            voice_gender: !voice && voiceGender ? voiceGender : undefined,
-            voice_accent: !voice && voiceAccent ? voiceAccent : undefined,
+            audio_mode: audioMode,
+            voice: speaks && voice ? voice : undefined,
+            voice_gender: speaks && !voice && voiceGender ? voiceGender : undefined,
+            voice_accent: speaks && !voice && voiceAccent ? voiceAccent : undefined,
             cta: cta.trim() || undefined,
             actor_prompt: presenter && actor.trim() ? actor.trim() : undefined,
             face_id: presenter && face ? face : undefined,
@@ -151,7 +156,10 @@ export function VideoAdForm({ brief }: { brief: CreativeBrief }) {
         <Field label="Language">
           <CapsuleTabs label="Language" options={[{ value: "en" as const, label: "English" }, { value: "sw" as const, label: "Swahili" }, { value: "mix" as const, label: "English + Swahili" }]} value={language} onChange={setLanguage} />
         </Field>
-        <Field label="Delivery" hint="How the voice reads: an advert, casual, for kids, a story or an explainer.">
+        <Field label="Sound" hint={AUDIO_MODES.find((m) => m.value === audioMode)?.hint}>
+          <CapsuleTabs label="Sound" options={AUDIO_MODES.map((m) => ({ value: m.value, label: m.label }))} value={audioMode} onChange={setAudioMode} />
+        </Field>
+        <Field label="Delivery" hint={speaks ? "How the voice reads: an advert, casual, for kids, a story or an explainer." : "The ad's style and music feel: an advert, casual, for kids, a story or an explainer."}>
           <CapsuleTabs label="Delivery" options={deliveryOptions(voices.data?.deliveries)} value={delivery} onChange={setDelivery} />
         </Field>
         <Field
@@ -172,6 +180,7 @@ export function VideoAdForm({ brief }: { brief: CreativeBrief }) {
         </Field>
         <TacticsRemixFields value={moves} onChange={setMoves} />
         <PoolStylePicker styles={pictures.list.data?.remixes ?? []} value={styleId} onChange={setPoolStyle} disabled={!!moves.remix} />
+        {speaks && (<>
         <Field label="Voice gender" hint="Used when you leave the voice on Best for the delivery.">
           <CapsuleTabs
             label="Voice gender"
@@ -214,6 +223,7 @@ export function VideoAdForm({ brief }: { brief: CreativeBrief }) {
             ) : null;
           })()}
         </Field>
+        </>)}
         {presenter && (
           <Field label="Presenter" htmlFor="va-actor" hint="Who talks to camera. The same person appears in every presenter scene of this ad.">
             <Input id="va-actor" value={actor} maxLength={300} placeholder="A warm Kenyan mother in her thirties" onChange={(e) => setActor(e.target.value)} />
