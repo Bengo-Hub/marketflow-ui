@@ -14,7 +14,7 @@ import { EmptyState, ErrorState, Field, GlassPanel, PageHeader, ToneBadge, type 
 import { AdminNotice } from "@/components/layout/admin-only";
 import { BuyCreditsBadge } from "@/components/billing/buy-credits-badge";
 import { useAdminLocked } from "@/hooks/use-access";
-import { useCanApprove, useOfferingSearch } from "@/hooks/use-creative";
+import { useCanApprove, useOfferingSearch, useOfferingsNamed } from "@/hooks/use-creative";
 import { useBestTimes, usePublishAccounts } from "@/hooks/use-publishing";
 import { PLATFORM_LABEL, cadenceLabel, type BestTimes, type Platform } from "@/lib/api/publishing";
 import { useAdAccounts } from "@/hooks/use-ads";
@@ -59,7 +59,7 @@ import { ACCOUNTS_URL } from "@/lib/urls";
 import { RULE_TRIGGERS, ruleTriggers } from "@/lib/autopilot-triggers";
 import { HoldCategoriesEditor } from "@/components/studio/hold-categories-editor";
 import { useTodayPrompts } from "@/components/marketing-os/today-prompts";
-import { defaultPicks, offeringPickKey, pickList, recommendedOfferings } from "@/lib/studio/autopilot-picks";
+import { defaultPicks, ideaOfferingName, offeringPickKey, pickList, recommendedOfferings } from "@/lib/studio/autopilot-picks";
 import { AutopilotActivity } from "@/components/studio/autopilot-activity";
 import { PostingPlanCard } from "@/components/studio/posting-plan-card";
 import { draftHref } from "@/lib/studio/autopilot-dashboard";
@@ -490,8 +490,12 @@ function Settings({ agent, onDone }: { agent: AutopilotAgent; onDone: () => void
   const [productQuery, setProductQuery] = useState("");
   const found = useOfferingSearch(productQuery.trim().length >= 2 ? productQuery.trim() : null);
   const ideas = useTodayPrompts();
-  const recommended = recommendedOfferings(ideas.data?.items, catalogue.data ?? []);
-  const productList = pickList(catalogue.data ?? [], found.data ?? [], recommended);
+  // Today's ideas may name products past the catalogue's first page: each is looked up by name.
+  const ideaNames = [...new Set((ideas.data?.items ?? []).map(ideaOfferingName).filter(Boolean))];
+  const named = useOfferingsNamed(ideaNames);
+  const pool = [...(catalogue.data ?? []), ...named];
+  const recommended = recommendedOfferings(ideas.data?.items, pool);
+  const productList = pickList(pool, found.data ?? [], recommended);
   const accounts = usePublishAccounts();
   const [picked, setPicked] = useState<Array<Record<string, unknown>>>(agent.metadata?.autopilot_offerings ?? []);
   // A new autopilot starts with the market-research picks (recommended items with a photo), once,

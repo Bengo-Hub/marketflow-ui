@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Offering } from "@/lib/api/creative";
 import type { TodayPrompt } from "@/lib/api/today-prompts";
-import { defaultPicks, offeringPickKey, pickList, recommendedOfferings } from "./autopilot-picks";
+import { defaultPicks, ideaOfferingName, offeringPickKey, pickList, recommendedOfferings } from "./autopilot-picks";
 
 const pos: Offering = { source: "pos", source_id: "1", type: "SERVICE", name: "Duka POS", photo_urls: ["https://x/pos.jpg"] };
 const erp: Offering = { source: "pos", source_id: "2", type: "SERVICE", name: "Bengo ERP", photo_urls: ["https://x/erp.jpg"] };
@@ -33,5 +33,18 @@ describe("autopilot picks", () => {
 
   it("recommends nothing without ideas", () => {
     expect(recommendedOfferings(undefined, catalogue).size).toBe(0);
+  });
+});
+
+describe("today's idea names", () => {
+  it("drops the price the writer adds and matches the exact catalogue name", () => {
+    const ai: Offering = { source: "pos", source_id: "a1", type: "SERVICE", name: "AI Fundamentals", photo_urls: ["https://x/a.jpg"] };
+    const gen: Offering = { source: "pos", source_id: "a2", type: "SERVICE", name: "Generative AI & Large Language Models" };
+    const biz: Offering = { source: "pos", source_id: "a3", type: "SERVICE", name: "AI for Business & Leaders" };
+    expect(ideaOfferingName({ offering: "AI Fundamentals (KES 14,000)" })).toBe("AI Fundamentals");
+    expect(ideaOfferingName({ offering: "Tech Explorers (Ages 6-10)" })).toBe("Tech Explorers (Ages 6-10)");
+    expect(ideaOfferingName({ offering: "POS System" })).toBe("POS System");
+    const rec = recommendedOfferings([idea("AI Fundamentals (KES 14,000)", "Kids are on break")], [gen, biz, ai]);
+    expect([...rec.keys()]).toEqual([offeringPickKey(ai)]);
   });
 });

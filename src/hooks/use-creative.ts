@@ -1,6 +1,6 @@
 "use client";
 
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useParams, useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { apiErrorMessage } from "@/lib/api/errors";
@@ -216,4 +216,20 @@ export function useDownloadAsset() {
     onSuccess: ({ blob, name }) => saveBlob(blob, name),
     onError: (e) => toast.error(apiErrorMessage(e, "The file could not be downloaded")),
   });
+}
+
+/**
+ * Catalogue search for each name at once (one query per name, shared with useOfferingSearch's
+ * cache), for names that may sit past the first page of the catalogue.
+ */
+export function useOfferingsNamed(names: string[]) {
+  const results = useQueries({
+    queries: names.map((q) => ({
+      queryKey: ["creative-offerings", q],
+      queryFn: () => creativeApi.offerings(q),
+      staleTime: 60_000,
+      retry: false,
+    })),
+  });
+  return results.flatMap((r) => r.data ?? []);
 }
