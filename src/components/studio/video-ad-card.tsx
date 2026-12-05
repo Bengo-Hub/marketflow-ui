@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Field, GlassPanel, ToneBadge } from "@/components/ui-kit";
 import { DiscardDialog } from "@/components/studio/discard-dialog";
+import { ChangeSceneDialog } from "@/components/studio/change-scene-dialog";
 import { RenderSteps, renderSteps } from "@/components/studio/render-steps";
 import { FacePicker } from "@/components/studio/face-picker";
 import { MusicMoodPicker } from "@/components/studio/music-mood-picker";
@@ -266,6 +267,8 @@ function ScriptReview({ briefId, version }: { briefId: string; version: Creative
   const script: VideoScript = { ...(parts.script ?? { scenes: [] }), scenes, mood };
   const stillFor = (id: string) => parts.storyboard?.stills.find((s) => s.scene_id === id);
   const q = quote.data;
+  const [changing, setChanging] = useState<number | null>(null);
+  const changingScene = changing === null ? undefined : scenes[changing];
 
   return (
     <div className="space-y-4">
@@ -300,14 +303,22 @@ function ScriptReview({ briefId, version }: { briefId: string; version: Creative
           return (
             <li key={s.id || i} className="rounded-xl border p-3">
               <div className="flex flex-col gap-3 sm:flex-row">
-                {still?.url ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={still.url} alt={`Storyboard for scene ${i + 1}`} className={`${shape} ${wide ? "w-40" : "w-24"} shrink-0 rounded-lg object-contain bg-muted`} />
-                ) : (
-                  <div className={`flex ${shape} ${wide ? "w-40" : "w-24"} shrink-0 items-center justify-center rounded-lg bg-muted text-xs text-muted-foreground`}>
-                    {still?.source === "footage" ? "Your clip" : `Scene ${i + 1}`}
-                  </div>
-                )}
+                <div className="flex shrink-0 flex-col gap-1.5">
+                  {still?.url ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={still.url} alt={`Storyboard for scene ${i + 1}`} className={`${shape} ${wide ? "w-40" : "w-24"} shrink-0 rounded-lg object-contain bg-muted`} />
+                  ) : (
+                    <div className={`flex ${shape} ${wide ? "w-40" : "w-24"} shrink-0 items-center justify-center rounded-lg bg-muted text-xs text-muted-foreground`}>
+                      {still?.source === "footage" ? "Your clip" : `Scene ${i + 1}`}
+                    </div>
+                  )}
+                  {/* Change this scene (owner, 2026-12-05): only this scene's picture is drawn again. */}
+                  {parts.storyboard && !dirty && s.shot !== "presenter" && (
+                    <Button size="sm" variant="outline" onClick={() => setChanging(i)}>
+                      <Pencil /> Change this scene
+                    </Button>
+                  )}
+                </div>
                 <div className="min-w-0 flex-1 space-y-2">
                   <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label={`Scene ${i + 1} shot`}>
                     {shots.map((shot) => (
@@ -572,6 +583,18 @@ function ScriptReview({ briefId, version }: { briefId: string; version: Creative
         <Trash2 /> Discard
       </Button>
       <DiscardDialog open={confirmDiscard} onOpenChange={setConfirmDiscard} briefId={briefId} versionId={version.id} what="script" />
+      {changingScene && changing !== null && (
+        <ChangeSceneDialog
+          briefId={briefId}
+          versionId={version.id}
+          sceneId={changingScene.id}
+          sceneNo={changing + 1}
+          visual={changingScene.visual}
+          finished={false}
+          open
+          onOpenChange={(o) => !o && setChanging(null)}
+        />
+      )}
     </div>
   );
 }
@@ -720,6 +743,9 @@ function Finished({
   const restricted = useIsRestricted();
   const ready = version.status === "ready";
   const caption = adWords(version.copy as Record<string, unknown> | undefined);
+  const parts = videoParts(version);
+  const scenes = parts.script?.scenes ?? [];
+  const [changing, setChanging] = useState<number | null>(null);
   return (
     <div className="space-y-3">
       <BrandImagesRequired error={revise.error} />
@@ -738,6 +764,46 @@ function Finished({
         <p className="text-sm text-muted-foreground">The video file is no longer stored.</p>
       )}
       <VoicesUsed version={version} />
+      {!archived && !restricted && scenes.length > 0 && (
+        // Change this scene after the video is made (owner, 2026-12-05): the scene is remade and the
+        // video put together again, every other scene reused.
+        <details className="rounded-xl border p-3">
+          <summary className="cursor-pointer text-sm font-medium">Change one scene</summary>
+          <ol className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {scenes.map((s, i) => {
+              const still = parts.storyboard?.stills.find((st) => st.scene_id === s.id);
+              return (
+                <li key={s.id || i} className="space-y-1">
+                  {still?.url ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={still.url} alt={`Scene ${i + 1}`} className={`${aspectClass(version.format)} w-full rounded-lg bg-muted object-contain`} />
+                  ) : (
+                    <div className={`flex ${aspectClass(version.format)} w-full items-center justify-center rounded-lg bg-muted text-xs text-muted-foreground`}>Scene {i + 1}</div>
+                  )}
+                  <p className="line-clamp-2 text-xs text-muted-foreground">{s.visual || s.caption}</p>
+                  {s.shot !== "presenter" && (
+                    <Button size="sm" variant="outline" className="w-full" onClick={() => setChanging(i)}>
+                      <Pencil /> Change this scene
+                    </Button>
+                  )}
+                </li>
+              );
+            })}
+          </ol>
+        </details>
+      )}
+      {changing !== null && scenes[changing] && (
+        <ChangeSceneDialog
+          briefId={briefId}
+          versionId={version.id}
+          sceneId={scenes[changing].id}
+          sceneNo={changing + 1}
+          visual={scenes[changing].visual}
+          finished
+          open
+          onOpenChange={(o) => !o && setChanging(null)}
+        />
+      )}
       {!archived && (
         <div className="flex flex-wrap gap-2">
           {ready && canApprove && (
@@ -775,7 +841,7 @@ function Finished({
           )}
           {!restricted && (
             <Button variant="outline" disabled={revise.isPending} onClick={() => revise.mutate(version.id)}>
-              <Pencil /> Change a scene
+              <Pencil /> Edit the script
             </Button>
           )}
           {ready && !restricted && (

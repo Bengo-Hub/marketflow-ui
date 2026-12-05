@@ -81,5 +81,17 @@ export const useRenderVideoAd = (briefId: string) =>
   useAction(briefId, videoAdsApi.render, "Video started. A presenter ad takes about 5 to 10 minutes.", "Could not start the video");
 export const useRetryVideoAd = (briefId: string) =>
   useAction(briefId, videoAdsApi.retry, "Trying again. This page updates by itself.", "Could not try again");
+/** The cost of a scene change (nothing is made or charged). */
+export function useSceneChangeQuote() {
+  return useMutation({ mutationFn: (a: Parameters<typeof videoAdsApi.changeScene>[0]) => videoAdsApi.changeScene({ ...a, confirm: false }) });
+}
+/** Makes a scene change the owner saw the cost of. */
+export const useChangeScene = (briefId: string) =>
+  useAction(
+    briefId,
+    (a: Parameters<typeof videoAdsApi.changeScene>[0]) => videoAdsApi.changeScene({ ...a, confirm: true }),
+    "Changing the scene. The new picture is ready in about a minute.",
+    "Could not change the scene",
+  );
 export const useReviseVideoAd =(briefId: string) =>
   useAction(briefId, videoAdsApi.revision, "A copy of the script is ready to change. Unchanged scenes are reused.", "Could not start the change");

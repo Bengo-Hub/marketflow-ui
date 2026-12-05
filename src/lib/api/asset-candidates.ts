@@ -7,7 +7,19 @@ import { apiClient } from "./client";
  * Instagram pictures, then the stored brand pictures.
  */
 
-export type AssetSource = "offering" | "official" | "flp_pool" | "brand_pool" | "offering_page" | "website" | "social" | "brand" | "ai" | "stock" | "upload";
+export type AssetSource =
+  | "offering"
+  | "official"
+  | "flp_pool"
+  | "brand_pool"
+  | "shared_pool"
+  | "offering_page"
+  | "website"
+  | "social"
+  | "brand"
+  | "ai"
+  | "stock"
+  | "upload";
 
 /** A candidate is a picture unless kind says "clip" (a video clip, sent as a video ad's footage). */
 export type AssetKind = "clip";
@@ -101,6 +113,8 @@ export interface AssetCandidates {
   ai_job?: AIPictureJob;
   /** Ready styles from the business's resource pools a video ad may follow (free of the remix count). */
   remixes?: PoolRemix[];
+  /** The platform's shared resources (a phone with M-Pesa open), offered when changing one scene. */
+  shared?: AssetCandidate[];
 }
 
 /** A ready style from a resource pool (marketflow-api creative/resource_pool.go). */
@@ -160,6 +174,7 @@ export const SOURCE_LABELS: Record<AssetSource, string> = {
   official: "Official Forever photo",
   flp_pool: "Forever resource",
   brand_pool: "Your brand resource",
+  shared_pool: "Shared resource",
   offering_page: "Product page",
   website: "Your website",
   social: "Your social pages",
@@ -170,7 +185,7 @@ export const SOURCE_LABELS: Record<AssetSource, string> = {
 };
 
 /** Sources whose tile always says where the picture came from, even when it fits. */
-const LABELLED = new Set<AssetSource>(["ai", "stock", "official", "flp_pool", "brand_pool", "social", "upload"]);
+const LABELLED = new Set<AssetSource>(["ai", "stock", "official", "flp_pool", "brand_pool", "shared_pool", "social", "upload"]);
 
 /**
  * The words on a picture's tile. A picture from the business's own Facebook or Instagram says which

@@ -10,6 +10,35 @@ import type { RemixStyle } from "./marketing-os";
 
 const base = "/api/v1/creative";
 
+/** A scene change rewrites the scene with a model and reads the render quote: allow it a minute. */
+const SCENE_CHANGE_TIMEOUT_MS = 90_000;
+
+/** The owner's change of one scene. */
+export interface SceneChangeInput {
+  /** What the scene should show instead, in the owner's words (up to 400 characters). */
+  change?: string;
+  /** A picture or clip from the picker the scene is made from. */
+  asset_url?: string;
+  asset_kind?: "clip";
+  /** The visual the cost was shown for; sent back with confirm so what is made is what was seen. */
+  visual?: string;
+  confirm?: boolean;
+}
+
+/** What a scene change costs and, once confirmed, the version that changes. */
+export interface SceneChangeResult {
+  stage: "storyboard" | "video";
+  scene_id: string;
+  visual: string;
+  credits: number;
+  /** -1: unlimited or unknown. */
+  balance: number;
+  enough: boolean;
+  /** The provider cost, sent to the platform only. */
+  cost_usd?: number;
+  version?: CreativeVersion;
+}
+
 export type VideoKind = "template" | "presenter" | "presenter_premium";
 export type Shot = "presenter" | "product_clip" | "product_scene" | "b_roll" | "owner_footage" | "end_card";
 export type Delivery = "ad" | "ugc" | "kids" | "story" | "info";
@@ -336,6 +365,15 @@ export const videoAdsApi = {
   /** A failed video ad runs again from the step that failed (script or render), on the same version. */
   retry: (id: string) => apiClient.post<CreativeVersion>(`${base}/versions/${id}/retry`).then((r) => r.data),
   revision: (id: string) => apiClient.post<CreativeVersion>(`${base}/versions/${id}/revision`).then((r) => r.data),
+  /**
+   * Changes one scene (marketflow-api creative/scene_change.go): without confirm, the new visual and
+   * the cost; with confirm, the still is drawn again and, for a finished video, the scene is remade
+   * in a revision that reuses every other scene.
+   */
+  changeScene: ({ id, sceneId, ...body }: { id: string; sceneId: string } & SceneChangeInput) =>
+    apiClient
+      .post<SceneChangeResult>(`${base}/versions/${id}/scenes/${encodeURIComponent(sceneId)}/change`, body, { timeout: SCENE_CHANGE_TIMEOUT_MS })
+      .then((r) => r.data),
   voices: () =>
     aiClient.get<{ voices: Voice[]; deliveries: DeliveryOption[] }>("/api/v1/os/creative/voices").then((r) => r.data),
   /** The size a new video ad gets when the owner leaves it alone (the business's, else the platform's). */
