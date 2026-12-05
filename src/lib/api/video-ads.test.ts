@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isTwoVoice, templateKind, templatesFor, videoLengthSeconds, type AdTemplate } from "./video-ads";
+import { accentsOf, deliveryOptions, isTwoVoice, templateKind, templatesFor, videoLengthSeconds, voicesFor, type AdTemplate, type Voice } from "./video-ads";
 
 describe("video length for the TikTok limit", () => {
   const script = { scenes: [{ id: "a", shot: "b_roll" as const, voiceover: "", caption: "", duration_s: 7.5 }, { id: "b", shot: "end_card" as const, voiceover: "", caption: "", duration_s: 4 }, { id: "c", shot: "b_roll" as const, voiceover: "", caption: "" }] };
@@ -39,5 +39,29 @@ describe("two voices", () => {
     expect(isTwoVoice([line("Hi", "female"), line("Hello", "female")])).toBe(false);
     expect(isTwoVoice([line("Hi", "female"), line("  ", "male")])).toBe(false);
     expect(isTwoVoice([line("Hi"), line("Hello")])).toBe(false);
+  });
+});
+
+describe("voice choices", () => {
+  const voices: Voice[] = [
+    { voice_id: "a", name: "Amani", accent: "Kenyan", gender: "female" },
+    { voice_id: "b", name: "Baraka", accent: "kenyan", gender: "male" },
+    { voice_id: "c", name: "Chidi", accent: "Nigerian", gender: "male" },
+    { voice_id: "d", name: "Dee" },
+  ];
+
+  it("filters by gender and accent, keeping voices that do not say", () => {
+    expect(voicesFor(voices, "male", "").map((v) => v.voice_id)).toEqual(["b", "c", "d"]);
+    expect(voicesFor(voices, "", "kenyan").map((v) => v.voice_id)).toEqual(["a", "b"]);
+    expect(voicesFor(voices, "", "")).toHaveLength(4);
+  });
+
+  it("lists each accent once", () => {
+    expect(accentsOf(voices)).toEqual(["Kenyan", "Nigerian"]);
+  });
+
+  it("takes the deliveries from the API, else the built-in list", () => {
+    expect(deliveryOptions([{ key: "ugc", name: "Casual" }, { key: "opera" as never, name: "Opera" }])).toEqual([{ value: "ugc", label: "Casual" }]);
+    expect(deliveryOptions(undefined).length).toBe(5);
   });
 });

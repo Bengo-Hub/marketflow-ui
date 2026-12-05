@@ -215,6 +215,32 @@ export interface DeliveryOption {
   name: string;
 }
 
+/** The voices that fit the owner's gender and accent choices ("" is any). */
+export function voicesFor(voices: Voice[], gender: string, accent: string): Voice[] {
+  return voices.filter(
+    (v) =>
+      (!gender || !v.gender || v.gender.toLowerCase() === gender) &&
+      (!accent || (v.accent ?? "").toLowerCase().includes(accent.toLowerCase())),
+  );
+}
+
+/** The accents the voice list offers, in the order first seen, without repeats. */
+export function accentsOf(voices: Voice[]): string[] {
+  const seen = new Map<string, string>();
+  for (const v of voices) {
+    const a = (v.accent ?? "").trim();
+    if (a && !seen.has(a.toLowerCase())) seen.set(a.toLowerCase(), a);
+  }
+  return [...seen.values()];
+}
+
+/** The deliveries marketflow-ai offers, else the built-in list. */
+export function deliveryOptions(fromApi: DeliveryOption[] | undefined): { value: Delivery; label: string }[] {
+  const known = new Set(DELIVERIES.map((d) => d.value));
+  const api = (fromApi ?? []).filter((d) => known.has(d.key)).map((d) => ({ value: d.key, label: d.name || d.key }));
+  return api.length > 0 ? api : DELIVERIES;
+}
+
 /**
  * A finished video's length in whole seconds: the player's measured length when it has loaded,
  * else the script's scene lengths added up, else 0 (unknown; the server checks the limit too).

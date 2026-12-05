@@ -23,7 +23,7 @@ import { Input } from "@/components/ui/input";
 import { CapsuleTabs, Field, GlassPanel } from "@/components/ui-kit";
 import { useAdTemplates, useCreateVideoAd, useVoices } from "@/hooks/use-video-ads";
 import { FORMATS, type CreativeBrief, type PosterFormat } from "@/lib/api/creative";
-import { DELIVERIES, VIDEO_KIND_FEATURE, VIDEO_KINDS, templateKind, templatesFor, type Delivery, type VideoKind } from "@/lib/api/video-ads";
+import { VIDEO_KIND_FEATURE, VIDEO_KINDS, accentsOf, deliveryOptions, templateKind, templatesFor, voicesFor, type Delivery, type VideoKind } from "@/lib/api/video-ads";
 import { showNewDraft } from "@/lib/studio/show-new-draft";
 
 const LENGTHS = [15, 30, 45, 60] as const;
@@ -57,6 +57,9 @@ export function VideoAdForm({ brief }: { brief: CreativeBrief }) {
   const [language, setLanguage] = useState<"en" | "sw" | "mix">(prefill.language ?? (brief.language === "sw" || brief.language === "mix" ? brief.language : "en"));
   const [delivery, setDelivery] = useState<Delivery>(prefill.delivery ?? "ad");
   const [voice, setVoice] = useState("");
+  const [voiceGender, setVoiceGender] = useState<"" | "female" | "male">("");
+  const [voiceAccent, setVoiceAccent] = useState("");
+  const [cta, setCta] = useState("");
   const [actor, setActor] = useState(prefill.actor ?? "");
   const [face, setFace] = useState("");
   const [uploadedClips, setUploadedClips] = useState<string[]>([]);
@@ -99,6 +102,9 @@ export function VideoAdForm({ brief }: { brief: CreativeBrief }) {
             language,
             delivery,
             voice: voice || undefined,
+            voice_gender: !voice && voiceGender ? voiceGender : undefined,
+            voice_accent: !voice && voiceAccent ? voiceAccent : undefined,
+            cta: cta.trim() || undefined,
             actor_prompt: presenter && actor.trim() ? actor.trim() : undefined,
             face_id: presenter && face ? face : undefined,
             photo_urls: photoList,
@@ -139,7 +145,7 @@ export function VideoAdForm({ brief }: { brief: CreativeBrief }) {
           <CapsuleTabs label="Language" options={[{ value: "en" as const, label: "English" }, { value: "sw" as const, label: "Swahili" }, { value: "mix" as const, label: "English + Swahili" }]} value={language} onChange={setLanguage} />
         </Field>
         <Field label="Delivery" hint="How the voice reads: an advert, casual, for kids, a story or an explainer.">
-          <CapsuleTabs label="Delivery" options={DELIVERIES} value={delivery} onChange={setDelivery} />
+          <CapsuleTabs label="Delivery" options={deliveryOptions(voices.data?.deliveries)} value={delivery} onChange={setDelivery} />
         </Field>
         <Field
           label="Approach"
@@ -159,11 +165,35 @@ export function VideoAdForm({ brief }: { brief: CreativeBrief }) {
         </Field>
         <TacticsRemixFields value={moves} onChange={setMoves} />
         <PoolStylePicker styles={pictures.list.data?.remixes ?? []} value={styleId} onChange={setPoolStyle} disabled={!!moves.remix} />
+        <Field label="Voice gender" hint="Used when you leave the voice on Best for the delivery.">
+          <CapsuleTabs
+            label="Voice gender"
+            options={[{ value: "" as const, label: "Any" }, { value: "female" as const, label: "Woman" }, { value: "male" as const, label: "Man" }]}
+            value={voiceGender}
+            onChange={(g) => {
+              setVoiceGender(g);
+              setVoice("");
+            }}
+          />
+        </Field>
+        {accentsOf(voices.data?.voices ?? []).length > 0 && (
+          <Field label="Accent" hint="Used when you leave the voice on Best for the delivery.">
+            <SearchableCombobox
+              options={[{ value: "", label: "Any accent" }, ...accentsOf(voices.data?.voices ?? []).map((a) => ({ value: a, label: a }))]}
+              value={voiceAccent}
+              onChange={(a: string) => {
+                setVoiceAccent(a);
+                setVoice("");
+              }}
+              placeholder="Any accent"
+            />
+          </Field>
+        )}
         <Field label="Voice" hint="Leave empty to pick the best voice for the delivery.">
           <SearchableCombobox
             options={[
               { value: "", label: "Best for the delivery" },
-              ...(voices.data?.voices ?? []).map((v) => ({ value: v.voice_id, label: [v.name, v.accent].filter(Boolean).join(", ") })),
+              ...voicesFor(voices.data?.voices ?? [], voiceGender, voiceAccent).map((v) => ({ value: v.voice_id, label: [v.name, v.accent].filter(Boolean).join(", ") })),
             ]}
             value={voice}
             onChange={(v: string) => setVoice(v)}
@@ -176,6 +206,9 @@ export function VideoAdForm({ brief }: { brief: CreativeBrief }) {
           </Field>
         )}
         {presenter && <FacePicker value={face} onChange={setFace} />}
+        <Field label="Button words" htmlFor="va-cta" hint="What the end card asks people to do, for example Order on WhatsApp. Leave empty to use your offering's.">
+          <Input id="va-cta" value={cta} maxLength={40} placeholder="Order on WhatsApp" onChange={(e) => setCta(e.target.value)} />
+        </Field>
         <AssetPicker briefId={brief.id} state={pictures} label="Your pictures" kind="video" />
         {!presenter && (
           <Field

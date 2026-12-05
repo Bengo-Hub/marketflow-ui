@@ -17,7 +17,7 @@ import { CapsuleTabs, Field } from "@/components/ui-kit";
 import { useOfferingSearch } from "@/hooks/use-creative";
 import { apiErrorMessage } from "@/lib/api/errors";
 import { MAX_AUDIENCES, studioExtrasApi } from "@/lib/api/studio-extras";
-import { TeaserSeriesFields, emptyTeaser, teaserInput, type TeaserDraft } from "@/components/studio/teaser-series-fields";
+import { TeaserSeriesFields, emptyTeaser, teaserInput, waitlistOk, type TeaserDraft } from "@/components/studio/teaser-series-fields";
 import { FeatureLock, useFeature } from "@bengo-hub/shared-ui-lib/subscription";
 import { FEATURE_TEASER_SERIES } from "@/components/studio/tactics-remix-fields";
 import { creativeApi, OBJECTIVES, type Objective, type Offering } from "@/lib/api/creative";
@@ -181,7 +181,7 @@ export function NewAdForm({ onDone }: { onDone: (briefId?: string) => void }) {
 
   const allAudiences = typedAudience.trim() && !audiences.includes(typedAudience.trim()) ? [...audiences, typedAudience.trim()].slice(0, MAX_AUDIENCES) : audiences;
   const titleOk = title.trim().length > 0 && title.trim().length <= (kind === "teaser" ? 120 : 160);
-  const valid = titleOk && (kind === "single" || !!offering);
+  const valid = titleOk && (kind === "single" || (!!offering && waitlistOk(series.waitlist)));
   const pending = single.isPending || teaser.isPending;
   const submit = () => {
     if (kind === "teaser") {
@@ -371,9 +371,9 @@ export function NewAdForm({ onDone }: { onDone: (briefId?: string) => void }) {
             />
           </div>
         </Field>
-        <Field label="Poster language">
+        <Field label="Language">
           <CapsuleTabs
-            label="Poster language"
+            label="Language"
             value={language}
             onChange={setLanguage}
             options={[

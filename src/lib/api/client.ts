@@ -4,6 +4,7 @@ import type { RefreshOutcome } from "@bengo-hub/shared-ui-lib/auth";
 import { isCookieSessionEnabled } from "@/lib/auth/session-mode";
 import { creditsExhaustedMessage, isCreditsExhausted, reportCreditsExhausted } from "./credits-exhausted";
 import { AI_API_URL, API_URL } from "@/lib/urls";
+import { viewTenantId } from "@/lib/tenant-view";
 
 // Service addresses live in lib/urls.ts; re-exported for existing imports.
 export { AI_API_URL, API_URL };
@@ -79,6 +80,11 @@ export function tenantHeaders(): Record<string, string> {
   if (tenantId && !isPlatformOwner && (!urlSlug || urlSlug === storedSlug)) {
     // Regular tenant user: include UUID too (matches storage).
     out["X-Tenant-ID"] = tenantId;
+  } else if (isPlatformOwner) {
+    // The platform owner viewing a tenant picked in the top nav (tenant-view.ts): services that
+    // need the id, such as billing in subscriptions-api, get that tenant's.
+    const viewed = viewTenantId(urlSlug);
+    if (viewed) out["X-Tenant-ID"] = viewed;
   }
 
   // Attach outlet ID if set (for outlet-scoped requests)

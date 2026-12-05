@@ -28,6 +28,9 @@ export const emptyTeaser = (): TeaserDraft => ({
   parts: 4, start: tomorrowAt6pm(), intervalDays: 2, launch: "", tagline: "", cta: "", waitlist: "", teaser: "Something is coming", clues: [],
 });
 
+/** A waitlist link is optional; when given it must be an https link (the series is refused otherwise). */
+export const waitlistOk = (link: string) => link.trim() === "" || link.trim().startsWith("https://");
+
 /** The request body for the series. */
 export function teaserInput(d: TeaserDraft, base: Pick<TeaserSeriesInput, "title" | "offering" | "audiences" | "language">): TeaserSeriesInput {
   const start = new Date(d.start);
@@ -48,7 +51,7 @@ export function teaserInput(d: TeaserDraft, base: Pick<TeaserSeriesInput, "title
 export function TeaserSeriesFields({ value, onChange }: { value: TeaserDraft; onChange: (v: TeaserDraft) => void }) {
   const set = (patch: Partial<TeaserDraft>) => onChange({ ...value, ...patch });
   const defaults = defaultClues(value.parts);
-  const waitlistBad = value.waitlist.trim() !== "" && !value.waitlist.trim().startsWith("https://");
+  const waitlistBad = !waitlistOk(value.waitlist);
   return (
     <div className="space-y-4 rounded-xl border border-border p-3">
       <Field label="How many ads" hint="The clues come first; the last ad is the reveal.">

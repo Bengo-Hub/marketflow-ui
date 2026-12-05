@@ -6,6 +6,7 @@ import { useParams, useRouter, usePathname } from "next/navigation";
 import { apiClient } from "@/lib/api/client";
 import { useAuthStore } from "@/store/auth-store";
 import { ChevronsUpDown, Shield, Search, X } from "lucide-react";
+import { rememberViewTenant, tenantPathFor } from "@/lib/tenant-view";
 
 // Shape returned by GET /api/v1/admin/tenants
 type AdminTenant = {
@@ -17,14 +18,11 @@ type AdminTenant = {
 };
 
 /**
- * TenantSwitcher: the cross-tenant drill-in selector. Per the "Dedicated Platform
- * section" model (see plan: platform-owner-self-tenant-separation), the cross-tenant
- * drill-in is confined to the platform area, so this selector renders for platform
- * owners ONLY while on `/platform/*` routes. From there they jump into any tenant's
- * dashboard; the picked slug becomes part of the URL so every subsequent API call
- * already sends X-Tenant-Slug via the axios interceptor. On the owner's own business
- * pages (`/{ownSlug}/*`) the selector is hidden — they return to the platform console
- * via the sidebar's owner-only Platform section.
+ * TenantSwitcher: the platform owner's tenant picker, on every page (owner, 2026-12-05).
+ * Picking a tenant opens the same page for that tenant, so every tenant page is seen as
+ * that tenant: the slug is in the URL (X-Tenant-Slug) and the picked tenant's id goes to
+ * services that need it, such as billing (tenant-view.ts). Platform pages (`/platform/*`)
+ * send no tenant headers, so they keep the platform owner's own data whatever is picked.
  *
  * Intentionally does NOT use the base-ui DropdownMenu primitives — that
  * component doesn't play well with arbitrary children (nested inputs,
@@ -96,16 +94,24 @@ export function TenantSwitcher() {
     };
   }, [open]);
 
-  // Cross-tenant drill-in is confined to the platform area: only render the
-  // selector for platform owners while on /platform routes.
-  if (!isPO || !onPlatformRoute) return null;
+  // The tenant being viewed, so services that need its id get it (tenant-view.ts), also when the
+  // page was opened from a link rather than picked here.
+  const viewing = !onPlatformRoute ? data?.find((t) => t.slug === currentSlug) : undefined;
+  useEffect(() => {
+    if (viewing) rememberViewTenant({ slug: viewing.slug, id: viewing.id });
+  }, [viewing]);
 
-  const buttonLabel = "Platform console";
+  // The platform owner picks a tenant from every page (owner, 2026-12-05); platform pages keep
+  // the platform owner's own data whatever is picked.
+  if (!isPO) return null;
 
-  function pick(slug: string) {
+  const buttonLabel = onPlatformRoute ? "Platform console" : viewing ? `Viewing ${viewing.name}` : `/${currentSlug ?? ""}`;
+
+  function pick(t: AdminTenant) {
     setOpen(false);
     setQuery("");
-    router.push(`/${slug}/dashboard`);
+    rememberViewTenant({ slug: t.slug, id: t.id });
+    router.push(tenantPathFor(pathname ?? "", t.slug));
   }
 
   return (
@@ -132,7 +138,7 @@ export function TenantSwitcher() {
           <div className="flex items-center justify-between border-b px-3 py-2">
             <div className="text-xs">
               <div className="text-muted-foreground">Current</div>
-              <div className="font-medium">Platform console</div>
+              <div className="font-medium">{buttonLabel}</div>
             </div>
           </div>
 
@@ -175,7 +181,7 @@ export function TenantSwitcher() {
                 <button
                   key={t.id}
                   type="button"
-                  onClick={() => pick(t.slug)}
+                  onClick={() => pick(t)}
                   className={`flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm hover:bg-accent ${
                     t.slug === currentSlug ? "bg-accent/60" : ""
                   }`}

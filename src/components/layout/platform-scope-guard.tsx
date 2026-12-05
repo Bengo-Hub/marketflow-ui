@@ -17,8 +17,8 @@ import { usePathname } from "next/navigation";
  * usable URL slug is present. This effect re-pins that storage fallback to the owner's
  * OWN tenant whenever the route is NOT under `/platform`, so a drill-in selection can
  * never leak a foreign slug into the owner's own business pages via the storage
- * fallback. The TenantSwitcher (the selector) is itself confined to /platform in the
- * header.
+ * fallback. The TenantSwitcher shows on every page for the platform owner; the tenant it
+ * picked is carried by the URL slug (and tenant-view.ts for the id), not by this storage.
  */
 export function PlatformScopeGuard() {
   const pathname = usePathname() || "";

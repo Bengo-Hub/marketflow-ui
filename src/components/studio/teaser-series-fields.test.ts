@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { emptyTeaser, teaserInput } from "./teaser-series-fields";
+import { emptyTeaser, teaserInput, waitlistOk } from "./teaser-series-fields";
 import { defaultClues } from "@/lib/api/studio-extras";
 
 describe("teaser series", () => {
@@ -21,5 +21,14 @@ describe("teaser series", () => {
     expect(body.clues).toEqual(["A wrapped basket", "", ""]);
     expect(body.audiences).toEqual(["Brides", "Couples"]);
     expect(body.start_at).toMatch(/T/);
+  });
+});
+
+describe("waitlist link", () => {
+  it("is optional, and an https link when given", () => {
+    expect(waitlistOk("")).toBe(true);
+    expect(waitlistOk("https://example.com/join")).toBe(true);
+    expect(waitlistOk("http://example.com")).toBe(false);
+    expect(waitlistOk("example.com")).toBe(false);
   });
 });

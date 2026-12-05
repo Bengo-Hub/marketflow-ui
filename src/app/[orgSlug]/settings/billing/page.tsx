@@ -258,9 +258,13 @@ export default function BillingPage() {
     }
   };
 
+  // The platform owner viewing another business (picked in the top nav) sees that business's plan,
+  // usage and credits (owner, 2026-12-05); the exemption below is the signed-in account's own.
+  const viewingOther = !!user?.isPlatformOwner && !!user.tenantSlug && orgSlug !== user.tenantSlug;
+
   // The platform owner and sub_exempt tenants are never billed (auth-client IsGatingExempt): every
   // feature is on, with no trial, plan or credit prompts.
-  if (user?.isPlatformOwner || isSubscriptionExempt) {
+  if (!viewingOther && (user?.isPlatformOwner || isSubscriptionExempt)) {
     return (
       <div className="space-y-6">
         <PageHeader icon={<CreditCard />} title="Billing" description="Plan, usage and credits for this business." />
@@ -302,6 +306,12 @@ export default function BillingPage() {
       )}
 
       <PageHeader icon={<CreditCard />} title="Billing" description="Your plan, what you have used this period, and prepaid credits." />
+      {viewingOther && (
+        <p className="rounded-md border border-primary/30 bg-primary/5 px-3 py-2 text-sm">
+          You are viewing /{orgSlug} as the platform owner. These are that business&apos;s plan, usage and credits; your own
+          platform billing is in <Link href="/platform/billing" className="font-medium text-primary hover:underline">platform billing</Link>.
+        </p>
+      )}
 
       <div className="grid gap-4 md:grid-cols-2">
         <UsageCard />

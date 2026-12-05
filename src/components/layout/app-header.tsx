@@ -175,7 +175,7 @@ export function AppHeader() {
       <div className="glass-strong flex h-14 items-center gap-2 rounded-2xl px-2 sm:gap-3 sm:px-3">
         <AppSidebarMenuButton open={mobileOpen} onOpenChange={setMobileOpen} controls={SIDEBAR_ID} />
 
-        {/* Cross-tenant selector, confined to /platform routes (self-gated). */}
+        {/* Tenant picker for the platform owner on every page (self-gated). */}
         {user?.isPlatformOwner && <TenantSwitcher />}
 
         {user?.isPlatformOwner && !onPlatformRoute && (
