@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import type { ReactNode } from "react";
-import { Coins, Sparkles } from "lucide-react";
+import { ArrowUpCircle, Coins } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { useCredits, useTenantSubscription, useUsage } from "@/hooks/use-billing";
 import type { CreditSnapshot, UsageMetric } from "@/lib/api/billing";
@@ -121,7 +121,7 @@ export function CreditsSummaryCard({ state, workspace }: { state: CreditsState |
           <Coins aria-hidden /> Add credits
         </a>
         <a href={billingHref()} className={cn(buttonVariants({ size: "sm", variant: "outline" }), "w-full")}>
-          <Sparkles aria-hidden /> Upgrade
+          <ArrowUpCircle aria-hidden /> Upgrade
         </a>
       </div>
     </div>
