@@ -18,9 +18,9 @@ export function useAdTemplates() {
 }
 
 /** The business's default video size, so the form shows what is made when left alone. */
-export function useVideoDefaults() {
+export function useVideoDefaults(objective?: string) {
   const { orgSlug } = useParams<{ orgSlug: string }>();
-  return useQuery({ queryKey: ["creative-video-defaults", orgSlug], queryFn: videoAdsApi.videoDefaults, staleTime: 15 * 60_000, retry: 1 });
+  return useQuery({ queryKey: ["creative-video-defaults", orgSlug, objective ?? ""], queryFn: () => videoAdsApi.videoDefaults(objective), staleTime: 15 * 60_000, retry: 1 });
 }
 
 /** The live price of rendering a script now (the scene cache counted) and the balance. */

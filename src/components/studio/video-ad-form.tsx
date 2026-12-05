@@ -38,7 +38,8 @@ export function VideoAdForm({ brief }: { brief: CreativeBrief }) {
   const create = useCreateVideoAd(brief.id);
   const voices = useVoices();
   const adTemplates = useAdTemplates();
-  const [moves, setMoves] = useState<TacticsRemixValue>({ tactics: [] });
+  // null until the owner changes them: then the business's defaults apply (GET /creative/video-defaults).
+  const [movesSet, setMoves] = useState<TacticsRemixValue | null>(null);
   // Pictures are gathered and the best few ticked for the owner (asset-picker.tsx): no links to paste.
   const pictures = useAssetPicker(brief.id, MAX_PHOTOS, MAX_CLIPS);
   // A ready style from the resource pool, prelinked when one was made for this product (null: not changed yet).
@@ -54,13 +55,17 @@ export function VideoAdForm({ brief }: { brief: CreativeBrief }) {
   const [format, setFormat] = useState<PosterFormat>(prefill.format ?? "1080x1920");
   const [formatChosen, setFormatChosen] = useState(!!prefill.format);
   // Left alone, the size is the business's default (GET /creative/video-defaults), so what is shown is what is made.
-  const videoDefaults = useVideoDefaults();
+  const videoDefaults = useVideoDefaults(brief.objective);
   const [seconds, setSeconds] = useState<number>(prefill.seconds ?? 30);
   const [language, setLanguage] = useState<"en" | "sw" | "mix">(prefill.language ?? (brief.language === "sw" || brief.language === "mix" ? brief.language : "en"));
   const [delivery, setDelivery] = useState<Delivery>(prefill.delivery ?? "ad");
   const [voice, setVoice] = useState("");
   const [voiceGender, setVoiceGender] = useState<"" | "female" | "male">("");
-  const [voiceAccent, setVoiceAccent] = useState("");
+  const [accentSet, setVoiceAccent] = useState<string | null>(null);
+  // The brand market's accent and honest tactics for the goal, until the owner changes them.
+  const voiceAccent = accentSet ?? videoDefaults.data?.voice_accent ?? "";
+  const moves: TacticsRemixValue = movesSet ?? { tactics: videoDefaults.data?.tactics ?? [] };
+  const accents = [...(voiceAccent ? [voiceAccent] : []), ...accentsOf(voices.data?.voices ?? []).filter((a) => a.toLowerCase() !== voiceAccent.toLowerCase())];
   const [cta, setCta] = useState("");
   const [actor, setActor] = useState(prefill.actor ?? "");
   const [face, setFace] = useState("");
@@ -178,10 +183,10 @@ export function VideoAdForm({ brief }: { brief: CreativeBrief }) {
             }}
           />
         </Field>
-        {accentsOf(voices.data?.voices ?? []).length > 0 && (
+        {accents.length > 0 && (
           <Field label="Accent" hint="Used when you leave the voice on Best for the delivery.">
             <SearchableCombobox
-              options={[{ value: "", label: "Any accent" }, ...accentsOf(voices.data?.voices ?? []).map((a) => ({ value: a, label: a }))]}
+              options={[{ value: "", label: "Any accent" }, ...accents.map((a) => ({ value: a, label: a }))]}
               value={voiceAccent}
               onChange={(a: string) => {
                 setVoiceAccent(a);
