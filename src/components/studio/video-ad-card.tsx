@@ -45,6 +45,7 @@ import {
   videoLengthSeconds,
   videoParts,
   type EndCard,
+  type HookScore,
   type ScriptScene,
   type Shot,
   type Speaker,
@@ -52,6 +53,7 @@ import {
   type VideoScript,
 } from "@/lib/api/video-ads";
 import { adWords } from "@/lib/studio/post-caption";
+import { openWithHook, opensWith, rankedHooks } from "@/lib/studio/hook-swap";
 import { adLandingUrl } from "@/lib/urls";
 import { useTenantProfile } from "@/hooks/use-tenant-profile";
 import { quoteErrorText } from "@/lib/studio/quote-error";
@@ -162,6 +164,42 @@ function RetryFailed({ briefId, versionId, stage }: { briefId: string; versionId
   );
 }
 
+/** The hook variants with their scores before render; "Use this hook" makes one the opening. */
+function HookScores({ scores, opening, onUse }: { scores: HookScore[]; opening: string; onUse: (hook: string) => void }) {
+  const list = rankedHooks(scores);
+  if (list.length === 0) return null;
+  const guessed = list.some((h) => h.source !== "model");
+  return (
+    <div className="rounded-xl border p-3 text-sm">
+      <p className="mb-1 font-medium">Hooks, best first</p>
+      <p className="mb-2 text-xs text-muted-foreground">
+        Scored on stopping the scroll in 2 seconds, curiosity, clarity and honesty.
+        {guessed ? " The scoring model was busy, so these are quick estimates." : ""}
+      </p>
+      <ul className="space-y-2">
+        {list.map((h, i) => {
+          const current = opensWith(opening, h.hook);
+          return (
+            <li key={i} className="flex flex-wrap items-center gap-2">
+              <ToneBadge tone={h.honesty < 0.5 ? "danger" : "neutral"}>{Math.round(h.score * 100)}</ToneBadge>
+              <span className="min-w-0 flex-1">{h.hook}</span>
+              {current ? (
+                <span className="flex items-center gap-1 text-xs text-muted-foreground">
+                  <Check className="size-3.5" aria-hidden /> Opening
+                </span>
+              ) : (
+                <Button type="button" size="sm" variant="outline" onClick={() => onUse(h.hook)}>
+                  Use this hook
+                </Button>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
 function Progress({ stage }: { stage: string }) {
   const text =
     stage === "render"
@@ -246,6 +284,13 @@ function ScriptReview({ briefId, version }: { briefId: string; version: Creative
             ))}
           </ul>
         </div>
+      )}
+      {parts.hookScores.length > 0 && scenes.length > 0 && (
+        <HookScores
+          scores={parts.hookScores}
+          opening={scenes[0].voiceover}
+          onUse={(hook) => change(0, { voiceover: openWithHook(scenes[0].voiceover, hook) })}
+        />
       )}
 
       <ol className="space-y-3">

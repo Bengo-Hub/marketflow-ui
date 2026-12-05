@@ -142,6 +142,20 @@ export interface Storyboard {
   approved_at?: string;
 }
 
+/** One hook variant's score before render (marketflow-ai hook_score.go): each part 0 to 1. */
+export interface HookScore {
+  hook: string;
+  stop: number;
+  curiosity: number;
+  clarity: number;
+  honesty: number;
+  score: number;
+  /** "model" or "heuristic" (the fallback when the model was down). */
+  source: string;
+  /** The hook the first scene opens on. */
+  chosen?: boolean;
+}
+
 export interface Finding {
   quote?: string;
   issue: string;
@@ -270,6 +284,7 @@ export function videoParts(v: CreativeVersion) {
     storyboard?: Storyboard;
     storyboard_error?: string;
     findings?: Finding[];
+    hook_scores?: HookScore[];
     scene_cache?: unknown[];
     photo_urls?: string[];
     delivery?: Delivery;
@@ -285,6 +300,7 @@ export function videoParts(v: CreativeVersion) {
     storyboard: meta.storyboard,
     storyboardError: meta.storyboard_error,
     findings: meta.findings ?? [],
+    hookScores: meta.hook_scores ?? [],
     photos: meta.photo_urls ?? [],
     delivery: meta.delivery ?? "ad",
     voicesUsed: meta.voices_used ?? {},
