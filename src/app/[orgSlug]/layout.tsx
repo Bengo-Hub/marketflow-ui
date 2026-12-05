@@ -8,6 +8,7 @@ import { useAuthStore } from "@/store/auth-store";
 import { SidebarStateProvider } from "@/components/layout/sidebar-state";
 import { AppSidebar } from "@/components/layout/app-sidebar";
 import { AppHeader } from "@/components/layout/app-header";
+import { CreditsNotice } from "@/components/billing/credits-ring";
 import { SubscriptionBanner } from "@/components/subscription/subscription-banner";
 import { VerifyEmailPrompt } from "@/components/auth/VerifyEmailPrompt";
 import { SubscriptionEntitlementsProvider } from "@/components/subscription/subscription-entitlements-provider";
@@ -79,6 +80,8 @@ export default function OrgLayout({ children }: { children: React.ReactNode }) {
               id="main"
               className="mx-auto w-full max-w-7xl flex-1 px-4 pb-[calc(6rem+env(safe-area-inset-bottom))] pt-5 sm:px-6 lg:px-8 lg:pb-12"
             >
+              {/* Low or no AI credits: one notice on every business page, with the next step. */}
+              <CreditsNotice className="mb-4" />
               <RolePageGuard>{children}</RolePageGuard>
             </main>
           </div>

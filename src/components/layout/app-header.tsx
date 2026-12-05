@@ -13,7 +13,7 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { LogOut, User, Globe, Bell, ExternalLink, Settings, Shield, CalendarClock, ListTodo, Lightbulb, Unplug, X } from "lucide-react";
 import { reconnectLabel } from "@/lib/api/integrations";
 import { TenantSwitcher } from "@/components/layout/tenant-switcher";
-import { CreditsRing } from "@/components/billing/credits-ring";
+import { AvatarCreditsRing, CreditsSummaryCard, creditsLabel, useCreditsState } from "@/components/billing/credits-ring";
 import { OutletFilter } from "@/components/layout/outlet-filter";
 import { useAttention, useDismissSuggestion } from "@/hooks/use-attention";
 import { useIsRestricted } from "@/hooks/use-access";
@@ -149,6 +149,9 @@ export function AppHeader() {
   const { orgSlug } = useParams<{ orgSlug: string }>();
   const { mobileOpen, setMobileOpen } = useSidebarState();
   const onPlatformRoute = pathname?.startsWith("/platform") ?? false;
+  // The AI credits ring and card are about one business; platform pages have none.
+  const creditsState = useCreditsState();
+  const credits = onPlatformRoute ? null : creditsState;
 
   const initials = user?.fullName
     ? user.fullName.split(" ").map((n: string) => n[0]).join("").toUpperCase().slice(0, 2)
@@ -208,18 +211,18 @@ export function AppHeader() {
 
         {!onPlatformRoute && <AttentionBell orgSlug={orgSlug} />}
 
-        {!onPlatformRoute && <CreditsRing />}
-
         <AppSwitcherTrigger services={services} />
 
         <DropdownMenu>
           <DropdownMenuTrigger
-            aria-label="Account menu"
+            aria-label={credits ? `Account menu, ${creditsLabel(credits)}` : "Account menu"}
             className="relative inline-flex h-10 w-10 items-center justify-center rounded-full outline-none"
           >
-            <Avatar className="h-9 w-9">
-              <AvatarFallback className="bg-primary/12 font-semibold text-primary">{initials}</AvatarFallback>
-            </Avatar>
+            <AvatarCreditsRing state={credits}>
+              <Avatar className={credits ? "h-8 w-8" : "h-9 w-9"}>
+                <AvatarFallback className="bg-primary/12 font-semibold text-primary">{initials}</AvatarFallback>
+              </Avatar>
+            </AvatarCreditsRing>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-80 max-h-[70vh] overflow-y-auto">
             <div className="flex flex-col gap-0.5 p-2">
@@ -227,6 +230,8 @@ export function AppHeader() {
               <p className="text-xs text-muted-foreground">{user?.email}</p>
               {user?.isPlatformOwner && <p className="mt-1 text-xs font-medium text-primary">Platform owner</p>}
             </div>
+            {/* The business's AI credits (owner, 2026-12-05); none for the platform tenant, exempt or unlimited. */}
+            <CreditsSummaryCard state={credits} workspace={tenantSlug} />
             <DropdownMenuSeparator />
             {orgSlug && (
               <>
