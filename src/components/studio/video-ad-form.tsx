@@ -206,6 +206,13 @@ export function VideoAdForm({ brief }: { brief: CreativeBrief }) {
             onChange={(v: string) => setVoice(v)}
             placeholder={voices.isLoading ? "Loading voices..." : "Best for the delivery"}
           />
+          {(() => {
+            // Hear the chosen voice before making the ad: the provider's own free sample.
+            const sample = voices.data?.voices.find((v) => v.voice_id === voice)?.preview_url;
+            return sample ? (
+              <audio className="mt-2 h-9 w-full" controls preload="none" src={sample} aria-label="Sample of the chosen voice" />
+            ) : null;
+          })()}
         </Field>
         {presenter && (
           <Field label="Presenter" htmlFor="va-actor" hint="Who talks to camera. The same person appears in every presenter scene of this ad.">

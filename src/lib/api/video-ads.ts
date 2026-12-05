@@ -216,6 +216,8 @@ export interface Voice {
   accent?: string;
   gender?: string;
   in_collection?: boolean;
+  /** The provider's own free sample of the voice. */
+  preview_url?: string;
 }
 
 export interface DeliveryOption {
