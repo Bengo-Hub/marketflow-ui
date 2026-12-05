@@ -854,7 +854,41 @@ export const tenantIntegrations: {
 // (internal/app/media.go). Routes and prices: marketflow docs,
 // integrations/video-generation-providers.md (confirmed 2026-10-24).
 
+// Free stock photos (owner, 2026-12-05): searched before any picture is made with AI. Saved keys win
+// over the PEXELS_API_KEY and UNSPLASH_ACCESS_KEY env values (marketflow-api stock_keys.go).
+const FREE_STOCK = { label: "Free stock photos", after: "media" };
+
+const stockProviders: ProviderDef[] = [
+  {
+    id: "pexels",
+    type: "stock",
+    name: "Pexels",
+    description: "Free stock photos, searched first for a picture that fits the ad before any is made with AI. Free key, 200 searches an hour.",
+    scope: "platform",
+    logoSlug: "pexels",
+    logoColor: "05A081",
+    brandColor: "#05A081",
+    docsUrl: "https://www.pexels.com/api/new/",
+    section: FREE_STOCK,
+    fields: [{ key: "api_key", label: "API key", type: "password", secret: true, required: true, help: "From pexels.com/api after signing in: copy Your API Key." }],
+  },
+  {
+    id: "unsplash",
+    type: "stock",
+    name: "Unsplash",
+    description: "Free stock photos, asked after Pexels. A new app has 50 searches an hour until Unsplash approves it for production.",
+    scope: "platform",
+    logoSlug: "unsplash",
+    logoColor: "000000",
+    brandColor: "#000000",
+    docsUrl: "https://unsplash.com/oauth/applications",
+    section: FREE_STOCK,
+    fields: [{ key: "api_key", label: "Access key", type: "password", secret: true, required: true, help: "Create an application at unsplash.com/oauth/applications and copy its Access Key." }],
+  },
+];
+
 const mediaProviders: ProviderDef[] = [
+  ...stockProviders,
   {
     id: "routing",
     type: "media",
