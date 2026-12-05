@@ -8,7 +8,8 @@ import { useCreateBrief } from "@/hooks/use-creative";
 import { posterSeed } from "@/lib/studio/poster-seed";
 import { postSeed, posterSeedFromPost, splitNeeds } from "@/lib/studio/post-seed";
 import { studioHref } from "@/lib/studio/handoff";
-import { blockedAction } from "@/lib/studio/blocked-action";
+import { blockedAction, type Blocked } from "@/lib/studio/blocked-action";
+import { AddCreditsButton } from "@/components/billing/add-credits";
 import { isCreditsExhausted } from "@/lib/api/credits-exhausted";
 import { SafeMarkdown } from "@/components/safe-markdown";
 import { ReviewNotes } from "@/components/review-notes";
@@ -432,13 +433,20 @@ function ReadableValue({ value, depth = 0 }: { value: unknown; depth?: number })
 }
 
 /** An action that cannot run here: shown dimmed, with the reason and a link to the fix. */
-function BlockedAction({ label, why, fix }: { label: string; why: string; fix?: { href: string; label: string } }) {
+function BlockedAction({ label, why, fix }: { label: string; why: string; fix?: Blocked["fix"] }) {
   return (
     <span className="inline-flex max-w-xs flex-col gap-0.5 rounded-lg border border-dashed px-3 py-1.5 text-sm">
       <span className="font-medium text-muted-foreground">{label}</span>
       <span className="text-xs text-muted-foreground">
         {why}
-        {fix && (
+        {fix?.addCredits ? (
+          <>
+            {" "}
+            <AddCreditsButton service="ai_credits" variant="link" className="h-auto p-0 text-xs">
+              {fix.label}
+            </AddCreditsButton>
+          </>
+        ) : fix && (
           <>
             {" "}
             <Link href={fix.href} className="font-medium text-primary hover:underline">

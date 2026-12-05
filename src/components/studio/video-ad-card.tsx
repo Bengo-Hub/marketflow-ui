@@ -3,10 +3,10 @@
 import { DeleteVersionButton, RestoreVersionButton } from "@/components/studio/delete-version-button";
 import { useState } from "react";
 import { ArrowDown, ArrowUp, Check, Plus, Clapperboard, Coins, Film, LoaderCircle, Pencil, Play, RefreshCw, Rocket, RotateCcw, Send, Share2, Trash2, TriangleAlert } from "lucide-react";
-import { BUY_AI_CREDITS_URL, BuyCreditsBadge } from "@/components/billing/buy-credits-badge";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { BuyCreditsBadge } from "@/components/billing/buy-credits-badge";
+import { AddCreditsButton } from "@/components/billing/add-credits";
+import { Button } from "@/components/ui/button";
 import { MAX_SCENES, addScene, canMoveScene, canRemoveScene, moveScene, removeScene } from "@/lib/studio/scene-list";
-import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Field, GlassPanel, ToneBadge } from "@/components/ui-kit";
@@ -554,9 +554,9 @@ function ScriptReview({ briefId, version }: { briefId: string; version: Creative
           )}
           {q && !q.enough ? (
             // Short of credits: the next step is a top-up, never a dead grey button.
-            <a href={BUY_AI_CREDITS_URL} className={cn(buttonVariants(), "w-full sm:w-auto")}>
+            <AddCreditsButton service="ai_credits" size="default" className="w-full sm:w-auto">
               <Coins /> Top up credits to render ({q.shortfall} short)
-            </a>
+            </AddCreditsButton>
           ) : (
             <Button className="w-full sm:w-auto" disabled={render.isPending || !q || !q.plan_approved} onClick={() => render.mutate(version.id)}
               title={q && !q.plan_approved ? "Approve the generation plan above first." : undefined}>

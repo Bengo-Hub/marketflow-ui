@@ -9,7 +9,7 @@ import { useCredits, useTenantSubscription, useUsage } from "@/hooks/use-billing
 import type { CreditSnapshot, UsageMetric } from "@/lib/api/billing";
 import { billingHref } from "@/lib/urls";
 import { cn } from "@/lib/utils";
-import { BUY_AI_CREDITS_URL } from "./buy-credits-badge";
+import { AddCreditsButton } from "./add-credits";
 
 /** Below this share of the period's credits left, the ring and notice turn amber; at none, red. */
 const LOW_SHARE = 0.2;
@@ -117,9 +117,7 @@ export function CreditsSummaryCard({ state, workspace }: { state: CreditsState |
         {sub.data?.plan_name ? `${sub.data.plan_name} plan` : null}
       </p>
       <div className="mt-3 grid grid-cols-2 gap-2">
-        <a href={BUY_AI_CREDITS_URL} className={cn(buttonVariants({ size: "sm" }), "w-full")}>
-          <Coins aria-hidden /> Add credits
-        </a>
+        <AddCreditsButton service="ai_credits" className="w-full" />
         <a href={billingHref()} className={cn(buttonVariants({ size: "sm", variant: "outline" }), "w-full")}>
           <ArrowUpCircle aria-hidden /> Upgrade
         </a>
@@ -153,9 +151,7 @@ export function CreditsNotice({ className }: { className?: string }) {
           : `Only ${state.left.toLocaleString()} AI credits left (${Math.round(state.share * 100)}% of this period). Add credits so your ads keep going.`}
       </span>
       <span className="flex gap-2">
-        <a href={BUY_AI_CREDITS_URL} className={buttonVariants({ size: "sm" })}>
-          Add credits
-        </a>
+        <AddCreditsButton service="ai_credits">Add credits</AddCreditsButton>
         {orgSlug && (
           <Link href={`/${orgSlug}/settings/billing`} className={buttonVariants({ size: "sm", variant: "outline" })}>
             See usage

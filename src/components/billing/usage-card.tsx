@@ -1,10 +1,9 @@
 "use client";
 
-import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { MessageSquare, Zap } from "lucide-react";
-import { buttonVariants } from "@/components/ui/button";
+import { AddCreditsButton } from "./add-credits";
 import { useCredits } from "@/hooks/use-billing";
 import { chatAllowanceLine, referralsApi } from "@/lib/referrals";
 import { cn } from "@/lib/utils";
@@ -50,9 +49,7 @@ export function UsageCard({ className }: { className?: string }) {
             <strong>{!ai ? "..." : ai.unlimited || ai.exempt ? "Unlimited" : (ai.bundle_balance + ai.quota_balance).toLocaleString("en-KE")}</strong>
           </span>
         </div>
-        <Link href={`/${orgSlug}/settings/billing`} className={buttonVariants({ size: "sm", variant: "outline" })}>
-          Buy more
-        </Link>
+        <AddCreditsButton service="ai_credits" variant="outline">Buy more</AddCreditsButton>
       </div>
     </section>
   );

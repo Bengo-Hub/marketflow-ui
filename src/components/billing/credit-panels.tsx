@@ -1,0 +1,256 @@
+"use client";
+
+import { useState } from "react";
+import { ChevronDown, CreditCard, Loader2, MessageCircle, Smartphone, Zap } from "lucide-react";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { ToneBadge } from "@/components/ui-kit";
+import { useCreditHistory } from "@/hooks/use-billing";
+import { creditCards, kes, type CreditService, type CreditSnapshot } from "@/lib/api/billing";
+import { BILLING_URL } from "@/lib/urls";
+import { cn } from "@/lib/utils";
+
+/**
+ * The prepaid credit cards (AI credits, WhatsApp, SMS) with their bundles and prices. The billing
+ * page and the Add credits dialog both show these, so a bundle looks and costs the same wherever
+ * it is bought (owner, 2026-12-05).
+ */
+
+const whenFmt = new Intl.DateTimeFormat("en-KE", { dateStyle: "medium", timeStyle: "short" });
+
+export type CreditGroup = "ai_credits" | "whatsapp" | "sms";
+
+const SERVICE_META: Record<string, { icon: React.ReactNode; blurb: string }> = {
+  ai_credits: { icon: <Zap />, blurb: "Used when the assistant answers, writes posts or makes posters and videos. Bundles never expire." },
+  whatsapp: { icon: <MessageCircle />, blurb: "Follow-up sequences and broadcasts sent on WhatsApp." },
+  sms: { icon: <Smartphone />, blurb: "Follow-up sequences and campaigns sent by SMS." },
+};
+
+const REASON_TEXT: Record<string, string> = {
+  no_subscription: "Subscribe to a plan first, then buy a bundle.",
+  service_not_activated: "Not switched on yet. Your first bundle switches it on.",
+};
+
+const ACTION_LABEL: Record<string, string> = {
+  topup: "Bundle bought",
+  grant: "Added to your account",
+  deduction: "Used",
+  refund: "Returned",
+  adjustment: "Adjustment",
+  overage: "Sent beyond your bundles",
+};
+
+/** Called with the card's snapshot, the bundle code and its price when a bundle is chosen. */
+export type BuyBundle = (snap: CreditSnapshot, code: string, price: number) => void;
+
+function cardClass(focused?: boolean) {
+  return cn("glass flex flex-col rounded-[1.25rem] p-5", focused && "ring-2 ring-primary");
+}
+
+export function CreditPanel({ snap, onBuy, buying, focused, history = true }: {
+  snap: CreditSnapshot;
+  onBuy: BuyBundle;
+  buying: string | null;
+  focused?: boolean;
+  /** The billing page lists recent activity; the dialog leaves it out. */
+  history?: boolean;
+}) {
+  const meta = SERVICE_META[snap.service] ?? { icon: <CreditCard />, blurb: "" };
+  const balance = snap.unlimited ? "Unlimited" : (snap.bundle_balance + snap.quota_balance).toLocaleString();
+  const low = !snap.exempt && !snap.unlimited && snap.bundle_balance + snap.quota_balance <= 0;
+
+  return (
+    <section className={cardClass(focused)}>
+      <div className="flex items-start gap-3">
+        <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary [&>svg]:size-5">{meta.icon}</div>
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="font-display text-base font-semibold">{snap.label}</h2>
+            {snap.exempt ? <ToneBadge tone="info">Included</ToneBadge> : snap.covered ? <ToneBadge tone="success">Active</ToneBadge> : <ToneBadge tone="warning">Not active</ToneBadge>}
+          </div>
+          <p className="mt-0.5 text-sm text-muted-foreground">{meta.blurb}</p>
+        </div>
+      </div>
+
+      {snap.exempt ? (
+        <p className="mt-4 text-sm text-muted-foreground">This account is never billed for {snap.label.toLowerCase()}.</p>
+      ) : (
+        <>
+          <div className="mt-4">
+            <p className={cn("font-display text-3xl font-semibold tabular", low && "text-destructive")}>{balance}</p>
+            <p className="text-xs text-muted-foreground">
+              {snap.quota_balance > 0 ? `${snap.bundle_balance.toLocaleString()} from bundles, ${snap.quota_balance.toLocaleString()} included (plan or trial), used first` : "left to use"}
+            </p>
+          </div>
+          {!snap.covered && snap.reason && <p className="mt-2 text-sm text-warning">{REASON_TEXT[snap.reason] ?? "Not available for this account yet."}</p>}
+          {snap.overage_pending_kes > 0 && (
+            <p className="mt-2 text-sm">
+              {kes(snap.overage_pending_kes)} owed for messages sent beyond your bundles; sending pauses at {kes(snap.overage_cap_kes)}.
+            </p>
+          )}
+          {snap.bundles.length > 0 && (
+            <div className="mt-4 grid grid-cols-2 gap-2">
+              {snap.bundles.map((b) => {
+                const key = `${snap.service}:${b.code}`;
+                return (
+                  <Button
+                    key={b.code}
+                    variant="outline"
+                    className="h-auto flex-col gap-0.5 py-3"
+                    disabled={buying !== null}
+                    aria-label={`Buy ${b.units.toLocaleString()} ${snap.label} for ${kes(b.price_kes)}`}
+                    onClick={() => onBuy(snap, b.code, b.price_kes)}
+                  >
+                    {buying === key ? <Loader2 className="animate-spin" /> : (
+                      <>
+                        <span className="font-display text-base font-semibold tabular">{b.units.toLocaleString()}</span>
+                        <span className="text-xs text-muted-foreground tabular">{kes(b.price_kes)}</span>
+                      </>
+                    )}
+                  </Button>
+                );
+              })}
+            </div>
+          )}
+        </>
+      )}
+
+      {history && <CreditHistory service={snap.service as CreditService} />}
+    </section>
+  );
+}
+
+function CreditHistory({ service }: { service: CreditService }) {
+  const [open, setOpen] = useState(false);
+  const history = useCreditHistory(service, open);
+  return (
+    <>
+      <button type="button" className="mt-4 flex items-center gap-1 self-start text-sm font-medium text-primary" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+        Recent activity <ChevronDown className={cn("size-4 transition-transform", open && "rotate-180")} />
+      </button>
+      {open && (
+        <div className="mt-2">
+          {history.isLoading ? (
+            <div className="h-16 animate-pulse rounded-xl bg-muted" />
+          ) : (history.data ?? []).length === 0 ? (
+            <p className="text-sm text-muted-foreground">Nothing yet.</p>
+          ) : (
+            <ul className="divide-y divide-border text-sm">
+              {history.data!.map((t) => (
+                <li key={t.id} className="flex items-center justify-between gap-3 py-2">
+                  <div className="min-w-0">
+                    <p className="truncate">
+                      {t.description || ACTION_LABEL[t.action] || t.action}
+                      {t.wallet === "plan" && <span className="text-muted-foreground">, plan credits</span>}
+                    </p>
+                    <p className="text-xs text-muted-foreground">{whenFmt.format(new Date(t.created_at))}</p>
+                  </div>
+                  <span className={cn("shrink-0 font-medium tabular", t.tokens > 0 && "text-success")}>{t.tokens > 0 ? "+" : ""}{t.tokens.toLocaleString()}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+    </>
+  );
+}
+
+/**
+ * A channel switched off at platform level until its provider is fully set up (SMS, owner
+ * 2026-12-04): greyed, with no bundles to buy, so nobody pays for messages that cannot be sent.
+ * subscriptions-api refuses the purchase too.
+ */
+export function UnavailablePanel({ snap }: { snap: CreditSnapshot }) {
+  const meta = SERVICE_META[snap.service] ?? { icon: <CreditCard />, blurb: "" };
+  return (
+    <section className="glass flex flex-col rounded-[1.25rem] p-5 opacity-60" aria-disabled="true">
+      <div className="flex items-start gap-3">
+        <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-muted text-muted-foreground [&>svg]:size-5">{meta.icon}</div>
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="font-display text-base font-semibold">{snap.label}</h2>
+            <ToneBadge tone="neutral">Not available yet</ToneBadge>
+          </div>
+          <p className="mt-0.5 text-sm text-muted-foreground">{meta.blurb}</p>
+        </div>
+      </div>
+      <p className="mt-4 text-sm text-muted-foreground">
+        {snap.label} is not switched on yet. Bundles can be bought here once it is. Until then, follow-ups go out on WhatsApp and email.
+      </p>
+    </section>
+  );
+}
+
+/**
+ * WhatsApp is sold in categories (promotions, updates, login codes, replies), each with its own
+ * balance; they are shown on one card. Bundles are bought on the subscriptions billing page, which
+ * splits one payment across the categories.
+ */
+export function WhatsAppPanel({ snaps, focused }: { snaps: CreditSnapshot[]; focused?: boolean }) {
+  const exempt = snaps.every((s) => s.exempt);
+  const active = snaps.some((s) => s.covered);
+  const available = snaps.some((s) => s.available !== false);
+  const total = snaps.reduce((n, s) => n + s.bundle_balance + s.quota_balance, 0);
+  const unlimited = snaps.some((s) => s.unlimited);
+  if (!available) return <UnavailablePanel snap={{ ...snaps[0], service: "whatsapp", label: "WhatsApp" }} />;
+  return (
+    <section className={cardClass(focused)}>
+      <div className="flex items-start gap-3">
+        <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary [&>svg]:size-5">{SERVICE_META.whatsapp.icon}</div>
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="font-display text-base font-semibold">WhatsApp</h2>
+            {exempt ? <ToneBadge tone="info">Included</ToneBadge> : active ? <ToneBadge tone="success">Active</ToneBadge> : <ToneBadge tone="warning">Not active</ToneBadge>}
+          </div>
+          <p className="mt-0.5 text-sm text-muted-foreground">{SERVICE_META.whatsapp.blurb}</p>
+        </div>
+      </div>
+      {exempt ? (
+        <p className="mt-4 text-sm text-muted-foreground">This account is never billed for WhatsApp.</p>
+      ) : (
+        <>
+          <div className="mt-4">
+            <p className={cn("font-display text-3xl font-semibold tabular", !unlimited && total <= 0 && "text-destructive")}>
+              {unlimited ? "Unlimited" : total.toLocaleString()}
+            </p>
+            <p className="text-xs text-muted-foreground">messages left</p>
+          </div>
+          <ul className="mt-3 space-y-1 text-sm">
+            {snaps.map((s) => (
+              <li key={s.service} className="flex justify-between gap-3">
+                <span className="truncate text-muted-foreground">{s.name || s.label}</span>
+                <span className="shrink-0 tabular">{(s.bundle_balance + s.quota_balance).toLocaleString()}</span>
+              </li>
+            ))}
+          </ul>
+          <a href={BILLING_URL} target="_blank" rel="noreferrer" className={cn(buttonVariants({ variant: "outline", size: "sm" }), "mt-4 self-start")}>
+            Buy WhatsApp messages
+          </a>
+        </>
+      )}
+    </section>
+  );
+}
+
+/**
+ * The cards in their fixed order: AI credits, then WhatsApp (its categories on one card), then SMS.
+ * A channel switched off at platform level (SMS until its provider is set up) is shown greyed with
+ * nothing to buy. focus rings the card a prompt asked for.
+ */
+export function CreditCardsGrid({ credits, onBuy, buying, focus, history = true, className }: {
+  credits: CreditSnapshot[];
+  onBuy: BuyBundle;
+  buying: string | null;
+  focus?: CreditGroup;
+  history?: boolean;
+  className?: string;
+}) {
+  const { ai, whatsapp, sms, smsAvailable } = creditCards(credits);
+  return (
+    <div className={cn("grid gap-4 md:grid-cols-2 xl:grid-cols-3", className)}>
+      {ai && <CreditPanel snap={ai} onBuy={onBuy} buying={buying} focused={focus === "ai_credits"} history={history} />}
+      {whatsapp.length > 0 && <WhatsAppPanel snaps={whatsapp} focused={focus === "whatsapp"} />}
+      {sms && (smsAvailable ? <CreditPanel snap={sms} onBuy={onBuy} buying={buying} focused={focus === "sms"} history={history} /> : <UnavailablePanel snap={sms} />)}
+    </div>
+  );
+}

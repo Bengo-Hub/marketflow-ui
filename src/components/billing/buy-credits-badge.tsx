@@ -3,15 +3,11 @@
 import { useEffect } from "react";
 import { Coins } from "lucide-react";
 import { toast } from "sonner";
-import { buttonVariants } from "@/components/ui/button";
 import { useCredits } from "@/hooks/use-billing";
 import type { CreditSnapshot } from "@/lib/api/billing";
 import { CREDITS_EXHAUSTED_TEXT, onCreditsExhausted } from "@/lib/api/credits-exhausted";
-import { billingHref } from "@/lib/urls";
 import { cn } from "@/lib/utils";
-
-/** Where AI credits are bought: the billing page with the AI credits service chosen. */
-export const BUY_AI_CREDITS_URL = billingHref({ service: "ai_credits" });
+import { AddCreditsButton, useAddCredits } from "./add-credits";
 
 /** True when the AI credits snapshot is known and empty (exempt and unlimited tenants never are). */
 export function aiCreditsOut(snap: CreditSnapshot | undefined): boolean {
@@ -44,10 +40,13 @@ export function BuyCreditsBadge({
   inline?: boolean;
   className?: string;
 }) {
+  const { canBuy } = useAddCredits();
+  // Never billed (platform owner on their own account, exempt businesses): no buy prompt.
+  if (!canBuy) return null;
   const link = (
-    <a href={BUY_AI_CREDITS_URL} className={cn(buttonVariants({ size: "sm", variant: inline ? "link" : "default" }), inline && "h-auto p-0")}>
+    <AddCreditsButton service="ai_credits" variant={inline ? "link" : "default"} className={cn(inline && "h-auto p-0")}>
       Buy AI credits
-    </a>
+    </AddCreditsButton>
   );
   if (inline) {
     return (
@@ -79,16 +78,17 @@ export function BuyCreditsBadge({
  * with the Buy AI credits button. Repeats within a few seconds share the same toast.
  */
 export function CreditsExhaustedNotice() {
+  const { open, canBuy } = useAddCredits();
   useEffect(
     () =>
       onCreditsExhausted((message) => {
         toast.warning(message || CREDITS_EXHAUSTED_TEXT, {
           id: "credits-exhausted",
           duration: 10_000,
-          action: { label: "Buy AI credits", onClick: () => window.open(BUY_AI_CREDITS_URL, "_self") },
+          action: canBuy ? { label: "Buy AI credits", onClick: () => open("ai_credits") } : undefined,
         });
       }),
-    [],
+    [open, canBuy],
   );
   return null;
 }

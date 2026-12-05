@@ -130,6 +130,17 @@ export const billingApi = {
     subscriptionsClient
       .post<PurchaseIntent>(`/api/v1/credits/${service}/purchase`, { kind: "bundle", code, return_url: returnUrl })
       .then((r) => r.data),
+  /**
+   * Grants a paid purchase now (subscriptions-api asks Treasury first): "granted", or "pending"
+   * while the payment is still open. The payment event grants the same purchase once, whichever
+   * comes first.
+   */
+  confirmCreditPurchase: (intentId: string) =>
+    subscriptionsClient
+      .post<{ status: "granted" | "pending" | string }>(`/api/v1/credits/purchases/${encodeURIComponent(intentId)}/confirm`, {}, {
+        validateStatus: (s) => s === 200 || s === 202,
+      })
+      .then((r) => (r.status === 202 ? "pending" : "granted") as "granted" | "pending"),
   adminCredits: (params: { service: CreditService; q?: string; status?: string; limit: number; offset: number }) =>
     subscriptionsClient
       .get<AdminCreditPage>("/api/v1/admin/credits/tenants", {
