@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { isUuid } from '@/lib/utils';
 
 // Server-to-server call — prefer the in-cluster Service DNS so this never
 // leaves the cluster and round-trips through the public ingress/Cloudflare.
@@ -7,7 +8,6 @@ const PRICING_API =
   process.env.NEXT_PUBLIC_SUBSCRIPTIONS_API_URL ||
   'https://pricingapi.codevertexafrica.com';
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
  * Subscription lookup for the signed-in user's tenant.
@@ -19,7 +19,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
  */
 export async function GET(req: NextRequest) {
   const tenantId = req.nextUrl.searchParams.get('tenantId');
-  if (!tenantId || !UUID.test(tenantId)) {
+  if (!isUuid(tenantId)) {
     return NextResponse.json({ error: 'tenantId required' }, { status: 400 });
   }
   const auth = req.headers.get('authorization');

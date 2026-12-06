@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { adsApi } from "@/lib/api/ads";
 import { campaignsApi, runsOnAdPlatform, type Campaign, type CampaignInput } from "@/lib/api/campaigns";
 import { apiErrorMessage } from "@/lib/api/errors";
+import { isUuid } from "@/lib/utils";
 
 export function useCampaigns(status: string, page: number) {
   const { orgSlug } = useParams<{ orgSlug: string }>();
@@ -17,15 +18,16 @@ export function useCampaigns(status: string, page: number) {
   });
 }
 
+// Both hooks run only for a real campaign id: a path segment such as "live" used to reach the API and answer 400.
 export function useCampaign(id: string) {
-  return useQuery({ queryKey: ["campaign", id], queryFn: () => campaignsApi.get(id), enabled: !!id });
+  return useQuery({ queryKey: ["campaign", id], queryFn: () => campaignsApi.get(id), enabled: isUuid(id) });
 }
 
 export function useCampaignMetrics(id: string, days: number) {
   return useQuery({
     queryKey: ["campaign-metrics", id, days],
     queryFn: () => campaignsApi.metrics(id, days),
-    enabled: !!id,
+    enabled: isUuid(id),
     refetchInterval: 5 * 60_000,
     placeholderData: keepPreviousData,
   });

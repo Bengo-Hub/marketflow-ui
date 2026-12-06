@@ -12,6 +12,7 @@ import { useCampaign, useCampaignAction, useCampaignMetrics } from "@/hooks/use-
 import { formatMoney, runsOnAdPlatform, type CampaignMetrics } from "@/lib/api/campaigns";
 import { useIsRestricted } from "@/hooks/use-access";
 import { metaReviewLabel } from "@/lib/campaigns/review";
+import { isUuid } from "@/lib/utils";
 
 type Point = CampaignMetrics["series"][number];
 import { SendSMSDialog } from "./send-sms-dialog";
@@ -52,6 +53,7 @@ export default function CampaignDetailPage() {
         All campaigns
       </Link>
 
+      {!isUuid(id) && <EmptyState title="This campaign link is not valid" description="Open the campaign from All campaigns." />}
       {campaign.isError && <ErrorState message="Could not load this campaign." onRetry={() => void campaign.refetch()} />}
 
       <div className="glass flex flex-col gap-4 rounded-[1.25rem] p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
