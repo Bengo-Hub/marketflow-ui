@@ -13,8 +13,14 @@ const snap = (s: Partial<CreditSnapshot>): CreditSnapshot => ({
 });
 const credits: CreditSnapshot[] = [
   snap({ bundles: [{ code: "ai_100", units: 100, price_kes: 500 }] }),
-  snap({ service: "whatsapp_marketing", label: "WhatsApp promotions", name: "Promotions", group: "whatsapp", bundle_balance: 40 }),
-  snap({ service: "whatsapp_utility", label: "WhatsApp updates", name: "Updates", group: "whatsapp", bundle_balance: 2 }),
+  snap({
+    service: "whatsapp_marketing", label: "WhatsApp promotions", name: "Promotions", group: "whatsapp", bundle_balance: 40, unit_price_kes: 4,
+    bundles: [{ code: "bundle_100", units: 100, price_kes: 400 }],
+  }),
+  snap({
+    service: "whatsapp_utility", label: "WhatsApp updates", name: "Updates", group: "whatsapp", bundle_balance: 2, unit_price_kes: 1,
+    bundles: [{ code: "bundle_100", units: 100, price_kes: 100 }, { code: "bundle_500", units: 500, price_kes: 500 }],
+  }),
   snap({ service: "sms", label: "SMS", available: false, bundles: [{ code: "sms_100", units: 100, price_kes: 100 }] }),
 ];
 
@@ -104,6 +110,21 @@ describe("Add credits flow", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Pay intent-1" }));
     await waitFor(() => expect(confirmCreditPurchase).toHaveBeenCalledWith("intent-1"));
     await waitFor(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: ["billing", "acme"] }));
+  });
+
+  it("buys a WhatsApp category's bundle in the dialog through the same Treasury payment", async () => {
+    buyCredits.mockResolvedValue({ intent_id: "intent-2", initiate_url: "https://pay.test/initiate", status: "pending", amount: "400", currency: "KES" });
+    confirmCreditPurchase.mockResolvedValue("granted");
+    mount();
+    fireEvent.click(screen.getByRole("button", { name: "Buy AI credits" }));
+    await screen.findByText("Add credits");
+    // Updates is chosen first; the person switches to promotions, which costs more a message.
+    expect(screen.getByRole("button", { name: "Buy 500 Updates messages for KES 500" })).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Buy messages for"), { target: { value: "whatsapp_marketing" } });
+    fireEvent.click(screen.getByRole("button", { name: "Buy 100 Promotions messages for KES 400" }));
+    await waitFor(() => expect(buyCredits).toHaveBeenCalledWith("whatsapp_marketing", "bundle_100", expect.stringContaining("http")));
+    fireEvent.click(await screen.findByRole("button", { name: "Pay intent-2" }));
+    await waitFor(() => expect(confirmCreditPurchase).toHaveBeenCalledWith("intent-2"));
   });
 
   it("shows no buy prompt to the platform owner on their own account", () => {

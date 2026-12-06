@@ -10,7 +10,7 @@ import { kes, type UsageMetric } from "@/lib/api/billing";
 import { plansHref } from "@/lib/onboarding/quick-start";
 import { cn } from "@/lib/utils";
 import { UsageCard } from "@/components/billing/usage-card";
-import { CreditCardsGrid } from "@/components/billing/credit-panels";
+import { CreditCardsGrid, PurchaseIssuesNotice } from "@/components/billing/credit-panels";
 import { useAddCredits } from "@/components/billing/add-credits";
 import { useAuthStore } from "@/store/auth-store";
 import { useSubscription } from "@/hooks/use-subscription";
@@ -150,6 +150,7 @@ export default function BillingPage() {
         <p className="text-sm text-muted-foreground">Buy bundles with M-Pesa or card. Units are added as soon as the payment goes through.</p>
       </div>
       {buyError && <p role="alert" className="text-sm text-destructive">{buyError}</p>}
+      <PurchaseIssuesNotice />
       {credits.isError && <ErrorState message="Could not load your credits." onRetry={() => void credits.refetch()} />}
       {credits.isLoading ? (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">

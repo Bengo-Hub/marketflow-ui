@@ -26,7 +26,9 @@ vi.mock("@/hooks/use-billing", () => ({
   useTenantSubscription: () => ({ data: { plan_code: "starter", plan_name: "Starter", status: "ACTIVE" }, isLoading: false, isError: false }),
   useLegacyWallet: () => ({ data: null }),
   useCreditHistory: () => ({ data: history, isLoading: false, isError: false, hasNextPage: true, isFetchingNextPage: false, fetchNextPage }),
+  usePurchaseIssues: () => ({ data: issues }),
 }));
+let issues: { intent_id: string; status: string; attempts: number; first_seen_at: string }[] = [];
 vi.mock("./add-credits", () => ({
   AddCreditsButton: ({ children }: { children?: React.ReactNode }) => <button type="button">{children ?? "Add credits"}</button>,
   useAddCredits: () => ({ buy: vi.fn(), buying: null, buyError: null }),
@@ -59,6 +61,30 @@ describe("AI credits everywhere", () => {
     expect(screen.getByText("Left").nextSibling).toHaveTextContent("51");
     expect(screen.getByText("Used this month").nextSibling).toHaveTextContent("139");
     expect(screen.getByText("Included in your plan: 20 of 20 used")).toBeInTheDocument();
+  });
+
+  it("shows owed credits on the account menu card and the billing page card (decision 267)", () => {
+    const owing = { ...hadia, bundle_balance: 0, owed_units: 12 };
+    const line = "12 credits owed for work already delivered. Your next bundle pays them first.";
+    render(<CreditsSummaryCard state={creditsRingState(owing, usage.metrics[0])} workspace="hadia" />);
+    expect(screen.getByText(line)).toBeInTheDocument();
+    cleanup();
+    render(<CreditPanel snap={owing} onBuy={vi.fn()} buying={null} />);
+    expect(screen.getByText(line)).toBeInTheDocument();
+    cleanup();
+    render(<CreditPanel snap={hadia} onBuy={vi.fn()} buying={null} />);
+    expect(screen.queryByText(/owed for work/)).toBeNull();
+  });
+
+  it("the billing page says when a paid purchase is still being added or gave up", () => {
+    issues = [{ intent_id: "i1", status: "retrying", attempts: 1, first_seen_at: "2026-12-06T08:00:00Z" }];
+    render(<BillingPage />);
+    expect(screen.getByText(/credits are being added/)).toBeInTheDocument();
+    cleanup();
+    issues = [{ intent_id: "i1", status: "failed", attempts: 8, first_seen_at: "2026-12-06T08:00:00Z" }];
+    render(<BillingPage />);
+    expect(screen.getByText(/Support has been alerted/)).toBeInTheDocument();
+    issues = [];
   });
 
   it("recent activity scrolls and Show more loads the next page", () => {

@@ -51,6 +51,8 @@ export interface CreditSnapshot {
   /** "whatsapp" for the WhatsApp categories; name is the category in plain words. */
   group?: string;
   name?: string;
+  /** A WhatsApp category's explanation in plain words. */
+  explainer?: string;
   reason?: string;
   bundle_balance: number;
   quota_balance: number;
@@ -68,6 +70,20 @@ export interface CreditSnapshot {
   period_start?: string;
   used_this_period?: number;
   added_this_period?: number;
+  /**
+   * AI credits owed (decision 267): finished work cost more than was left, the balance went to 0
+   * and the rest is owed until the next bundle or grant pays it. Missing on an older server.
+   */
+  owed_units?: number;
+}
+
+/** GET /api/v1/credits purchase_issues: a paid purchase whose credits are not in yet. */
+export interface PurchaseIssue {
+  intent_id: string;
+  /** retrying: being added again automatically; failed: support adds it by hand. */
+  status: "retrying" | "failed" | string;
+  attempts: number;
+  first_seen_at: string;
 }
 
 export interface CreditLedgerEntry {
@@ -136,6 +152,11 @@ export const billingApi = {
     subscriptionsClient.get<UsageSummary>("/api/v1/usage").then((r) => ({ ...r.data, metrics: r.data.metrics ?? [] })),
   credits: () =>
     subscriptionsClient.get<{ services: CreditSnapshot[] }>("/api/v1/credits").then((r) => r.data.services ?? []),
+  /** The whole GET /api/v1/credits answer: the snapshots and any paid purchase not granted yet. */
+  creditsWithIssues: () =>
+    subscriptionsClient
+      .get<{ services?: CreditSnapshot[]; purchase_issues?: PurchaseIssue[] }>("/api/v1/credits")
+      .then((r) => ({ services: r.data.services ?? [], purchaseIssues: r.data.purchase_issues ?? [] })),
   /** One page of a service's credit history, newest first; total counts every row. */
   creditHistory: (service: CreditService, limit = 10, offset = 0) =>
     subscriptionsClient

@@ -2,12 +2,11 @@
 
 import { useState } from "react";
 import { ChevronDown, CreditCard, Loader2, MessageCircle, Smartphone, Zap } from "lucide-react";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { ToneBadge } from "@/components/ui-kit";
-import { useCreditHistory, useUsage } from "@/hooks/use-billing";
+import { useCreditHistory, usePurchaseIssues, useUsage } from "@/hooks/use-billing";
 import { CreditsFigures, INCLUDED_METRIC, creditsRingState } from "./credits-state";
 import { creditCards, kes, type CreditService, type CreditSnapshot } from "@/lib/api/billing";
-import { BILLING_URL } from "@/lib/urls";
 import { cn } from "@/lib/utils";
 
 /**
@@ -87,6 +86,11 @@ export function CreditPanel({ snap, onBuy, buying, focused, history = true }: {
             </div>
           )}
           {!snap.covered && snap.reason && <p className="mt-2 text-sm text-warning">{REASON_TEXT[snap.reason] ?? "Not available for this account yet."}</p>}
+          {(snap.owed_units ?? 0) > 0 && !(history && snap.service === "ai_credits" && !snap.unlimited) && (
+            <p role="note" className="mt-2 text-sm text-warning">
+              {(snap.owed_units ?? 0).toLocaleString()} owed for work already delivered. Your next bundle pays it first.
+            </p>
+          )}
           {snap.overage_pending_kes > 0 && (
             <p className="mt-2 text-sm">
               {kes(snap.overage_pending_kes)} owed for messages sent beyond your bundles; sending pauses at {kes(snap.overage_cap_kes)}.
@@ -220,10 +224,21 @@ export function UnavailablePanel({ snap }: { snap: CreditSnapshot }) {
 
 /**
  * WhatsApp is sold in categories (promotions, updates, login codes, replies), each with its own
- * balance; they are shown on one card. Bundles are bought on the subscriptions billing page, which
- * splits one payment across the categories.
+ * balance; they are shown on one card. A bundle of the chosen category is bought here through the
+ * same Treasury payment as AI credits (owner, 2026-12-05), and subscriptions-api grants it to that
+ * category's wallet.
  */
-export function WhatsAppPanel({ snaps, focused }: { snaps: CreditSnapshot[]; focused?: boolean }) {
+export function WhatsAppPanel({ snaps, focused, onBuy, buying }: {
+  snaps: CreditSnapshot[];
+  focused?: boolean;
+  onBuy: BuyBundle;
+  buying: string | null;
+}) {
+  const buyable = snaps.filter((s) => s.available !== false && s.bundles.length > 0);
+  const [pick, setPick] = useState<string>(
+    () => (buyable.find((s) => s.service === "whatsapp_utility") ?? buyable[0])?.service ?? "",
+  );
+  const chosen = buyable.find((s) => s.service === pick) ?? buyable[0];
   const exempt = snaps.every((s) => s.exempt);
   const active = snaps.some((s) => s.covered);
   const available = snaps.some((s) => s.available !== false);
@@ -260,12 +275,69 @@ export function WhatsAppPanel({ snaps, focused }: { snaps: CreditSnapshot[]; foc
               </li>
             ))}
           </ul>
-          <a href={BILLING_URL} target="_blank" rel="noreferrer" className={cn(buttonVariants({ variant: "outline", size: "sm" }), "mt-4 self-start")}>
-            Buy WhatsApp messages
-          </a>
+          {chosen && (
+            <div className="mt-4 space-y-2">
+              <label className="block text-xs font-medium text-muted-foreground" htmlFor="whatsapp-credit-kind">
+                Buy messages for
+              </label>
+              <select
+                id="whatsapp-credit-kind"
+                className="h-9 w-full rounded-md border bg-background px-2 text-sm"
+                value={chosen.service}
+                onChange={(e) => setPick(e.target.value)}
+              >
+                {buyable.map((s) => (
+                  <option key={s.service} value={s.service}>
+                    {(s.name || s.label) + ` (${kes(s.unit_price_kes)} a message)`}
+                  </option>
+                ))}
+              </select>
+              {chosen.explainer && <p className="text-xs text-muted-foreground">{chosen.explainer}</p>}
+              <div className="grid grid-cols-2 gap-2">
+                {chosen.bundles.map((b) => {
+                  const key = `${chosen.service}:${b.code}`;
+                  return (
+                    <Button
+                      key={b.code}
+                      variant="outline"
+                      className="h-auto flex-col gap-0.5 py-3"
+                      disabled={buying !== null}
+                      aria-label={`Buy ${b.units.toLocaleString()} ${chosen.name || chosen.label} messages for ${kes(b.price_kes)}`}
+                      onClick={() => onBuy(chosen, b.code, b.price_kes)}
+                    >
+                      {buying === key ? <Loader2 className="animate-spin" /> : (
+                        <>
+                          <span className="font-display text-base font-semibold tabular">{b.units.toLocaleString()}</span>
+                          <span className="text-xs text-muted-foreground tabular">{kes(b.price_kes)}</span>
+                        </>
+                      )}
+                    </Button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </>
       )}
     </section>
+  );
+}
+
+/**
+ * Paid purchases whose credits are not in yet. subscriptions-api retries the grant on its own for
+ * about a day and a half, then marks it failed for support to add by hand.
+ */
+export function PurchaseIssuesNotice() {
+  const issues = usePurchaseIssues();
+  const list = issues.data ?? [];
+  if (list.length === 0) return null;
+  const failed = list.filter((i) => i.status === "failed").length;
+  return (
+    <p role="status" className="rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-sm">
+      {failed > 0
+        ? `${failed === 1 ? "A payment" : `${failed} payments`} for credits went through but the credits could not be added. Support has been alerted and will add them; you do not need to pay again.`
+        : `${list.length === 1 ? "A payment" : `${list.length} payments`} for credits went through and the credits are being added. They show here as soon as they are in; you do not need to pay again.`}
+    </p>
   );
 }
 
@@ -286,7 +358,7 @@ export function CreditCardsGrid({ credits, onBuy, buying, focus, history = true,
   return (
     <div className={cn("grid gap-4 md:grid-cols-2 xl:grid-cols-3", className)}>
       {ai && <CreditPanel snap={ai} onBuy={onBuy} buying={buying} focused={focus === "ai_credits"} history={history} />}
-      {whatsapp.length > 0 && <WhatsAppPanel snaps={whatsapp} focused={focus === "whatsapp"} />}
+      {whatsapp.length > 0 && <WhatsAppPanel snaps={whatsapp} focused={focus === "whatsapp"} onBuy={onBuy} buying={buying} />}
       {sms && (smsAvailable ? <CreditPanel snap={sms} onBuy={onBuy} buying={buying} focused={focus === "sms"} history={history} /> : <UnavailablePanel snap={sms} />)}
     </div>
   );

@@ -28,7 +28,28 @@ export function useUsage() {
 
 export function useCredits() {
   const { orgSlug } = useParams<{ orgSlug: string }>();
-  return useQuery({ queryKey: ["billing", orgSlug, "credits"], queryFn: billingApi.credits, retry: 1, staleTime: CREDITS_STALE_MS });
+  return useQuery({
+    queryKey: ["billing", orgSlug, "credits"],
+    queryFn: billingApi.creditsWithIssues,
+    select: (d) => d.services,
+    retry: 1,
+    staleTime: CREDITS_STALE_MS,
+  });
+}
+
+/**
+ * Paid purchases whose credits are not in yet (subscriptions-api retries them, then marks them
+ * failed for support). Read from the same request as useCredits.
+ */
+export function usePurchaseIssues() {
+  const { orgSlug } = useParams<{ orgSlug: string }>();
+  return useQuery({
+    queryKey: ["billing", orgSlug, "credits"],
+    queryFn: billingApi.creditsWithIssues,
+    select: (d) => d.purchaseIssues,
+    retry: 1,
+    staleTime: CREDITS_STALE_MS,
+  });
 }
 
 /** Reloads credits, their history and the plan's usage, after anything that charged or refunded. */

@@ -29,6 +29,11 @@ export type CreditsState = {
   level: "ok" | "low" | "out";
   /** The plan's included credits this period, or null when the plan includes none. */
   included: { used: number; limit: number } | null;
+  /**
+   * Credits owed (decision 267): finished work that cost more than was left took the balance to
+   * 0 and the rest is owed. The next bundle or grant pays it first. 0 when nothing is owed.
+   */
+  owed: number;
 };
 
 /**
@@ -44,7 +49,15 @@ export function creditsRingState(snap: CreditSnapshot | undefined, metric: Usage
   const share = whole > 0 ? left / whole : 0;
   const level: CreditsState["level"] = left <= 0 ? "out" : share < LOW_SHARE ? "low" : "ok";
   const included = metric && metric.limit > 0 ? { used: Math.max(0, metric.used), limit: metric.limit } : null;
-  return { left, usedThisMonth, addedThisMonth, share, level, included };
+  const owed = Math.max(0, snap.owed_units ?? 0);
+  return { left, usedThisMonth, addedThisMonth, share, level, included, owed };
+}
+
+/** "12 credits owed. Your next bundle pays them first." or null when nothing is owed. */
+export function owedLine(state: CreditsState | null): string | null {
+  if (!state || state.owed <= 0) return null;
+  const n = state.owed.toLocaleString();
+  return `${n} ${state.owed === 1 ? "credit" : "credits"} owed for work already delivered. Your next bundle pays ${state.owed === 1 ? "it" : "them"} first.`;
 }
 
 /** The share left as a whole percent. */
@@ -68,6 +81,7 @@ export function useCreditsState(): CreditsState | null {
 /** Left and used this month, with the plan's included credits under them. */
 export function CreditsFigures({ state, className }: { state: CreditsState; className?: string }) {
   const included = includedLine(state);
+  const owed = owedLine(state);
   return (
     <div className={className}>
       <dl className="grid grid-cols-2 gap-2 text-center">
@@ -81,6 +95,11 @@ export function CreditsFigures({ state, className }: { state: CreditsState; clas
         </div>
       </dl>
       {included && <p className="mt-2 text-xs text-muted-foreground">{included}</p>}
+      {owed && (
+        <p role="note" className="mt-2 text-xs font-medium text-warning">
+          {owed}
+        </p>
+      )}
     </div>
   );
 }
