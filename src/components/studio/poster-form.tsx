@@ -83,7 +83,9 @@ export function PosterForm({ brief, base, onStarted }: { brief: CreativeBrief; b
     .filter(Boolean)
     .slice(0, 5);
   const photos = pictures.photoUrls;
-  const quote = useCreativeQuote(brief.tenant_id, tier);
+  // The quote follows both choices, and the tier the poster is really made at (a platform account
+  // gets premium by default) comes back in it.
+  const quote = useCreativeQuote(brief.tenant_id, tier, format);
   const make = useMakePoster(brief.id);
 
   const q = quote.data;

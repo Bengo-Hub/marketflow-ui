@@ -34,6 +34,7 @@ import {
   useRenderVideoAd,
   useRetryVideoAd,
   useReviseVideoAd,
+  useHookVariant,
   useSaveScript,
   useVideoAdQuote,
 } from "@/hooks/use-video-ads";
@@ -743,6 +744,35 @@ function VoicesUsed({ version }: { version: CreativeVersion }) {
   );
 }
 
+/**
+ * A paid A/B of two hooks: hook B is this video opening on another scored hook, every other scene
+ * reused. Running both in one boost lets the optimiser pause the loser.
+ */
+function HookB({ briefId, versionId, scores, opening }: { briefId: string; versionId: string; scores: HookScore[]; opening: string }) {
+  const make = useHookVariant(briefId);
+  const others = rankedHooks(scores).filter((h) => !opensWith(opening, h.hook) && h.honesty >= 0.5);
+  if (others.length === 0) return null;
+  return (
+    <details className="rounded-xl border p-3">
+      <summary className="cursor-pointer text-sm font-medium">Test another hook in paid ads</summary>
+      <p className="mt-2 text-xs text-muted-foreground">
+        Make hook B, then run both videos in one boost. The weaker one is paused once the results are clear, and the winner teaches your next scripts.
+      </p>
+      <ul className="mt-2 space-y-2 text-sm">
+        {others.map((h, i) => (
+          <li key={i} className="flex flex-wrap items-center gap-2">
+            <ToneBadge tone="neutral">{Math.round(h.score * 100)}</ToneBadge>
+            <span className="min-w-0 flex-1">{h.hook}</span>
+            <Button type="button" size="sm" variant="outline" disabled={make.isPending} onClick={() => make.mutate({ id: versionId, hook: h.hook })}>
+              Make hook B
+            </Button>
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+}
+
 /** The finished video: the player, approve, change scenes, discard. */
 function Finished({
   briefId,
@@ -827,6 +857,9 @@ function Finished({
             })}
           </ol>
         </details>
+      )}
+      {!archived && !restricted && scenes.length > 0 && (
+        <HookB briefId={briefId} versionId={version.id} scores={parts.hookScores} opening={scenes[0].voiceover || scenes[0].caption || ""} />
       )}
       {changing !== null && scenes[changing] && (
         <ChangeSceneDialog

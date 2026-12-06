@@ -3,6 +3,9 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
+import { Image as ImageIcon } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { useStoryCover } from "@/hooks/use-video-ads";
 import { GlassPanel, ToneBadge, type Tone } from "@/components/ui-kit";
 import { studioExtrasApi, type SeriesBoard as Board, type SeriesBoardPart } from "@/lib/api/studio-extras";
 import { cn } from "@/lib/utils";
@@ -23,6 +26,26 @@ const STATUS: Record<SeriesBoardPart["status"], { label: string; tone: Tone }> =
   posted: { label: "Posted", tone: "success" },
   archived: { label: "Archived", tone: "neutral" },
 };
+
+/**
+ * Cover posters for a story series (Phase 5): the series cover and this episode's cover, drawn
+ * from the cast key art with the best scored title and the cliffhanger line. Priced as a poster.
+ */
+function CoverButtons({ briefId }: { briefId: string }) {
+  const cover = useStoryCover(briefId);
+  return (
+    <div className="flex flex-wrap items-center gap-2 text-sm">
+      <span className="text-muted-foreground">Covers from your cast:</span>
+      <Button size="sm" variant="outline" disabled={cover.isPending} onClick={() => cover.mutate({ briefId, scope: "episode" })}>
+        <ImageIcon /> This episode&apos;s cover
+      </Button>
+      <Button size="sm" variant="outline" disabled={cover.isPending} onClick={() => cover.mutate({ briefId, scope: "series" })}>
+        <ImageIcon /> Series cover
+      </Button>
+      <span className="w-full text-xs text-muted-foreground">Each cover is a poster and uses the poster price in AI credits.</span>
+    </div>
+  );
+}
 
 /** "Episode 2", "The finale", "Clue 1" or "The reveal". */
 export function partLabel(kind: Board["kind"], p: Pick<SeriesBoardPart, "index" | "total">): string {
@@ -85,6 +108,7 @@ export function SeriesBoard({ briefId, meta }: { briefId: string; meta: Record<s
             {b.cta && <p className="text-xs text-muted-foreground">The finale asks: {b.cta}</p>}
           </div>
         )}
+        {story && <CoverButtons briefId={briefId} />}
         <ol className="space-y-2" aria-label={story ? "Episodes in order" : "Ads in order"}>
           {b.parts.map((p) => {
             const s = STATUS[p.status] ?? STATUS.planned;

@@ -130,7 +130,9 @@ export interface MotionInput {
 
 /** GET /api/v1/os/creative/quote on marketflow-ai. balance -1 means unlimited or unknown. */
 export interface CreativeQuote {
+  /** The tier the poster is made and charged at (the platform's premium default included). */
   tier: Tier;
+  format?: PosterFormat;
   count: number;
   credits_each: number;
   credits_needed: number;
@@ -211,9 +213,10 @@ export const creativeApi = {
   revokeReviewLinks: (id: string) => apiClient.delete(`${base}/versions/${id}/review-link`).then(() => undefined),
 
   /** The brief's tenant is named so a platform owner working in a business sees that business's balance. */
-  quote: (tenantId: string, tier: Tier, count = 1) =>
+  /** The tier and format are the poster's own, so the quote is priced the way the make charges. */
+  quote: (tenantId: string, tier: Tier, count = 1, format?: PosterFormat) =>
     aiClient
-      .get<CreativeQuote>("/api/v1/os/creative/quote", { params: { tier, count }, headers: { "X-Tenant-ID": tenantId } })
+      .get<CreativeQuote>("/api/v1/os/creative/quote", { params: { tier, count, format }, headers: { "X-Tenant-ID": tenantId } })
       .then((r) => r.data),
 };
 

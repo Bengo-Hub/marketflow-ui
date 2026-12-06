@@ -95,3 +95,9 @@ export const useChangeScene = (briefId: string) =>
   );
 export const useReviseVideoAd =(briefId: string) =>
   useAction(briefId, videoAdsApi.revision, "A copy of the script is ready to change. Unchanged scenes are reused.", "Could not start the change");
+/** Makes hook B of a finished video, for a paid A/B test of two hooks. */
+export const useHookVariant = (briefId: string) =>
+  useAction(briefId, videoAdsApi.hookVariant, "Hook B is ready to review. Only the opening is made again.", "Could not make hook B");
+/** Makes a story series or episode cover poster. */
+export const useStoryCover = (briefId: string) =>
+  useAction(briefId, videoAdsApi.storyCover, "The cover is being made. It shows up with your posters in about a minute.", "Could not make the cover");

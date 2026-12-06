@@ -18,6 +18,7 @@ import {
   type MotionInput,
   type ReviseInput,
   type Tier,
+  type PosterFormat,
   type VersionInput,
 } from "@/lib/api/creative";
 import { useAuthStore } from "@/store/auth-store";
@@ -82,10 +83,10 @@ export function useOfferingSearch(q: string | null) {
   });
 }
 
-export function useCreativeQuote(tenantId: string | undefined, tier: Tier) {
+export function useCreativeQuote(tenantId: string | undefined, tier: Tier, format?: PosterFormat) {
   return useQuery({
-    queryKey: ["creative-quote", tenantId, tier],
-    queryFn: () => creativeApi.quote(tenantId!, tier),
+    queryKey: ["creative-quote", tenantId, tier, format],
+    queryFn: () => creativeApi.quote(tenantId!, tier, 1, format),
     enabled: !!tenantId,
     staleTime: 30_000,
     retry: false,

@@ -390,6 +390,15 @@ export const videoAdsApi = {
   retry: (id: string) => apiClient.post<CreativeVersion>(`${base}/versions/${id}/retry`).then((r) => r.data),
   revision: (id: string) => apiClient.post<CreativeVersion>(`${base}/versions/${id}/revision`).then((r) => r.data),
   /**
+   * Hook B of a finished video for a paid A/B test (marketflow-api creative/hook_variant.go): a
+   * revision opening on another hook, reviewed and priced like any other revision.
+   */
+  hookVariant: ({ id, hook }: { id: string; hook: string }) =>
+    apiClient.post<CreativeVersion>(`${base}/versions/${id}/hook-variant`, { hook }).then((r) => r.data),
+  /** A story series or episode cover poster from the cast key art (creative/story_cover.go). */
+  storyCover: ({ briefId, ...body }: { briefId: string; scope: "series" | "episode"; tier?: "standard" | "premium"; format?: string }) =>
+    apiClient.post<CreativeVersion>(`${base}/briefs/${briefId}/story-cover`, body).then((r) => r.data),
+  /**
    * Changes one scene (marketflow-api creative/scene_change.go): without confirm, the new visual and
    * the cost; with confirm, the still is drawn again and, for a finished video, the scene is remade
    * in a revision that reuses every other scene.
