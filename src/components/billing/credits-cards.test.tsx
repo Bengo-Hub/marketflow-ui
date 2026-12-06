@@ -28,7 +28,7 @@ vi.mock("@/hooks/use-billing", () => ({
   useCreditHistory: () => ({ data: history, isLoading: false, isError: false, hasNextPage: true, isFetchingNextPage: false, fetchNextPage }),
   usePurchaseIssues: () => ({ data: issues }),
 }));
-let issues: { intent_id: string; status: string; attempts: number; first_seen_at: string }[] = [];
+let issues: { intent_id: string; status: string; attempts: number; first_seen_at: string; support_alerted?: boolean }[] = [];
 vi.mock("./add-credits", () => ({
   AddCreditsButton: ({ children }: { children?: React.ReactNode }) => <button type="button">{children ?? "Add credits"}</button>,
   useAddCredits: () => ({ buy: vi.fn(), buying: null, buyError: null }),
@@ -81,7 +81,14 @@ describe("AI credits everywhere", () => {
     render(<BillingPage />);
     expect(screen.getByText(/credits are being added/)).toBeInTheDocument();
     cleanup();
-    issues = [{ intent_id: "i1", status: "failed", attempts: 8, first_seen_at: "2026-12-06T08:00:00Z" }];
+    // No alert recorded (or an older server): never claims support knows.
+    const alerted = { intent_id: "i1", status: "failed", attempts: 8, first_seen_at: "2026-12-06T08:00:00Z", support_alerted: true };
+    issues = [alerted, { ...alerted, intent_id: "i2", support_alerted: undefined }];
+    render(<BillingPage />);
+    expect(screen.getByText(/contact support with payment reference i2; you do not need to pay again/)).toBeInTheDocument();
+    expect(screen.queryByText(/Support has been alerted/)).toBeNull();
+    cleanup();
+    issues = [alerted];
     render(<BillingPage />);
     expect(screen.getByText(/Support has been alerted/)).toBeInTheDocument();
     issues = [];

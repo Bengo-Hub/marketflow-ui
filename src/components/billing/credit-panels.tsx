@@ -325,17 +325,24 @@ export function WhatsAppPanel({ snaps, focused, onBuy, buying }: {
 
 /**
  * Paid purchases whose credits are not in yet. subscriptions-api retries the grant on its own for
- * about a day and a half, then marks it failed for support to add by hand.
+ * about 5 to 11 hours, then marks it failed and alerts the platform admins. The notice says support
+ * knows only when every failed purchase's alert was recorded as sent (support_alerted); otherwise it
+ * asks the tenant to contact support with the payment reference.
  */
 export function PurchaseIssuesNotice() {
   const issues = usePurchaseIssues();
   const list = issues.data ?? [];
   if (list.length === 0) return null;
-  const failed = list.filter((i) => i.status === "failed").length;
+  const failedList = list.filter((i) => i.status === "failed");
+  const failed = failedList.length;
+  const untold = failedList.filter((i) => !i.support_alerted).map((i) => i.intent_id);
+  const next = untold.length === 0
+    ? "Support has been alerted and will add them"
+    : `Please contact support with payment reference ${untold.join(", ")}`;
   return (
     <p role="status" className="rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-sm">
       {failed > 0
-        ? `${failed === 1 ? "A payment" : `${failed} payments`} for credits went through but the credits could not be added. Support has been alerted and will add them; you do not need to pay again.`
+        ? `${failed === 1 ? "A payment" : `${failed} payments`} for credits went through but the credits could not be added. ${next}; you do not need to pay again.`
         : `${list.length === 1 ? "A payment" : `${list.length} payments`} for credits went through and the credits are being added. They show here as soon as they are in; you do not need to pay again.`}
     </p>
   );

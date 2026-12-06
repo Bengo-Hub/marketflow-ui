@@ -84,6 +84,8 @@ export interface PurchaseIssue {
   status: "retrying" | "failed" | string;
   attempts: number;
   first_seen_at: string;
+  /** True once the alert to the platform admins was recorded as sent. Missing on an older server. */
+  support_alerted?: boolean;
 }
 
 export interface CreditLedgerEntry {
