@@ -36,4 +36,8 @@ describe("robots and sitemap", () => {
     expect(robotsFor(APP_URL, false).rules).toEqual([expect.objectContaining({ disallow: expect.arrayContaining(["/api/", "/auth/"]) })]);
     expect(sitemapFor("https://shop.example.com")).toEqual([expect.objectContaining({ url: "https://shop.example.com/" })]);
   });
+  it("adds each business page with its own last change", () => {
+    const map = sitemapFor(APP_URL, [{ slug: "jane doe", updated_at: "2026-12-01T10:00:00Z" }]);
+    expect(map[1]).toEqual(expect.objectContaining({ url: `${APP_URL}/p/jane%20doe`, lastModified: new Date("2026-12-01T10:00:00Z") }));
+  });
 });

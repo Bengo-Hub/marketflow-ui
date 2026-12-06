@@ -80,6 +80,26 @@ export async function getPublicProfile(slug: string): Promise<PublicProfile | nu
   }
 }
 
+export interface SitemapProfile {
+  slug: string;
+  updated_at: string;
+}
+
+/**
+ * Every public profile page for the sitemap (active Forever businesses). An error gives an empty
+ * list, so the sitemap still serves the home page; a 5 second cap keeps a slow API from stalling it.
+ */
+export async function getSitemapProfiles(): Promise<SitemapProfile[]> {
+  try {
+    const r = await fetch(`${API_URL}/api/v1/public/sitemap/profiles`, { next: { revalidate: 900 }, signal: AbortSignal.timeout(5000) });
+    if (!r.ok) return [];
+    const body = (await r.json()) as { profiles?: SitemapProfile[] };
+    return Array.isArray(body.profiles) ? body.profiles : [];
+  } catch {
+    return [];
+  }
+}
+
 /** The tenant's brand colour from SSO (auth-api owns tenant branding), cached for an hour. */
 export async function getTenantBrandColor(slug: string): Promise<string | null> {
   try {

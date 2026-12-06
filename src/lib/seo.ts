@@ -53,10 +53,19 @@ export function robotsFor(base: string, onTenantDomain: boolean): MetadataRoute.
 }
 
 /**
- * The fixed public pages in a sitemap. On a business's domain that is its own page at "/"; on the
- * app's host it is the MarketFlow home page. No lastModified: a date that changes on every request
- * teaches crawlers to ignore it.
+ * The sitemap for a request on `base`. On a business's domain that is its own page at "/"; on the
+ * app's host it is the MarketFlow home page plus every business's public page. The home page has
+ * no lastModified: a date that changes on every request teaches crawlers to ignore it.
  */
-export function sitemapFor(base: string): MetadataRoute.Sitemap {
-  return [{ url: `${base}/`, changeFrequency: "weekly", priority: 1 }];
+export function sitemapFor(base: string, profiles: { slug: string; updated_at: string }[] = []): MetadataRoute.Sitemap {
+  const home: MetadataRoute.Sitemap[number] = { url: `${base}/`, changeFrequency: "weekly", priority: 1 };
+  return [
+    home,
+    ...profiles.map((p) => ({
+      url: `${base}/p/${encodeURIComponent(p.slug)}`,
+      lastModified: new Date(p.updated_at),
+      changeFrequency: "weekly" as const,
+      priority: 0.7,
+    })),
+  ];
 }
