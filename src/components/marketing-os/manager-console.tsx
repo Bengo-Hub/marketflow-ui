@@ -642,7 +642,7 @@ export function ManagerConsole({
             rows={4}
             value={draft}
             aria-label="What do you need?"
-            placeholder="Nataka matangazo ya TikTok ya shea butter lotion, budget elfu tatu kwa wiki"
+            placeholder="Nataka matangazo ya TikTok ya bidhaa au huduma yetu, budget elfu tatu kwa wiki"
             onChange={(e) => {
               onDraftChange(e.target.value);
               if (spec || res) reset();
