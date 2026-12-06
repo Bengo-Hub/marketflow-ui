@@ -47,6 +47,7 @@ import {
   videoParts,
   type EndCard,
   type HookScore,
+  type SceneChangeEntry,
   type ScriptScene,
   type Shot,
   type Speaker,
@@ -115,6 +116,7 @@ export function VideoAdCard({
       }
     >
       {busy && <Progress stage={parts.stage} />}
+      <SceneChanges version={version} />
       {parts.stage === "render" && (busy || version.status === "failed") && <RenderSteps steps={renderSteps(version.metadata)} />}
       {version.error && <p className="mb-3 text-sm text-destructive">{version.error}</p>}
       {version.status === "failed" && !archived && !restricted && (
@@ -139,6 +141,40 @@ export function VideoAdCard({
         />
       )}
     </GlassPanel>
+  );
+}
+
+/** Where this version's scene changes stand (owner, 2026-12-05: a change on hadia's video sat on a
+ * version waiting for approval and looked lost): made, being made, or waiting for the owner. */
+function SceneChanges({ version }: { version: CreativeVersion }) {
+  const list = (version.metadata?.scene_changes as SceneChangeEntry[] | undefined) ?? [];
+  if (!list.length) return null;
+  const made = version.status === "ready" || version.status === "approved";
+  const busy = IN_PROGRESS.includes(version.status);
+  const state = made
+    ? "made"
+    : busy
+      ? "being made"
+      : version.status === "failed"
+        ? "not made: try again below"
+        : version.metadata?.change_render
+          ? "waiting for its new picture"
+          : "waiting for you to approve the plan below";
+  return (
+    <div className="mb-3 rounded-xl border p-3 text-sm">
+      <p className="font-medium">Scene changes in this version</p>
+      <ul className="mt-1 space-y-1 text-muted-foreground">
+        {list.map((c, i) => (
+          <li key={`${c.scene_id}-${c.at ?? i}`} className="flex flex-wrap gap-x-2">
+            <span className="font-medium text-foreground">Scene {c.scene_id.replace(/^s/, "")}</span>
+            <span className="min-w-0 flex-1 truncate" title={c.change}>
+              {c.change || "a new picture or clip"}
+            </span>
+            <ToneBadge tone={made ? "success" : version.status === "failed" ? "danger" : "warning"}>{state}</ToneBadge>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 

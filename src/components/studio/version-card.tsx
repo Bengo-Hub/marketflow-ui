@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Check, Clock, Copy, Download, Film, MoreVertical, PenLine, RefreshCw, Repeat2, Send, Share2, TriangleAlert, X } from "lucide-react";
+import { Check, Clock, Copy, Download, Film, MoreVertical, PenLine, RefreshCw, Repeat2, Rocket, Send, Share2, TriangleAlert, X } from "lucide-react";
 import { toast } from "sonner";
 import { useMutation } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
@@ -16,6 +16,8 @@ import { DeleteVersionButton, RestoreVersionButton } from "@/components/studio/d
 import { useApprove, useExtend, useMotion, useRevise, useDownloadAsset } from "@/hooks/use-creative";
 import { useCanPublish, useIsRestricted } from "@/hooks/use-access";
 import { PublishDialog } from "@/components/studio/publish-dialog";
+import { BoostDialog } from "@/components/studio/boost-dialog";
+import { RunAdsDialog } from "@/components/studio/run-ads-dialog";
 import { RedrawDialog, canRedraw } from "@/components/studio/redraw-dialog";
 import { adWords } from "@/lib/studio/post-caption";
 import { apiErrorMessage } from "@/lib/api/errors";
@@ -38,7 +40,7 @@ const TONE: Record<VersionStatus, Tone> = {
 const ASPECT: Record<string, string> = { "1080x1080": "aspect-square", "1080x1350": "aspect-[4/5]", "1080x1920": "aspect-[9/16]" };
 const when = new Intl.DateTimeFormat("en-KE", { dateStyle: "medium", timeStyle: "short" });
 
-type Open = "revise" | "motion" | "share" | "discard" | "post" | "redraw" | null;
+type Open = "revise" | "motion" | "share" | "discard" | "post" | "redraw" | "runads" | "boost" | null;
 
 export function VersionCard({
   briefId,
@@ -164,6 +166,18 @@ export function VersionCard({
               <Send /> Post
             </Button>
           )}
+          {/* An approved video of the owner's own (an upload or a motion poster) runs as an ad like a
+              made video (owner, 2026-12-05): the same Run ads and Meta boost paths. */}
+          {v.status === "approved" && isMotion && postable && asset && canPublish && !archived && (
+            <Button size="sm" variant="outline" onClick={() => setOpen("runads")}>
+              <Rocket /> Run ads
+            </Button>
+          )}
+          {v.status === "approved" && isMotion && postable && asset && canPublish && !archived && (
+            <Button size="sm" variant="ghost" onClick={() => setOpen("boost")}>
+              Boost on Meta only
+            </Button>
+          )}
           {(v.status === "ready" || v.status === "failed") && !archived && !reviewer && (
             <Button size="sm" variant="outline" onClick={() => setOpen("discard")}>
               <X /> Discard
@@ -232,6 +246,17 @@ export function VersionCard({
           photo={!isMotion}
           defaultCaption={adWords(v.copy as Record<string, unknown> | undefined)}
           seedCaption={seedCaption}
+        />
+      )}
+
+      {open === "runads" && <RunAdsDialog open onOpenChange={(o) => !o && setOpen(null)} versionId={v.id} />}
+      {open === "boost" && asset && (
+        <BoostDialog
+          open
+          onOpenChange={(o) => !o && setOpen(null)}
+          assetId={asset.id}
+          versionId={v.id}
+          defaultText={adWords(v.copy as Record<string, unknown> | undefined)}
         />
       )}
 

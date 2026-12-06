@@ -148,6 +148,11 @@ export function ChangeSceneDialog({
                 <span className="font-medium">New scene:</span> {q.visual}
               </p>
               <p className="mt-1">{changeCostText(q, showUSD)}</p>
+              {q.joined && (
+                <p className="mt-1 text-muted-foreground">
+                  This change joins the changes you already made to this video; they are made together in one new version.
+                </p>
+              )}
               {!q.enough && !showUSD && (
                 <p className="mt-1 flex flex-wrap items-center gap-2 text-destructive">
                   Not enough AI credits for this change. <BuyCreditsBadge />

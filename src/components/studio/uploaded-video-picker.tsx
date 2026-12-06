@@ -28,12 +28,26 @@ export function UploadedVideoPicker({
   return (
     <div className="space-y-1.5">
       <p className="text-xs text-muted-foreground">{label}</p>
-      <div className="flex flex-wrap gap-1.5">
+      {/* A long upload name stays inside the form card: it is cut short with an ellipsis and
+          shown whole on hover (owner, 2026-12-05: it ran into the storyboard area). */}
+      <div className="flex min-w-0 max-w-full flex-wrap gap-1.5">
         {uploads.slice(0, 12).map((v) => {
           const on = picked?.(v) ?? false;
+          const name = v.title || "Uploaded video";
+          const secs = `${Math.round(v.duration_ms / 1000)} s`;
           return (
-            <Button key={v.version_id} type="button" size="sm" variant={on ? "secondary" : "outline"} disabled={on} onClick={() => onPick(v)}>
-              {v.title || "Uploaded video"} ({Math.round(v.duration_ms / 1000)} s)
+            <Button
+              key={v.version_id}
+              type="button"
+              size="sm"
+              variant={on ? "secondary" : "outline"}
+              disabled={on}
+              onClick={() => onPick(v)}
+              title={`${name} (${secs})`}
+              className="min-w-0 max-w-full"
+            >
+              <span className="min-w-0 truncate">{name}</span>
+              <span className="shrink-0">({secs})</span>
             </Button>
           );
         })}

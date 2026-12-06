@@ -37,6 +37,16 @@ export interface SceneChangeResult {
   /** The provider cost, sent to the platform only. */
   cost_usd?: number;
   version?: CreativeVersion;
+  /** The change joins the video's pending new version with the earlier changes; they are made together. */
+  joined?: boolean;
+}
+
+/** One scene change recorded on a version (metadata.scene_changes). */
+export interface SceneChangeEntry {
+  scene_id: string;
+  change?: string;
+  stage?: "storyboard" | "video";
+  at?: string;
 }
 
 export type VideoKind = "template" | "presenter" | "presenter_premium";

@@ -87,7 +87,7 @@ export function TacticsRemixFields({ value, onChange }: { value: TacticsRemixVal
           </div>
           <UploadedVideoPicker
             use="remix"
-            skip={["post", "scene", "testimonial"]}
+            skip={["scene", "testimonial"]}
             label="Your clips to remix"
             onPick={(v) => !read.isPending && read.mutate(v.url)}
           />
