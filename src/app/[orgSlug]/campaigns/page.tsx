@@ -7,7 +7,7 @@ import { useDebouncedValue } from "@bengo-hub/shared-ui-lib/search";
 import { checkAdBudget, type BudgetCheckInput } from "@/lib/api/ads";
 import { apiErrorMessage } from "@/lib/api/errors";
 import { campaignBudgetInput, needsChange, recommendationText } from "@/lib/ads/budget-check";
-import { Megaphone, Plus } from "lucide-react";
+import { Megaphone, Plus, Rocket } from "lucide-react";
 import { FeatureLock, useAnyFeature } from "@bengo-hub/shared-ui-lib/subscription";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -21,6 +21,9 @@ import { MoneyInput } from "@bengo-hub/shared-ui-lib/payments";
 import { CurrencySelect } from "@/components/money/currency-select";
 import { GoogleAdsPanel } from "@/components/campaigns/google-ads-panel";
 import { UnifiedCampaigns } from "@/components/campaigns/unified-campaigns";
+import { RunAdsDialog } from "@/components/studio/run-ads-dialog";
+import { adPreferencesKey } from "@/components/ads/ad-automation-card";
+import { adAutomationApi } from "@/lib/api/ad-automation";
 
 // A new campaign starts in the tenant's currency (the form fills it when currency is empty).
 const empty: CampaignInput = { name: "", campaign_type: "lead_gen", platform: "meta", channel: "whatsapp", currency: "" };
@@ -159,11 +162,25 @@ export default function CampaignsPage() {
   const restricted = useIsRestricted();
   const locked = useAdminLocked();
 
+  // Google-first mode runs Google ads with what I already have, no Studio video needed.
+  const prefs = useQuery({ queryKey: adPreferencesKey, queryFn: adAutomationApi.preferences, staleTime: 60_000 });
+  const [runGoogle, setRunGoogle] = useState(false);
   const newButton = (
     <Button onClick={() => setEditing({ data: empty })}>
       <Plus />
       New campaign
     </Button>
+  );
+  const actions = (
+    <div className="flex flex-wrap gap-2">
+      {!locked && prefs.data?.google_first && (
+        <Button variant="outline" onClick={() => setRunGoogle(true)}>
+          <Rocket />
+          Run Google ads
+        </Button>
+      )}
+      {canCreate ? newButton : <FeatureLock feature="basic_campaigns" mode="block">{newButton}</FeatureLock>}
+    </div>
   );
 
   return (
@@ -172,8 +189,9 @@ export default function CampaignsPage() {
         icon={<Megaphone />}
         title="Campaigns"
         description="Every campaign on Google Ads, Meta and TikTok, and the ones you plan in MarketFlow, with the leads they bring in."
-        actions={restricted ? undefined : canCreate ? newButton : <FeatureLock feature="basic_campaigns" mode="block">{newButton}</FeatureLock>}
+        actions={restricted ? undefined : actions}
       />
+      {runGoogle && <RunAdsDialog open={runGoogle} onOpenChange={setRunGoogle} versionId="" />}
 
       <UnifiedCampaigns orgSlug={orgSlug} isAdmin={!locked} restricted={restricted} />
 

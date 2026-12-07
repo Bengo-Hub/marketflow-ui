@@ -14,8 +14,28 @@ export interface AdPreferences {
   meta_advantage_audience: boolean;
   tiktok_smart_creative: boolean;
   tiktok_smart_targeting: boolean;
+  /** Google-first mode: Google gets what I already have and makes the rest; Run ads needs no Studio video for Google. */
+  google_first?: boolean;
+  /** In Google-first mode, send all my pictures, people in them included. */
+  google_first_all_pictures?: boolean;
   locked?: LockedFeature[];
 }
+
+export type GoogleFirstSwitch = "google_first" | "google_first_all_pictures";
+
+/** Google-first mode's switches, shown on the Google settings. */
+export const GOOGLE_FIRST_SWITCHES: { key: GoogleFirstSwitch; label: string; help: string }[] = [
+  {
+    key: "google_first",
+    label: "Google-first mode",
+    help: "Google gets my texts, pictures, logo, YouTube channel videos, search themes and audience signals and makes the rest. No AI credits are spent on ad assets, and I can run Google ads without a Studio video.",
+  },
+  {
+    key: "google_first_all_pictures",
+    label: "Send all my pictures",
+    help: "In Google-first mode, all my Brand images and website pictures go to Google, people in them included. Switch this off to keep pictures of people out.",
+  },
+];
 
 export type AdSwitch = "meta_advantage_creative" | "meta_advantage_audience" | "tiktok_smart_creative" | "tiktok_smart_targeting";
 
@@ -34,6 +54,8 @@ export const AD_PREFERENCE_DEFAULTS: AdPreferences = {
   meta_advantage_audience: true,
   tiktok_smart_creative: true,
   tiktok_smart_targeting: true,
+  google_first: false,
+  google_first_all_pictures: true,
 };
 
 /** GET /api/v1/library/usage: the business's files against its plan. */
