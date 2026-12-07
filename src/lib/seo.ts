@@ -57,15 +57,18 @@ export function robotsFor(base: string, onTenantDomain: boolean): MetadataRoute.
  * app's host it is the MarketFlow home page plus every business's public page. The home page has
  * no lastModified: a date that changes on every request teaches crawlers to ignore it.
  */
-export function sitemapFor(base: string, profiles: { slug: string; updated_at: string }[] = []): MetadataRoute.Sitemap {
+export function sitemapFor(
+  base: string,
+  profiles: { slug: string; updated_at: string }[] = [],
+  funnels: { slug: string; updated_at: string }[] = [],
+): MetadataRoute.Sitemap {
   const home: MetadataRoute.Sitemap[number] = { url: `${base}/`, changeFrequency: "weekly", priority: 1 };
-  return [
-    home,
-    ...profiles.map((p) => ({
-      url: `${base}/p/${encodeURIComponent(p.slug)}`,
-      lastModified: new Date(p.updated_at),
-      changeFrequency: "weekly" as const,
-      priority: 0.7,
-    })),
-  ];
+  const page = (prefix: string, priority: number) => (p: { slug: string; updated_at: string }) => ({
+    url: `${base}/${prefix}/${encodeURIComponent(p.slug)}`,
+    lastModified: new Date(p.updated_at),
+    changeFrequency: "weekly" as const,
+    priority,
+  });
+  // One sitemap file holds at most 50,000 addresses; profiles come first, then the newest funnels.
+  return [home, ...profiles.map(page("p", 0.7)), ...funnels.map(page("f", 0.6))].slice(0, 50000);
 }

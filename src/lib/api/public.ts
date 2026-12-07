@@ -100,6 +100,21 @@ export async function getSitemapProfiles(): Promise<SitemapProfile[]> {
   }
 }
 
+/**
+ * Every published funnel page (/f/{slug}) of an active business for the sitemap, so the platform's
+ * Search Console property covers every tenant's landing pages. Same failure rule as the profiles.
+ */
+export async function getSitemapFunnels(): Promise<SitemapProfile[]> {
+  try {
+    const r = await fetch(`${API_URL}/api/v1/public/sitemap/funnels`, { next: { revalidate: 900 }, signal: AbortSignal.timeout(5000) });
+    if (!r.ok) return [];
+    const body = (await r.json()) as { funnels?: SitemapProfile[] };
+    return Array.isArray(body.funnels) ? body.funnels : [];
+  } catch {
+    return [];
+  }
+}
+
 /** The tenant's brand colour from SSO (auth-api owns tenant branding), cached for an hour. */
 export async function getTenantBrandColor(slug: string): Promise<string | null> {
   try {

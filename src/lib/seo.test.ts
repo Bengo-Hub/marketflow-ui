@@ -40,4 +40,8 @@ describe("robots and sitemap", () => {
     const map = sitemapFor(APP_URL, [{ slug: "jane doe", updated_at: "2026-12-01T10:00:00Z" }]);
     expect(map[1]).toEqual(expect.objectContaining({ url: `${APP_URL}/p/jane%20doe`, lastModified: new Date("2026-12-01T10:00:00Z") }));
   });
+  it("adds each published funnel after the profiles", () => {
+    const map = sitemapFor(APP_URL, [{ slug: "jane", updated_at: "2026-12-01T10:00:00Z" }], [{ slug: "aloe offer", updated_at: "2026-12-02T10:00:00Z" }]);
+    expect(map.map((m) => m.url)).toEqual([`${APP_URL}/`, `${APP_URL}/p/jane`, `${APP_URL}/f/aloe%20offer`]);
+  });
 });
