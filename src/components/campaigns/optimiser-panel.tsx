@@ -26,7 +26,7 @@ import { checkNowRefusal, planRefusal, type PlanRefusal } from "@/lib/api/plan-l
 
 const when = new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
-/** Google's optimisation score with its week's change and a small line of the last 30 days. */
+/** A platform score (Google's optimisation score, Meta's opportunity score) with its week's change and a small line of the last 30 days. */
 function ScoreLine({ label, points }: { label: string; points?: ScorePoint[] }) {
   const text = scoreText(points);
   if (!points || !text) return null;
@@ -52,6 +52,28 @@ function ScoreLine({ label, points }: { label: string; points?: ScorePoint[] }) 
   );
 }
 
+/** The words that differ between the Google and Meta panels; everything else is shared. */
+export const PANEL_TEXT = {
+  google: {
+    name: "Google",
+    ads: "Google Ads",
+    description:
+      "MarketFlow applies free improvements on its own (texts, videos, Google's automatic assets and its suggestions that cost nothing, a lead page, a lead form, better placements) and lists them here with Undo. Anything that changes what you spend waits for your approval, here or by replying YES to the Monday summary on WhatsApp.",
+    campaignScore: "This campaign's optimisation score",
+    accountScore: "Account optimisation score",
+  },
+  meta: {
+    name: "Meta",
+    ads: "Meta Ads Manager",
+    description:
+      "MarketFlow reads Meta's recommendations and your ads' quality, engagement and conversion rankings every day and lists them here. Meta cannot undo a recommendation once it is applied, so each one waits for your Apply; the ones that change spend are marked. Rankings below average come with the steps and a link to the ad in Ads Manager.",
+    campaignScore: "",
+    accountScore: "Meta opportunity score",
+  },
+} as const;
+
+export type PanelPlatform = keyof typeof PANEL_TEXT;
+
 const tone = (c: OptimiserChange): Tone =>
   c.status === "applied" || c.status === "approved" || c.status === "resolved"
     ? "success"
@@ -66,7 +88,16 @@ const tone = (c: OptimiserChange): Tone =>
  * waits for the owner. Anything that changes spend is never applied without Approve. Each change
  * shows once, with its current status; earlier tries that failed are folded under it.
  */
-export function OptimiserPanel({ accountId, campaignId }: { accountId: string; campaignId: string }) {
+export function OptimiserPanel({
+  accountId,
+  campaignId,
+  platform = "google",
+}: {
+  accountId: string;
+  campaignId: string;
+  platform?: PanelPlatform;
+}) {
+  const text = PANEL_TEXT[platform];
   const qc = useQueryClient();
   const [replace, setReplace] = useState<OptimiserChange | null>(null);
   // A plan refusal (a storage limit on Approve, or Check now outside the plan) stays on the panel
@@ -80,7 +111,7 @@ export function OptimiserPanel({ accountId, campaignId }: { accountId: string; c
     mutationFn: ({ id, action }: { id: string; action: "undo" | "approve" | "dismiss" }) => optimiserApi.act(id, action),
     onMutate: () => setRefusal(null),
     onSuccess: (c) => {
-      if (c.status === "manual") toast.warning(c.error || "This one needs a step in Google Ads");
+      if (c.status === "manual") toast.warning(c.error || `This one needs a step in ${text.ads}`);
       else toast.success(c.status === "undone" ? "Undone" : c.status === "dismissed" ? "Dismissed" : "Applied");
       void qc.invalidateQueries({ queryKey: ["ads-optimise", accountId] });
       void qc.invalidateQueries({ queryKey: ["google-assets", accountId] });
@@ -98,7 +129,7 @@ export function OptimiserPanel({ accountId, campaignId }: { accountId: string; c
     onMutate: () => setRefusal(null),
     onSuccess: (r) => {
       if (r.error) toast.warning(`Checked, with a problem: ${r.error}`);
-      else toast.success("Checked. Earlier refusals were tried again; each one shows what Google said.");
+      else toast.success(`Checked. Earlier refusals were tried again; each one shows what ${text.name} said.`);
       void qc.invalidateQueries({ queryKey: ["ads-optimise", accountId] });
     },
     onError: (e) => {
@@ -110,8 +141,8 @@ export function OptimiserPanel({ accountId, campaignId }: { accountId: string; c
   const retry = useMutation({
     mutationFn: (id: string) => optimiserApi.retry(id),
     onSuccess: (c) => {
-      if (c.status === "applied") toast.success("Done. Google accepted it this time.");
-      else if (c.status === "resolved") toast.success("Already fixed in Google Ads.");
+      if (c.status === "applied") toast.success(`Done. ${text.name} accepted it this time.`);
+      else if (c.status === "resolved") toast.success(`Already fixed in ${text.ads}.`);
       else toast.warning(c.error ? `Still not accepted: ${c.error}` : "Tried again; nothing changed yet.");
       void qc.invalidateQueries({ queryKey: ["ads-optimise", accountId] });
     },
@@ -254,7 +285,7 @@ export function OptimiserPanel({ accountId, campaignId }: { accountId: string; c
   return (
     <GlassPanel
       title="Automatic improvements"
-      description="MarketFlow applies free improvements on its own (texts, videos, Google's automatic assets and its suggestions that cost nothing, a lead page, a lead form, better placements) and lists them here with Undo. Anything that changes what you spend waits for your approval, here or by replying YES to the Monday summary on WhatsApp."
+      description={text.description}
       actions={
         canManage ? (
           <Button size="sm" variant="outline" disabled={run.isPending} onClick={() => run.mutate()}>
@@ -279,7 +310,7 @@ export function OptimiserPanel({ accountId, campaignId }: { accountId: string; c
         open={deleting !== null}
         onOpenChange={(open) => !open && setDeleting(null)}
         title="Delete this change for good?"
-        description="It disappears from this list with its earlier tries. Nothing changes in Google Ads."
+        description={`It disappears from this list with its earlier tries. Nothing changes in ${text.ads}.`}
         confirmLabel="Delete"
         pending={remove.isPending}
         onConfirm={() => {
@@ -287,9 +318,9 @@ export function OptimiserPanel({ accountId, campaignId }: { accountId: string; c
         }}
       />
       {lastChecked && <p className="mb-2 text-xs text-muted-foreground">Last checked {when.format(new Date(lastChecked))}</p>}
-      <ScoreLine label="This campaign's optimisation score" points={q.data?.score?.campaign} />
-      <ScoreLine label="Account optimisation score" points={account.data?.score?.account} />
-      {account.data?.recommendation_mode === "approve" && (
+      {text.campaignScore && <ScoreLine label={text.campaignScore} points={q.data?.score?.campaign} />}
+      <ScoreLine label={text.accountScore} points={account.data?.score?.account} />
+      {platform === "google" && account.data?.recommendation_mode === "approve" && (
         <p className="mb-2 text-xs text-muted-foreground">Google&apos;s suggestions that cost nothing wait for your approval (Settings, Ads setup, Ad automation).</p>
       )}
       {refusal && <RefusalNote refusal={refusal} className="mb-3" />}
