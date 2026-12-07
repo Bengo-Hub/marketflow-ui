@@ -11,6 +11,7 @@ import { DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { CapsuleTabs, Field } from "@/components/ui-kit";
 import { apiErrorMessage } from "@/lib/api/errors";
+import { DEFAULT_CLIP, inputSpaceKey } from "@/components/studio/clip-upload";
 import { POSTER_MAX_BYTES, studioExtrasApi, UPLOAD_MAX_BYTES, UPLOAD_MAX_SECONDS, type UploadTicket, type UploadUse } from "@/lib/api/studio-extras";
 
 export interface Picked {
@@ -95,7 +96,7 @@ export const POSTER_TYPES = ["image/jpeg", "image/png", "image/webp"];
 
 const USES: { value: UploadUse; label: string; hint: string }[] = [
   { value: "post", label: "Post it", hint: "Post or boost it on your pages like a made ad." },
-  { value: "scene", label: "Ad scene", hint: "A short clip (up to 30 seconds) to use as a scene in a made ad." },
+  { value: "scene", label: "Ad scene", hint: "A short clip to use as a scene in a made ad." },
   { value: "testimonial", label: "Testimonial", hint: "A customer's review video for your profile and ads." },
 ];
 
@@ -115,6 +116,9 @@ export function UploadVideoForm({ onDone }: { onDone: (briefId?: string) => void
   const [problem, setProblem] = useState("");
   // A poster is uploaded to post it; scenes and testimonials are videos.
   const use: UploadUse = picked?.image ? "post" : useChoice;
+  // The clip limit is the platform's setting (creative.clip_uploads), read with the upload space.
+  const clipSpace = useQuery({ queryKey: inputSpaceKey, queryFn: studioExtrasApi.inputSpace, staleTime: 60_000, retry: false });
+  const clipLimit = clipSpace.data?.clip?.max_seconds ?? DEFAULT_CLIP.max_seconds;
   const quote = useQuery({ queryKey: ["upload-quote"], queryFn: () => publishingApi.uploadQuote(), staleTime: 60_000, retry: false });
   const priceNote = use === "post" ? uploadPriceNote(quote.data) : "";
   const lowCredits = use === "post" && !!quote.data && !quote.data.included && quote.data.balance >= 0 && quote.data.balance < quote.data.credits_per_platform;
@@ -205,7 +209,7 @@ export function UploadVideoForm({ onDone }: { onDone: (briefId?: string) => void
         {picked?.image ? (
           <p className="text-sm text-muted-foreground">A poster is uploaded to post it on Facebook and Instagram.</p>
         ) : (
-          <Field label="What is it for?" hint={USES.find((u) => u.value === use)?.hint}>
+          <Field label="What is it for?" hint={use === "scene" ? `A short clip (up to ${clipLimit} seconds) to use as a scene in a made ad.` : USES.find((u) => u.value === use)?.hint}>
             <CapsuleTabs label="What is it for?" value={use} onChange={setUse} options={USES.map(({ value, label }) => ({ value, label }))} />
           </Field>
         )}

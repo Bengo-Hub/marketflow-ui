@@ -16,7 +16,7 @@ export const CLIP_ACCEPT = "video/mp4,video/quicktime,video/webm,.mp4,.mov,.webm
 export const inputSpaceKey = ["creative-inputs"] as const;
 
 /** Fallback clip limits while the space has not been read (marketflow-api creative.clip_uploads). */
-const DEFAULT_CLIP = { max_seconds: 30, max_mb: 200 };
+export const DEFAULT_CLIP = { max_seconds: 60, max_mb: 200 };
 
 /**
  * Why a clip cannot be uploaded, or "" when it can: too long, too big or another type. The
