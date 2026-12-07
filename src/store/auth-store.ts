@@ -19,12 +19,33 @@ import { isCookieSessionEnabled, scrubStoredTokens } from "@/lib/auth/session-mo
 
 const AUTH_STORAGE_KEY = "marketflow-auth";
 
+/** sessionStorage flag: the sign-in under way is a silent check (prompt=none). */
+export const SILENT_PROBE_KEY = "sso_silent_probe";
+/** sessionStorage flag: this tab already ran its one silent check or automatic retry. */
+export const SSO_AUTO_DONE_KEY = "sso_auto_done";
+
 /** True from the first logout call until the browser leaves the page (same fix as inventory-ui 9460a99). */
 let loggingOut = false;
 
 /** Whether a logout is under way; nothing may start an SSO sign-in while it is. */
 export function isLoggingOut(): boolean {
   return loggingOut;
+}
+
+/**
+ * The profile right after a sign-in. A first sign-in can reach auth-api before the account has
+ * finished syncing, so it retries with growing waits (1.5, 3, 6 and 12 seconds, about 22 in all)
+ * and then gives up; the old five quick tries (7.5 seconds) left a first sign-in with no profile.
+ */
+async function fetchProfileWithBackoff(token: string): Promise<UserProfile | null> {
+  for (let attempt = 0, wait = 1500; attempt < 5; attempt++, wait *= 2) {
+    try {
+      return await fetchProfile(token);
+    } catch {
+      if (attempt < 4) await new Promise((r) => setTimeout(r, wait));
+    }
+  }
+  return null;
 }
 
 // Cookie session: tokens stored by the old flow are dropped before the store loads.
@@ -51,7 +72,7 @@ interface AuthState {
   error: string | null;
 
   initialize: () => Promise<void>;
-  redirectToSSO: (returnTo?: string, tenant?: string, opts?: { signup?: boolean; invite?: string; referralCode?: string }) => Promise<void>;
+  redirectToSSO: (returnTo?: string, tenant?: string, opts?: { signup?: boolean; invite?: string; referralCode?: string; silent?: boolean }) => Promise<void>;
   handleSSOCallback: (code: string, callbackUrl: string) => Promise<void>;
   logout: () => Promise<void>;
   syncTenantToStorage: (user: UserProfile | null) => void;
@@ -120,12 +141,15 @@ export const useAuthStore = create<AuthState>()(
         storeState(state);
 
         if (returnTo) sessionStorage.setItem("sso_return_to", returnTo);
+        // A silent check (prompt=none) is marked so the callback takes login_required quietly.
+        if (opts?.silent) sessionStorage.setItem(SILENT_PROBE_KEY, "1");
+        else sessionStorage.removeItem(SILENT_PROBE_KEY);
 
         const callbackUrl = tenant
           ? `${window.location.origin}/${tenant}/auth/callback`
           : `${window.location.origin}/auth/callback`;
 
-        const url = buildAuthorizeUrl({ codeChallenge: challenge, state, redirectUri: callbackUrl, tenant, signup: opts?.signup, invite: opts?.invite, referralCode: opts?.referralCode });
+        const url = buildAuthorizeUrl({ codeChallenge: challenge, state, redirectUri: callbackUrl, tenant, signup: opts?.signup, invite: opts?.invite, referralCode: opts?.referralCode, silent: opts?.silent });
         window.location.href = url;
       },
 
@@ -154,26 +178,13 @@ export const useAuthStore = create<AuthState>()(
 
           set({ session });
 
-          // Fetch profile with retry (JIT sync may take a moment)
-          let attempts = 0;
-          while (attempts < 5) {
-            try {
-              const user = await fetchProfile(session.accessToken);
-              get().syncTenantToStorage(user);
-              set({
-                user,
-                status: "authenticated",
-                isAuthenticated: true,
-                lastAuthenticatedAt: Date.now(),
-              });
-              return;
-            } catch {
-              attempts++;
-              await new Promise((r) => setTimeout(r, 1500));
-            }
+          const user = await fetchProfileWithBackoff(session.accessToken);
+          if (user) {
+            get().syncTenantToStorage(user);
+            set({ user, status: "authenticated", isAuthenticated: true, lastAuthenticatedAt: Date.now() });
+            return;
           }
-
-          // Profile fetch failed after retries but tokens are valid
+          // Tokens are valid but no profile: the callback shows a retry instead of the home page.
           set({ status: "authenticated", lastAuthenticatedAt: Date.now() });
         } catch {
           set({ status: "error", error: "Sign-in failed. Please try again." });
@@ -329,21 +340,11 @@ async function startFromCallback(refreshToken: string | undefined): Promise<void
     return;
   }
 
-  // Fetch profile with retry (JIT sync may take a moment)
-  for (let attempts = 0; attempts < 5; attempts++) {
-    try {
-      const user = await fetchProfile(outcome.token);
-      useAuthStore.getState().syncTenantToStorage(user);
-      useAuthStore.setState({
-        user,
-        status: "authenticated",
-        isAuthenticated: true,
-        lastAuthenticatedAt: Date.now(),
-      });
-      return;
-    } catch {
-      await new Promise((r) => setTimeout(r, 1500));
-    }
+  const user = await fetchProfileWithBackoff(outcome.token);
+  if (user) {
+    useAuthStore.getState().syncTenantToStorage(user);
+    useAuthStore.setState({ user, status: "authenticated", isAuthenticated: true, lastAuthenticatedAt: Date.now() });
+    return;
   }
 
   // Profile fetch failed after retries but the session is valid

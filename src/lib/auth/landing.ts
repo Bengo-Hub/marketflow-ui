@@ -5,7 +5,7 @@
  */
 
 /** First path segments of pages outside any workspace: the landing page and the public routes. */
-const PUBLIC_SEGMENTS = new Set(["", "auth", "join", "403", "api", "book", "f", "p", "s", "t", "veto", "data-deletion"]);
+const PUBLIC_SEGMENTS = new Set(["", "auth", "sign-in", "join", "403", "api", "book", "f", "p", "s", "t", "veto", "data-deletion"]);
 
 /** True when a stored return path is a page inside an organisation or the platform console. */
 export function returnsToWorkspace(pathname: string): boolean {
@@ -17,6 +17,33 @@ export function returnsToWorkspace(pathname: string): boolean {
 export function landingAfterSignIn(user: { preferredSlug?: string; tenantSlug?: string } | null | undefined): string {
   const slug = user?.preferredSlug || user?.tenantSlug || "";
   return slug ? `/${slug}/dashboard` : "/";
+}
+
+/** Crawlers and test browsers: they never get the silent SSO check, so the page stays indexable. */
+const BOT_UA = /bot|crawl|spider|slurp|lighthouse|headless|facebookexternalhit|preview/i;
+
+/**
+ * Whether the home page should run its one silent SSO check (prompt=none). Only for a visitor who
+ * almost surely holds an SSO session: one who came from the accounts or SSO site (its app links),
+ * or a link that asks for it with ?sso=1. Never for crawlers, a visitor the saved session already
+ * knows (the header offers the workspace), or a tab that already ran its check.
+ */
+export function shouldProbeSso(opts: {
+  referrer: string;
+  search: string;
+  userAgent: string;
+  signedIn: boolean;
+  alreadyTried: boolean;
+  ssoHosts: string[];
+}): boolean {
+  if (opts.signedIn || opts.alreadyTried || BOT_UA.test(opts.userAgent)) return false;
+  if (new URLSearchParams(opts.search).get("sso") === "1") return true;
+  try {
+    const host = new URL(opts.referrer).host;
+    return opts.ssoHosts.includes(host);
+  } catch {
+    return false;
+  }
 }
 
 /**

@@ -32,6 +32,8 @@ export function generateState(): string {
 // ── Session Storage (PKCE flow state) ─────────────────────────────────────
 
 export function storeVerifier(v: string) { sessionStorage.setItem("pkce_verifier", v); }
+/** Whether this tab holds the verifier for a sign-in it started (read without using it up). */
+export function hasVerifier(): boolean { return sessionStorage.getItem("pkce_verifier") !== null; }
 export function consumeVerifier(): string | null {
   const v = sessionStorage.getItem("pkce_verifier");
   sessionStorage.removeItem("pkce_verifier");
@@ -57,6 +59,11 @@ export function buildAuthorizeUrl(opts: {
   invite?: string;
   /** A gift a friend link's code (CV-...), passed on to sign-up as ?ref= (auth-api keeps it only when well formed). */
   referralCode?: string;
+  /**
+   * Silent check (OIDC prompt=none): with an SSO session auth-api answers with a code at once;
+   * without one it comes back with error=login_required instead of showing its sign-in page.
+   */
+  silent?: boolean;
 }): string {
   const params = new URLSearchParams({
     response_type: "code",
@@ -69,6 +76,7 @@ export function buildAuthorizeUrl(opts: {
   });
   if (opts.tenant) params.set("tenant", opts.tenant);
   if (opts.signup) params.set("prompt", "create");
+  else if (opts.silent) params.set("prompt", "none");
   if (opts.invite) params.set("invite", opts.invite);
   if (opts.referralCode) params.set("ref", opts.referralCode);
   return `${SSO_BASE_URL}/api/v1/authorize?${params.toString()}`;

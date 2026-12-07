@@ -1,6 +1,7 @@
 import type { NextConfig } from "next";
 import withPWA from "@ducanh2912/next-pwa";
 import { securityHeaders } from "./src/lib/security-headers";
+import { shortPathRedirects } from "./src/lib/short-paths";
 
 const nextConfig: NextConfig = {
   output: "standalone",
@@ -10,6 +11,9 @@ const nextConfig: NextConfig = {
   turbopack: {},
   async headers() {
     return securityHeaders(process.env, process.env.NODE_ENV === "development");
+  },
+  async redirects() {
+    return shortPathRedirects(process.env);
   },
   images: {
     remotePatterns: [

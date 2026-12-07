@@ -3,8 +3,8 @@
 import { Suspense, useEffect, useRef, useState } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import { SSOCallbackError } from "@bengo-hub/shared-ui-lib/auth";
-import type { UserProfile } from "@/lib/auth/pkce";
-import { useAuthStore } from "@/store/auth-store";
+import { hasVerifier, type UserProfile } from "@/lib/auth/pkce";
+import { SILENT_PROBE_KEY, SSO_AUTO_DONE_KEY, useAuthStore } from "@/store/auth-store";
 import { useOutletFilterStore } from "@/store/outlet-filter";
 import { landingAfterSignIn, returnsToWorkspace } from "@/lib/auth/landing";
 
@@ -32,18 +32,45 @@ function CallbackHandler() {
   const oauthError = searchParams.get("error");
   const oauthErrorDescription = searchParams.get("error_description");
 
+  // The home page's silent check found no SSO session: back to the home page, no error.
+  const silentMiss = oauthError === "login_required" && typeof window !== "undefined" && sessionStorage.getItem(SILENT_PROBE_KEY) === "1";
+
   useEffect(() => {
+    if (silentMiss) {
+      sessionStorage.removeItem(SILENT_PROBE_KEY);
+      router.replace("/");
+      return;
+    }
     const code = searchParams.get("code");
     if (!code || hasStarted.current) return;
     hasStarted.current = true;
+    sessionStorage.removeItem(SILENT_PROBE_KEY);
 
     const callbackUrl = `${window.location.origin}/auth/callback`;
     const store = useAuthStore.getState();
+    // The sign-in started in another tab or on another address, so this tab has no verifier and
+    // the code cannot be used. The SSO session is live, so one fresh sign-in finishes at once.
+    if (!hasVerifier() && sessionStorage.getItem(SSO_AUTO_DONE_KEY) !== "1") {
+      sessionStorage.setItem(SSO_AUTO_DONE_KEY, "1");
+      void store.redirectToSSO();
+      return;
+    }
 
     store.handleSSOCallback(code, callbackUrl).then(() => {
+      const after = useAuthStore.getState();
+      // Never fall through to the home page on a failed sign-in: that looked signed out and the
+      // person had to press Sign in again. Show what failed, with a retry.
+      if (after.status === "error") {
+        setExchangeError(after.error || "Sign-in failed. Please try again.");
+        return;
+      }
+      if (!after.user) {
+        setExchangeError("You are signed in, but your account did not load. Please try again.");
+        return;
+      }
       const returnTo = sessionStorage.getItem("sso_return_to");
       sessionStorage.removeItem("sso_return_to");
-      const user = useAuthStore.getState().user;
+      const user = after.user;
 
       // Auto-preselect outlet from JWT claims for non-platform, non-HQ users.
       if (user && !user.isPlatformOwner) {
@@ -105,9 +132,9 @@ function CallbackHandler() {
     }).catch((err: unknown) => {
       setExchangeError(err instanceof Error ? err.message : "Token exchange failed");
     });
-  }, [searchParams, router]);
+  }, [searchParams, router, silentMiss]);
 
-  if (oauthError || exchangeError) {
+  if ((oauthError && !silentMiss) || exchangeError) {
     return (
       <SSOCallbackError
         error={oauthError || "auth_error"}

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { AppCanvas } from "@/components/ui-kit";
+import { SsoHandoff } from "@/components/landing/auth-actions";
 import { SiteNav } from "@/components/landing/site-nav";
 import { Hero } from "@/components/landing/hero";
 import { Gap, Journey } from "@/components/landing/journey";
@@ -55,6 +56,7 @@ export default function LandingPage() {
       </main>
       <SiteFooter />
       <VeraLoader />
+      <SsoHandoff />
     </div>
   );
 }
