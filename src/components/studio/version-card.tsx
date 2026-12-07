@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Check, Clock, Copy, Download, Film, MoreVertical, PenLine, RefreshCw, Repeat2, Rocket, Send, Share2, TriangleAlert, X } from "lucide-react";
+import { Check, Clock, Copy, Download, Film, MoreVertical, PenLine, RefreshCw, Repeat2, Rocket, Send, Share2, Trash2, TriangleAlert, X } from "lucide-react";
 import { toast } from "sonner";
 import { useMutation } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
@@ -10,7 +10,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { CapsuleTabs, Field, ToneBadge, humanize, type Tone } from "@/components/ui-kit";
-import { DiscardDialog } from "@/components/studio/discard-dialog";
+import { DeleteForeverDialog, DiscardDialog } from "@/components/studio/discard-dialog";
 import { BuyCreditsBadge, useAiCreditsOut } from "@/components/billing/buy-credits-badge";
 import { DeleteVersionButton, RestoreVersionButton } from "@/components/studio/delete-version-button";
 import { useApprove, useExtend, useMotion, useRevise, useDownloadAsset } from "@/hooks/use-creative";
@@ -40,7 +40,7 @@ const TONE: Record<VersionStatus, Tone> = {
 const ASPECT: Record<string, string> = { "1080x1080": "aspect-square", "1080x1350": "aspect-[4/5]", "1080x1920": "aspect-[9/16]" };
 const when = new Intl.DateTimeFormat("en-KE", { dateStyle: "medium", timeStyle: "short" });
 
-type Open = "revise" | "motion" | "share" | "discard" | "post" | "redraw" | "runads" | "boost" | null;
+type Open = "revise" | "motion" | "share" | "discard" | "post" | "redraw" | "runads" | "boost" | "forever" | null;
 
 export function VersionCard({
   briefId,
@@ -185,6 +185,12 @@ export function VersionCard({
           )}
           {canApprove && !v.approved_at && !reviewer && !!v.metadata?.discarded_at && <RestoreVersionButton briefId={briefId} versionId={v.id} />}
           {canApprove && !v.approved_at && !reviewer && <DeleteVersionButton briefId={briefId} versionId={v.id} versionNo={v.version_no} />}
+          {/* An approved poster is deleted for good like a video (owner, 2026-12-07). */}
+          {canApprove && !!v.approved_at && (isPoster || isMotion) && !busy && !reviewer && (
+            <Button size="sm" variant="ghost" className="text-destructive" onClick={() => setOpen("forever")}>
+              <Trash2 /> Delete for good
+            </Button>
+          )}
           {asset && finished && !uploadDeletedAfterPost(v) && (
             // The API serves the file as an attachment and records the download (an approved video then
             // starts its removal countdown), so the file is saved and no tab opens.
@@ -261,6 +267,14 @@ export function VersionCard({
       )}
 
       {redrawable && <RedrawDialog briefId={briefId} versionId={v.id} motion={isMotion} open={open === "redraw"} onOpenChange={(o) => !o && setOpen(null)} />}
+
+      <DeleteForeverDialog
+        open={open === "forever"}
+        onOpenChange={(o) => !o && setOpen(null)}
+        briefId={briefId}
+        versionId={v.id}
+        what={isMotion ? "moving poster" : "poster"}
+      />
 
       <DiscardDialog
         open={open === "discard"}
