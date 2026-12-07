@@ -39,6 +39,14 @@ export function runsOnAdPlatform(c: Pick<Campaign, "connected_account_id" | "met
   return Boolean(c?.connected_account_id || c?.meta_campaign_id);
 }
 
+/**
+ * Send SMS belongs to an SMS campaign of our own, and only while SMS can be sent at all (the
+ * platform has no SMS gateway yet). A boost on Meta, Google or TikTok never shows it.
+ */
+export function canSendSMS(c: Pick<Campaign, "channel" | "connected_account_id" | "meta_campaign_id" | "platform"> | undefined, smsAvailable: boolean): boolean {
+  return smsAvailable && c?.channel === "sms" && !runsOnAdPlatform(c);
+}
+
 export interface CampaignInput {
   name: string;
   campaign_type?: string;

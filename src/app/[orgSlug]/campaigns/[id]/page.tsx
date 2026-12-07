@@ -9,7 +9,9 @@ import { LeadTrendChart } from "@/components/dashboard/charts";
 import type { DataTableColumn } from "@bengo-hub/shared-ui-lib/data-table";
 import { CapsuleTabs, EmptyState, ErrorState, GlassPanel, ListTable, StatCard, StatusBadge, ToneBadge, humanize } from "@/components/ui-kit";
 import { useCampaign, useCampaignAction, useCampaignMetrics } from "@/hooks/use-campaigns";
-import { formatMoney, runsOnAdPlatform, type CampaignMetrics } from "@/lib/api/campaigns";
+import { useCredits } from "@/hooks/use-billing";
+import { creditCards } from "@/lib/api/billing";
+import { canSendSMS, formatMoney, runsOnAdPlatform, type CampaignMetrics } from "@/lib/api/campaigns";
 import { useIsRestricted } from "@/hooks/use-access";
 import { metaReviewLabel } from "@/lib/campaigns/review";
 import { isUuid } from "@/lib/utils";
@@ -31,6 +33,8 @@ export default function CampaignDetailPage() {
   const restricted = useIsRestricted();
   const canAct = !restricted || runsOnAdPlatform(c);
   const review = c ? metaReviewLabel(c) : null;
+  const credits = useCredits();
+  const smsAvailable = creditCards(credits.data ?? []).smsAvailable;
   const t = metrics.data?.totals;
   const currency = metrics.data?.series[0]?.currency || c?.currency || "KES";
   const series = metrics.data?.series ?? [];
@@ -57,7 +61,7 @@ export default function CampaignDetailPage() {
       {campaign.isError && <ErrorState message="Could not load this campaign." onRetry={() => void campaign.refetch()} />}
 
       <div className="glass flex flex-col gap-4 rounded-[1.25rem] p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
-        <div>
+        <div className="min-w-0">
           <h1 className="font-display text-2xl font-semibold tracking-tight">{c?.name ?? "Campaign"}</h1>
           {c && (
             <div className="mt-2 flex flex-wrap items-center gap-2">
@@ -66,8 +70,14 @@ export default function CampaignDetailPage() {
               {c.channel && <ToneBadge tone="info">{c.channel === "sms" ? "SMS" : humanize(c.channel)}</ToneBadge>}
               {c.budget_daily ? <span className="text-sm text-muted-foreground">{formatMoney(c.budget_daily, c.currency)} a day</span> : null}
               {c.budget_total ? <span className="text-sm text-muted-foreground">{formatMoney(c.budget_total, c.currency)} in total</span> : null}
-              {review && <ToneBadge tone={review.tone}>{review.text}</ToneBadge>}
+              {review && review.tone !== "danger" && <ToneBadge tone={review.tone}>{review.text}</ToneBadge>}
             </div>
+          )}
+          {/* A failure is a sentence, not a badge: a long one pushed the whole page sideways. */}
+          {review?.tone === "danger" && (
+            <p role="alert" className="mt-3 max-w-2xl break-words text-sm text-destructive">
+              {review.text}
+            </p>
           )}
         </div>
         <div className="flex flex-wrap gap-2">
@@ -81,7 +91,7 @@ export default function CampaignDetailPage() {
               <Play /> {c.status === "draft" ? "Start" : "Resume"}
             </Button>
           )}
-          {!restricted && <SendSMSDialog campaignId={id} campaignName={c?.name} />}
+          {!restricted && canSendSMS(c, smsAvailable) && <SendSMSDialog campaignId={id} campaignName={c?.name} />}
         </div>
       </div>
 
