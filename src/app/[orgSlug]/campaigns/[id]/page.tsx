@@ -3,12 +3,12 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { ArrowLeft, Coins, Eye, MousePointerClick, Pause, Play, Target } from "lucide-react";
+import { ArrowLeft, Coins, Eye, MousePointerClick, Pause, Play, RotateCcw, Target } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { LeadTrendChart } from "@/components/dashboard/charts";
 import type { DataTableColumn } from "@bengo-hub/shared-ui-lib/data-table";
 import { CapsuleTabs, EmptyState, ErrorState, GlassPanel, ListTable, StatCard, StatusBadge, ToneBadge, humanize } from "@/components/ui-kit";
-import { useCampaign, useCampaignAction, useCampaignMetrics } from "@/hooks/use-campaigns";
+import { useBoostRetry, useBoostRetryable, useCampaign, useCampaignAction, useCampaignMetrics } from "@/hooks/use-campaigns";
 import { useCredits } from "@/hooks/use-billing";
 import { creditCards } from "@/lib/api/billing";
 import { canSendSMS, formatMoney, runsOnAdPlatform, type CampaignMetrics } from "@/lib/api/campaigns";
@@ -29,6 +29,9 @@ export default function CampaignDetailPage() {
   const metrics = useCampaignMetrics(id, Number(days));
   const action = useCampaignAction();
   const c = campaign.data;
+  // "Try again" for a boost that failed while launching at a step it can resume from.
+  const retryable = useBoostRetryable(c);
+  const retry = useBoostRetry();
   // The app reviewer pauses and resumes a boost (an ad-platform campaign) only; no SMS.
   const restricted = useIsRestricted();
   const canAct = !restricted || runsOnAdPlatform(c);
@@ -89,6 +92,11 @@ export default function CampaignDetailPage() {
           {(c?.status === "paused" || (c?.status === "draft" && !restricted)) && canAct && (
             <Button disabled={action.isPending} onClick={() => action.mutate({ id, action: "resume", campaign: c })}>
               <Play /> {c.status === "draft" ? "Start" : "Resume"}
+            </Button>
+          )}
+          {retryable.data === true && canAct && (
+            <Button disabled={retry.isPending} onClick={() => retry.mutate(id)}>
+              <RotateCcw /> {retry.isPending ? "Trying again..." : "Try again"}
             </Button>
           )}
           {!restricted && canSendSMS(c, smsAvailable) && <SendSMSDialog campaignId={id} campaignName={c?.name} />}

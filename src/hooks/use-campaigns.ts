@@ -54,6 +54,35 @@ export function useSaveCampaign() {
 }
 
 /**
+ * Whether a failed Meta boost can be tried again (the boost GET's retryable). Asked only for a
+ * failed boost, so other campaigns make no extra call.
+ */
+export function useBoostRetryable(c: Campaign | undefined) {
+  const failedBoost = !!c && c.status === "failed" && c.platform === "meta" && runsOnAdPlatform(c);
+  return useQuery({
+    queryKey: ["boost", c?.id, "retryable"],
+    queryFn: () => adsApi.get(c!.id).then((b) => b.retryable === true),
+    enabled: failedBoost,
+    staleTime: 30_000,
+  });
+}
+
+/** Starts a failed boost again at the step it stopped at (POST /ads/boosts/{id}/retry). */
+export function useBoostRetry() {
+  const invalidate = useInvalidate();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => adsApi.retry(id),
+    onSuccess: (_b, id) => {
+      toast.success("Trying the boost again. It carries on from where it stopped.");
+      invalidate(id);
+      void qc.invalidateQueries({ queryKey: ["boost", id] });
+    },
+    onError: (e) => toast.error(apiErrorMessage(e, "Could not try the boost again")),
+  });
+}
+
+/**
  * Pause or resume (the /pause and /resume endpoints had no UI), or end. DELETE /campaigns/{id}
  * does not delete: it marks the campaign completed, so the UI calls it "End".
  */

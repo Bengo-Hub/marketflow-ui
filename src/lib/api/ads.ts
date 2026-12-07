@@ -196,6 +196,11 @@ export interface Boost {
     funding_seen?: { funding: Funding; balance: number; shortfall: number; currency?: string; at: string };
   };
   quote?: AdQuote;
+  /**
+   * True when the boost failed while launching at a step it can resume from, so "Try again"
+   * (POST /boosts/{id}/retry) carries on there. Missing on an older server.
+   */
+  retryable?: boolean;
 }
 
 export const adsApi = {
@@ -213,6 +218,8 @@ export const adsApi = {
   pause: (id: string) => apiClient.post<Boost>(`${base}/boosts/${id}/pause`).then((r) => r.data),
   /** Switches a paused boost that went live back on at Meta. */
   resume: (id: string) => apiClient.post<Boost>(`${base}/boosts/${id}/resume`).then((r) => r.data),
+  /** Starts a failed boost again at the step it stopped at; Meta's objects are not made twice. */
+  retry: (id: string) => apiClient.post<Boost>(`${base}/boosts/${id}/retry`).then((r) => r.data),
 };
 
 /**
