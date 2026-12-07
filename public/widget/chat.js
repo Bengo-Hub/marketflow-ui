@@ -1,5 +1,5 @@
 /*!
- * Vera — Codevertex AI embeddable widget v3.1
+ * Vera — Codevertex AI embeddable widget v3.2
  *
  * Usage:
  *   <script src="https://marketflow.codevertexafrica.com/widget/chat.js"
@@ -224,15 +224,15 @@
 }\
 \
 .panel{\
-  position:absolute;bottom:70px;right:0;width:380px;\
-  background:#fff;border-radius:20px;\
+  position:fixed;top:12px;bottom:12px;right:12px;width:min(480px,calc(100vw - 24px));\
+  background:#fff;border-radius:20px;z-index:2147483646;\
   box-shadow:0 16px 48px rgba(0,0,0,.18),0 2px 8px rgba(0,0,0,.08);\
   display:none;flex-direction:column;overflow:hidden;\
-  max-height:600px;border:1px solid rgba(0,0,0,.06)\
+  border:1px solid rgba(0,0,0,.06)\
 }\
 .panel.open{display:flex;animation:slideUp .25s ease-out}\
-@media(max-width:480px){\
-  .panel{position:fixed;inset:0;bottom:0;left:0;right:0;top:0;width:100%;max-height:100%;border-radius:0;z-index:2147483646}\
+@media(max-width:640px){\
+  .panel{inset:0;top:0;right:0;bottom:0;left:0;width:100%;height:100%;height:100dvh;border-radius:0;border:0}\
   .fab{bottom:16px;right:16px}\
 }\
 @keyframes slideUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}\
@@ -259,6 +259,35 @@
   transition:background .15s;text-decoration:none\
 }\
 .hdr-btn:hover{background:rgba(255,255,255,.28)}\
+.hdr-contacts{display:flex;gap:6px;align-items:center}\
+.hdr-btn.hdr-call,.hdr-btn.hdr-wa{position:relative;width:34px;height:34px;overflow:visible}\
+.hdr-btn.hdr-wa{background:#25D366}\
+.hdr-btn.hdr-wa:hover{background:#1ebe5b}\
+.hdr-btn.hdr-call{background:rgba(255,255,255,.24)}\
+.hdr-call::before,.hdr-call::after{content:"";position:absolute;inset:0;border-radius:50%;border:2px solid rgba(255,255,255,.75);animation:vwave 2.4s ease-out infinite;pointer-events:none}\
+.hdr-call::after{animation-delay:1.2s}\
+.hdr-call svg{animation:vring 2.4s ease-in-out infinite}\
+@keyframes vwave{0%{transform:scale(1);opacity:.85}100%{transform:scale(1.9);opacity:0}}\
+@keyframes vring{0%,55%,100%{transform:rotate(0)}60%{transform:rotate(-16deg)}65%{transform:rotate(14deg)}70%{transform:rotate(-10deg)}75%{transform:rotate(8deg)}80%{transform:rotate(0)}}\
+.wa-pop{position:absolute;top:-9px;right:-11px;display:flex;gap:2px;align-items:center;padding:3px 4px;border-radius:8px 8px 8px 2px;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transform-origin:0 100%;animation:vpop 3.2s ease-in-out infinite}\
+.wa-pop i{width:3px;height:3px;border-radius:50%;background:#25D366;animation:vdot 1s ease-in-out infinite}\
+.wa-pop i:nth-child(2){animation-delay:.15s}.wa-pop i:nth-child(3){animation-delay:.3s}\
+@keyframes vpop{0%,55%,100%{transform:scale(0);opacity:0}62%{transform:scale(1.15);opacity:1}68%,92%{transform:scale(1);opacity:1}}\
+@keyframes vdot{0%,100%{transform:translateY(0)}50%{transform:translateY(-2px)}}\
+.csheet{position:absolute;left:12px;right:12px;top:70px;z-index:5;background:#fff;border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.18);padding:10px;max-height:60%;overflow:auto}\
+.csheet[hidden]{display:none}\
+.csheet-hd{display:flex;justify-content:space-between;align-items:center;font-weight:700;font-size:13px;color:#111827;padding:2px 4px 8px}\
+.csheet-x{background:none;border:0;font-size:16px;cursor:pointer;color:#6b7280;width:28px;height:28px}\
+.crow{display:flex;align-items:center;gap:8px;padding:8px 4px;border-top:1px solid #f1f5f9}\
+.crow-name{flex:1;min-width:0;font-size:13px;color:#111827;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}\
+.crow a{font-size:12px;font-weight:600;text-decoration:none;padding:6px 10px;border-radius:999px;white-space:nowrap}\
+.crow .c-call{background:#eef2ff;color:#3730a3}\
+.crow .c-wa{background:#dcfce7;color:#166534}\
+.review-ask{margin:8px 0;padding:12px;border-radius:14px;background:#fffbeb;border:1px solid #fde68a;font-size:13px;color:#78350f;line-height:1.45}\
+.review-actions{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}\
+.review-go{background:#f59e0b;color:#fff;text-decoration:none;font-weight:700;padding:7px 12px;border-radius:999px}\
+.review-no{background:none;border:0;color:#92400e;cursor:pointer;font-size:12px;text-decoration:underline}\
+@media (prefers-reduced-motion:reduce){.hdr-call::before,.hdr-call::after{display:none}.hdr-call svg,.wa-pop,.wa-pop i{animation:none}.wa-pop{transform:none;opacity:1}.panel.open{animation:none}}\
 \
 .body{flex:1;overflow-y:auto;padding:12px 14px;background:#f8fafc;scroll-behavior:smooth}\
 .body::-webkit-scrollbar{width:4px}\
@@ -590,25 +619,123 @@
     return '<button class="faq" data-q="' + escAttr(q) + '">' + escHTML(q) + '</button>';
   }).join('');
 
-  // Header action buttons: WhatsApp → email fallback → call → close
-  var hdrActions = '';
-  if (waHref) {
-    hdrActions += '<a class="hdr-btn" href="' + escAttr(waHref) + '" target="_blank" rel="noreferrer" title="WhatsApp us">' +
-      '<svg width="16" height="16" viewBox="0 0 24 24" fill="#fff" xmlns="http://www.w3.org/2000/svg"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z"/></svg>' +
-      '</a>';
-  } else if (emailHref) {
-    // Email fallback when no WhatsApp (e.g. FLP pages with dummy phone)
-    hdrActions += '<a class="hdr-btn" href="' + escAttr(emailHref) + '" title="Email us">' +
-      '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m2 4 10 9 10-9"/></svg>' +
-      '</a>';
-  }
-  if (callHref) {
-    hdrActions += '<a class="hdr-btn" href="' + escAttr(callHref) + '" ' + (callUrl ? 'target="_blank" rel="noreferrer"' : '') + ' title="Call us">&#x260E;</a>';
-  }
+  // Header action buttons: the business's contacts (rendered by renderContacts), clear, close.
+  var hdrActions = '<span class="hdr-contacts" id="vera-contacts"></span>';
   hdrActions += '<button class="hdr-btn" id="vera-clear" aria-label="Clear chat" title="Clear chat" hidden>' +
     '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg>' +
     '</button>';
   hdrActions += '<button class="hdr-btn" id="vera-close" aria-label="Close">&#x2715;</button>';
+
+  // ── Header contacts (owner, 7 December 2026) ─────────────────────
+  // Every number the business lists: the page's own data-whatsapp and data-phone first, then its
+  // support line and each outlet from widget-config. One number: the buttons call or open
+  // WhatsApp at once. Several: they open a short list to pick from. The call button sends out
+  // waves and the WhatsApp button pops a typing bubble, so both read as live ways to reach a
+  // person; nothing moves for visitors who ask for less motion.
+  var contactList = [];
+  function digitsOf(v) { return String(v || '').replace(/[^0-9]/g, ''); }
+  function addContact(c) {
+    var wa = digitsOf(c.whatsapp);
+    var tel = String(c.phone || '').replace(/[^0-9+]/g, '');
+    if (wa.length < 7) wa = '';
+    if (digitsOf(tel).length < 7) tel = '';
+    if (!wa && !tel) return;
+    var key = digitsOf(tel) + '|' + wa;
+    for (var i = 0; i < contactList.length; i++) { if (contactList[i].key === key) return; }
+    if (contactList.length >= 8) return;
+    contactList.push({ key: key, label: String(c.label || '').slice(0, 80), wa: wa, tel: tel });
+  }
+  if (waNumber || phoneNumber) addContact({ label: subtitle || widgetTitle, whatsapp: waNumber, phone: phoneNumber });
+
+  var WA_ICON = '<svg width="17" height="17" viewBox="0 0 24 24" fill="#fff" aria-hidden="true"><path d="M17.47 14.38c-.3-.15-1.76-.87-2.03-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.94 1.16-.17.2-.35.22-.64.08-.3-.15-1.26-.47-2.39-1.48-.88-.79-1.48-1.76-1.65-2.06-.17-.3-.02-.46.13-.6.13-.14.3-.35.45-.52.15-.18.2-.3.3-.5.1-.2.05-.37-.03-.52-.07-.15-.67-1.61-.92-2.21-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.07-.79.37-.27.3-1.04 1.02-1.04 2.48 0 1.46 1.07 2.88 1.21 3.07.15.2 2.1 3.2 5.08 4.49.71.31 1.26.49 1.7.63.71.22 1.36.19 1.87.12.57-.09 1.76-.72 2-1.41.25-.7.25-1.29.18-1.41-.08-.13-.28-.2-.57-.35M12.05 21.79a9.87 9.87 0 0 1-5.03-1.38l-.36-.21-3.74.98 1-3.65-.24-.37a9.86 9.86 0 0 1-1.51-5.26c0-5.45 4.44-9.88 9.89-9.88 2.64 0 5.12 1.03 6.99 2.9a9.83 9.83 0 0 1 2.89 6.99c0 5.45-4.44 9.88-9.89 9.88m8.41-18.3A11.82 11.82 0 0 0 12.05 0C5.5 0 .16 5.34.16 11.89c0 2.1.55 4.14 1.59 5.95L.06 24l6.3-1.65a11.88 11.88 0 0 0 5.68 1.45h.01c6.55 0 11.89-5.34 11.89-11.89 0-3.18-1.24-6.16-3.48-8.41Z"/></svg>';
+  var CALL_ICON = '<svg width="16" height="16" viewBox="0 0 24 24" fill="#fff" aria-hidden="true"><path d="M6.62 10.79a15.05 15.05 0 0 0 6.59 6.59l2.2-2.2c.27-.27.67-.36 1.02-.24 1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1C10.61 21 3 13.39 3 4c0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.11.35.03.74-.25 1.02l-2.2 2.2z"/></svg>';
+
+  function renderContacts() {
+    var box = shadow.getElementById('vera-contacts');
+    if (!box) return;
+    var firstWa = null, firstTel = null, waCount = 0, telCount = 0;
+    for (var i = 0; i < contactList.length; i++) {
+      if (contactList[i].wa) { waCount++; if (!firstWa) firstWa = contactList[i]; }
+      if (contactList[i].tel) { telCount++; if (!firstTel) firstTel = contactList[i]; }
+    }
+    var html = '';
+    if (firstWa) {
+      var waLabel = waCount > 1 ? 'WhatsApp us: choose a number' : 'WhatsApp us';
+      html += waCount > 1
+        ? '<button type="button" class="hdr-btn hdr-wa" data-sheet="wa" aria-label="' + waLabel + '" title="' + waLabel + '">'
+        : '<a class="hdr-btn hdr-wa" href="' + escAttr('https://wa.me/' + firstWa.wa) + '" target="_blank" rel="noreferrer" aria-label="' + waLabel + '" title="' + waLabel + '">';
+      html += WA_ICON + '<span class="wa-pop" aria-hidden="true"><i></i><i></i><i></i></span>' + (waCount > 1 ? '</button>' : '</a>');
+    } else if (emailHref) {
+      html += '<a class="hdr-btn" href="' + escAttr(emailHref) + '" title="Email us" aria-label="Email us">' +
+        '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m2 4 10 9 10-9"/></svg></a>';
+    }
+    if (firstTel || callUrl) {
+      var callLabel = telCount > 1 ? 'Call us: choose a number' : 'Call us';
+      if (telCount > 1) {
+        html += '<button type="button" class="hdr-btn hdr-call" data-sheet="call" aria-label="' + callLabel + '" title="' + callLabel + '">' + CALL_ICON + '</button>';
+      } else {
+        var href = callUrl || ('tel:' + firstTel.tel);
+        html += '<a class="hdr-btn hdr-call" href="' + escAttr(href) + '"' + (callUrl ? ' target="_blank" rel="noreferrer"' : '') +
+          ' aria-label="' + callLabel + '" title="' + callLabel + '">' + CALL_ICON + '</a>';
+      }
+    }
+    box.innerHTML = html;
+  }
+
+  function openContactSheet() {
+    var sheet = shadow.getElementById('vera-csheet');
+    if (!sheet) return;
+    var rows = contactList.map(function (c) {
+      return '<div class="crow"><span class="crow-name">' + escHTML(c.label || 'Call us') + '</span>' +
+        (c.tel ? '<a class="c-call" href="' + escAttr('tel:' + c.tel) + '">Call</a>' : '') +
+        (c.wa ? '<a class="c-wa" href="' + escAttr('https://wa.me/' + c.wa) + '" target="_blank" rel="noreferrer">WhatsApp</a>' : '') +
+        '</div>';
+    }).join('');
+    sheet.innerHTML = '<div class="csheet-hd"><span>Reach us</span><button type="button" class="csheet-x" aria-label="Close contacts">&#x2715;</button></div>' + rows;
+    sheet.hidden = false;
+    var x = sheet.querySelector('.csheet-x');
+    if (x) x.focus();
+  }
+  shadow.addEventListener('click', function (e) {
+    var t = e.target && e.target.closest ? e.target : null;
+    if (!t) return;
+    if (t.closest('[data-sheet]')) { e.preventDefault(); openContactSheet(); return; }
+    if (t.closest('.csheet-x')) { shadow.getElementById('vera-csheet').hidden = true; }
+  });
+
+  // ── "Rate us on Google" (owner, 7 December 2026) ──────────────────
+  // For a business with a Google review link in its SSO settings (widget-config review_url): asked
+  // at the end of a helpful chat (the visitor says thanks or goodbye after two answers) or after
+  // the fifth answer, and at most once in 60 days per browser, so it never nags.
+  var reviewURL = '';
+  var reviewName = '';
+  var answersThisChat = 0;
+  var REVIEW_KEY = 'vera_review_' + tenantSlug;
+  var REVIEW_GAP = 60 * 24 * 3600 * 1000;
+  var CHAT_DONE = /\b(thanks|thank you|thank u|thx|asante|bye|goodbye|that'?s all|that helps|that helped|perfect|great help)\b/i;
+  function reviewAllowed() {
+    try {
+      var v = Number(localStorage.getItem(REVIEW_KEY) || 0);
+      return !v || Date.now() - v > REVIEW_GAP;
+    } catch (e) { return false; }
+  }
+  function afterAnswer() {
+    answersThisChat++;
+    if (!reviewURL || !reviewAllowed() || shadow.querySelector('.review-ask')) return;
+    var done = CHAT_DONE.test(lastVisitorText || '');
+    if (!(done && answersThisChat >= 2) && answersThisChat < 5) return;
+    try { localStorage.setItem(REVIEW_KEY, String(Date.now())); } catch (e) { return; }
+    var box = shadow.getElementById('vera-body');
+    if (!box) return;
+    var ask = document.createElement('div');
+    ask.className = 'review-ask';
+    ask.innerHTML = '<div>Glad I could help. Would you rate <strong>' + escHTML(reviewName || widgetTitle) +
+      '</strong> on Google? It takes a minute and helps others find us.</div>' +
+      '<div class="review-actions"><a class="review-go" href="' + escAttr(reviewURL) + '" target="_blank" rel="noreferrer">Rate on Google</a>' +
+      '<button type="button" class="review-no">Not now</button></div>';
+    ask.querySelector('.review-no').addEventListener('click', function () { ask.remove(); });
+    box.appendChild(ask);
+  }
 
   // ── Panel ────────────────────────────────────────────────────────
   var panel = document.createElement('div');
@@ -634,6 +761,7 @@
     '  </div>',
     '  <div class="hdr-actions">' + hdrActions + '</div>',
     '</div>',
+    '<div class="csheet" id="vera-csheet" role="dialog" aria-label="Contacts" hidden></div>',
     '<div class="body" id="vera-body">',
     welcomeHTML,
     '</div>',
@@ -646,6 +774,7 @@
     '<div class="powered" hidden>Powered by <a href="https://codevertexafrica.com" target="_blank" rel="noreferrer">Codevertex</a></div>',
   ].join('');
   shadow.appendChild(panel);
+  renderContacts();
   showLogo(panel.querySelector('.hdr-avatar'));
   showLogo(panel.querySelector('.welcome-icon'));
   applyWhiteLabel(panel.querySelector('.powered'));
@@ -663,6 +792,14 @@
       .then(function (cfg) {
         clearTimeout(timer);
         badge.hidden = !!(cfg && cfg.white_label === true);
+        if (cfg && Array.isArray(cfg.contacts)) {
+          cfg.contacts.forEach(function (c) { if (c && typeof c === 'object') addContact(c); });
+          renderContacts();
+        }
+        if (cfg && typeof cfg.review_url === 'string' && /^https:[/][/][^\s"'<>]+$/i.test(cfg.review_url) && cfg.review_url.length <= 1000) {
+          reviewURL = cfg.review_url;
+        }
+        if (cfg && typeof cfg.name === 'string') reviewName = cfg.name.slice(0, 80);
         // The assistant on the business's own website needs a plan with it (owner, 2026-12-03);
         // MarketFlow's own pages (/p and the rest) always keep it. Only an explicit false hides it.
         if (cfg && cfg.site_chat === false && !/(^|\.)codevertexafrica\.com$/i.test(location.hostname)) {
@@ -1788,6 +1925,7 @@
       });
     }
 
+    afterAnswer();
     // Show form if intent warrants it (only if no form visible already)
     if (!shadow.querySelector('.vera-form')) {
       maybeShowForm(text, meta);
@@ -2013,6 +2151,7 @@
               body.appendChild(card);
             });
           }
+          afterAnswer();
           if (!shadow.querySelector('.vera-form')) {
             maybeShowForm(accumulated, finalMeta);
           } else {

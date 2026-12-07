@@ -118,10 +118,10 @@ describe("chat widget", () => {
   });
 
   it("drops a javascript: call link and strips the WhatsApp number to digits", () => {
-    const shadow = loadWidget({ "call-url": "javascript:alert(1)", whatsapp: '2547"><b>x' });
+    const shadow = loadWidget({ "call-url": "javascript:alert(1)", whatsapp: '254712345678"><b>x' });
     const hrefs = Array.from(shadow.querySelectorAll("a")).map((a) => a.getAttribute("href") || "");
     expect(hrefs.some((h) => h.startsWith("javascript"))).toBe(false);
-    expect(hrefs).toContain("https://wa.me/2547");
+    expect(hrefs).toContain("https://wa.me/254712345678");
   });
 
   it("loads answer images only from allowed hosts", async () => {
@@ -163,6 +163,33 @@ describe("chat widget opener", () => {
     expect(shadow.querySelector(".panel")?.classList.contains("open")).toBe(false);
     (opener.firstElementChild as HTMLElement).click();
     expect(shadow.querySelector(".panel")?.classList.contains("open")).toBe(true);
+  });
+});
+
+describe("chat widget header contacts", () => {
+  it("shows one animated call and WhatsApp button for a single number", () => {
+    const shadow = loadWidget({ tenant: "cafe", whatsapp: "254712345678", phone: "+254712345678" });
+    const wa = shadow.querySelector(".hdr-wa") as HTMLAnchorElement;
+    const call = shadow.querySelector(".hdr-call") as HTMLAnchorElement;
+    expect(wa.getAttribute("href")).toBe("https://wa.me/254712345678");
+    expect(wa.querySelector(".wa-pop")).not.toBeNull();
+    expect(call.getAttribute("href")).toBe("tel:+254712345678");
+  });
+
+  it("lists every number from the config when there are several", async () => {
+    stubConfig({
+      contacts: [
+        { label: "Urban Loft", phone: "+254712345678", whatsapp: "+254712345678" },
+        { label: "Westlands", phone: "+254700111222", whatsapp: "+254700111222" },
+      ],
+    });
+    const shadow = loadWidget({ tenant: "urban-loft" });
+    await vi.waitFor(() => expect(shadow.querySelector("button.hdr-call")).not.toBeNull());
+    (shadow.querySelector("button.hdr-wa") as HTMLButtonElement).click();
+    const sheet = shadow.getElementById("vera-csheet")!;
+    expect(sheet.hidden).toBe(false);
+    const hrefs = Array.from(sheet.querySelectorAll("a")).map((a) => a.getAttribute("href"));
+    expect(hrefs).toEqual(["tel:+254712345678", "https://wa.me/254712345678", "tel:+254700111222", "https://wa.me/254700111222"]);
   });
 });
 
