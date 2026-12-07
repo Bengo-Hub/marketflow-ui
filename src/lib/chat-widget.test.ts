@@ -165,3 +165,46 @@ describe("chat widget opener", () => {
     expect(shadow.querySelector(".panel")?.classList.contains("open")).toBe(true);
   });
 });
+
+// Forms follow the visitor's own words and the server's intent, never words in the answer
+// (7 December 2026: an existing registry owner asking for help was saved as a new lead because the
+// answer said "contact" and "call").
+async function askAs(shadow: ShadowRoot, question: string, answer: string) {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => ({
+      ok: true,
+      status: 200,
+      headers: new Headers({ "Content-Type": "application/json" }),
+      body: null,
+      json: async () => ({ response: answer }),
+    })),
+  );
+  const input = shadow.getElementById("vera-input") as HTMLInputElement;
+  input.value = question;
+  shadow.getElementById("vera-form")!.dispatchEvent(new Event("submit", { cancelable: true }));
+  await vi.waitFor(() => expect(shadow.querySelector(".msg.bot")).not.toBeNull());
+}
+
+describe("chat widget forms", () => {
+  it("opens no lead form when only the answer mentions contacting or calling", async () => {
+    const shadow = loadWidget({ tenant: "hadia" });
+    await askAs(shadow, "How do I add gifts to my registry?", "Open your registry and tap Add a gift. You can also contact us or call our team.");
+    expect(shadow.querySelector(".vera-form")).toBeNull();
+  });
+
+  it("offers help, not a lead form, to someone who cannot access their registry", async () => {
+    const shadow = loadWidget({ tenant: "hadia" });
+    await askAs(shadow, "I can't access my gift registry", "Sorry to hear that. Our team can help.");
+    const form = shadow.querySelector(".vera-form");
+    expect(form).not.toBeNull();
+    expect(form!.textContent).toContain("Get help");
+    expect(form!.textContent).not.toContain("Send a Message");
+  });
+
+  it("still offers the message form when the visitor asks to talk to someone", async () => {
+    const shadow = loadWidget({ tenant: "acme-shop" });
+    await askAs(shadow, "Can I talk to someone about prices?", "Sure.");
+    expect(shadow.querySelector(".vera-form")?.textContent).toContain("Send a Message");
+  });
+});

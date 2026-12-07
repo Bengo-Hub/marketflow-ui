@@ -1299,9 +1299,19 @@
   var integrationSent = false;
 
   // ── Intent → form mapping ────────────────────────────────────────
+  // ACCOUNT_HELP is a visitor who already has an account, registry or order with the business and
+  // cannot reach it. They are a customer, never a lead: they get help, not a lead form (owner,
+  // 7 December 2026: a registry owner asking for help was saved as a new lead).
+  var lastVisitorText = '';
+  var ACCOUNT_HELP = /\b(can'?t|cannot|can not|unable to|not able to|couldn'?t|failing to|fail to)\s+(access|log ?in|sign ?in|open|see|find|reach|get into|edit|manage)\b|\b(problem|issue|trouble|stuck) (with|on|in) my (registry|account|order|reservation|gift ?list|wishlist|booking|subscription)\b|\bforgot (my )?(password|pin)\b|\blocked out\b|\b(log ?in|sign ?in) (problem|issue|error)\b/i;
+
   function maybeShowForm(text, meta) {
-    var t = text.toLowerCase();
+    // Forms follow what the visitor asked (their own words) and the server's intent, never words
+    // in the answer: an answer that says "contact us" or "call" opened a lead form for people who
+    // had only asked a question.
+    var t = (lastVisitorText || '').toLowerCase();
     var intent = (meta && meta.intent) || '';
+    if (!intent && ACCOUNT_HELP.test(t)) intent = 'support_request';
     var serverForm = (meta && meta.form) || null;
     if (shadow.querySelector('.vera-form')) return; // only one form at a time
     // Enforce per-session form submission limit to prevent lead/ticket spam.
@@ -1369,8 +1379,8 @@
     // or an email and WhatsApp notice to the business's team. The server words the answer
     // (`message`) and never promises a reply time the business has not set. A business with the
     // routing off answers as the old ticket route did (ticket_number only).
-    if (intent === 'escalate' || intent === 'support_request' ||
-        t.includes('ticket') || t.includes('report') || t.includes('not working')) {
+    if (intent === 'escalate' || intent === 'support_request' || intent === 'owner_help' || intent === 'account_help' ||
+        ACCOUNT_HELP.test(t) || t.includes('ticket') || t.includes('report a') || t.includes('not working')) {
       var ticketFields = [
         { name: 'name',  type: 'text',     label: 'Your name',          required: true, maxLength: 120,
           defaultValue: authUserName || '' },
@@ -1487,7 +1497,7 @@
     }
 
     // Book a call / meeting — all niches (with niche-appropriate topics)
-    if (t.includes('book') || t.includes('call') || t.includes('schedule') || t.includes('demo') || t.includes('meeting')) {
+    if (intent === 'book_call' || /\b(book a (call|meeting|demo|session)|schedule a|a demo|set up a (call|meeting)|call me|meeting with)\b/.test(t)) {
       var topicOptions = businessType === 'flp'
         ? ['Product info session', 'Business opportunity intro', 'Getting started as an FBO', 'General questions']
         : businessType === 'codevertex'
@@ -1520,7 +1530,7 @@
     }
 
     // Generic contact / message — all niches
-    if (t.includes('contact') || t.includes('message') || t.includes('email') || t.includes('reach') || t.includes('talk')) {
+    if (intent === 'contact_request' || /\b(contact (you|your team|someone|sales)|get in touch|talk to (someone|a person|a human|sales|your team)|speak to (someone|a person|sales|your team)|reach (you|your team)|leave a message|send (you )?a message)\b/.test(t)) {
       buildForm({
         title: 'Send a Message',
         submitLabel: 'Send Message →',
@@ -1846,6 +1856,7 @@
   async function sendMessage(q) {
     q = (q || '').trim();
     if (!q || sending) return;
+    lastVisitorText = q;
 
     // Client-side guards (message length + rate limit + injection)
     if (q.length > MAX_MSG_LENGTH) {
