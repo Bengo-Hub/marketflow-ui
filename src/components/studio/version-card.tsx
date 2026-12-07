@@ -103,7 +103,12 @@ export function VersionCard({
             {busy ? (
               <>
                 <span className="size-6 animate-spin rounded-full border-2 border-primary/30 border-t-primary motion-reduce:animate-none" aria-hidden />
-                {v.kind === "video" ? "Making the motion poster. This takes a few minutes." : "Making the poster. About a minute."}
+                {/* An uploaded video is only made ready for social media (no AI, no credits); it is not a motion poster. */}
+                {v.metadata?.source === "upload"
+                  ? "Preparing your video for social media. This takes a minute or two."
+                  : v.kind === "video"
+                    ? "Making the motion poster. This takes a few minutes."
+                    : "Making the poster. About a minute."}
               </>
             ) : v.status === "failed" ? (
               <>
