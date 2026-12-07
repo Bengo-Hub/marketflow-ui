@@ -19,7 +19,10 @@ export const adPreferencesKey = ["ads-preferences"] as const;
  * I approve them or straight away, and the Meta and TikTok automatic creative and audience
  * switches. A switch my plan leaves out names the plan that adds it and stays off.
  */
-export function AdAutomationCard() {
+/** platform shows one platform's settings only (the Ads setup page has a tab per platform). */
+const PLATFORM_NAME = { google: "Google", meta: "Meta", tiktok: "TikTok" } as const;
+
+export function AdAutomationCard({ platform }: { platform?: "google" | "meta" | "tiktok" } = {}) {
   const qc = useQueryClient();
   const locked = useAdminLocked();
   const q = useQuery({ queryKey: adPreferencesKey, queryFn: adAutomationApi.preferences, staleTime: 60_000 });
@@ -36,12 +39,16 @@ export function AdAutomationCard() {
   const p = q.data ?? AD_PREFERENCE_DEFAULTS;
   const busy = q.isLoading || save.isPending || locked;
   const shareLock = lockedFor(p.locked, "google_images_share");
+  const google = !platform || platform === "google";
+  const switches = AD_SWITCHES.filter((s) => !platform || s.key.startsWith(platform + "_"));
   const shown = new Set(["google_images_share", ...AD_SWITCHES.map((s) => s.key)]);
+  if (!google && switches.length === 0) return null;
 
   return (
-    <GlassPanel title="Ad automation" description="What Google, Meta and TikTok may do with my ads on their own.">
+    <GlassPanel title="Ad automation" description={platform ? `What ${PLATFORM_NAME[platform]} may do with my ads on its own.` : "What Google, Meta and TikTok may do with my ads on their own."}>
       {q.isError && <p className="mb-3 text-sm text-destructive">{apiErrorMessage(q.error, "Could not load the ad automation settings")}</p>}
       <div className="space-y-3">
+        {google && (<>
         <div className="flex flex-col gap-3 rounded-2xl border border-border bg-background/60 p-4 sm:flex-row sm:items-start sm:justify-between">
           <div>
             <p className="text-sm font-medium">Google-made images</p>
@@ -89,7 +96,8 @@ export function AdAutomationCard() {
             </SelectContent>
           </Select>
         </div>
-        {AD_SWITCHES.map((s) => {
+        </>)}
+        {switches.map((s) => {
           const lock = lockedFor(p.locked, s.key);
           return (
             <div key={s.key} className="flex items-start justify-between gap-4 rounded-2xl border border-border bg-background/60 p-4">
@@ -112,7 +120,7 @@ export function AdAutomationCard() {
           );
         })}
       </div>
-      <LockedList locked={p.locked?.filter((l) => !shown.has(l.feature))} className="mt-3" />
+      {google && <LockedList locked={p.locked?.filter((l) => !shown.has(l.feature))} className="mt-3" />}
     </GlassPanel>
   );
 }
