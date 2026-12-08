@@ -939,6 +939,7 @@ function Finished({
           versionId={version.id}
           defaultText={caption}
           otherVideos={otherVideos}
+          hooks={videoParts(version).script?.hooks}
           defaultLink={adLandingUrl({ flpSlug, funnelSlug, briefId, source: "facebook", medium: "paid" })}
         />
       )}

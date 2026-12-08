@@ -7,6 +7,7 @@ import { useParams } from "next/navigation";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { CapsuleTabs, Field, ToneBadge } from "@/components/ui-kit";
 import { toast } from "sonner";
@@ -70,6 +71,7 @@ export function BoostDialog({
   defaultText,
   defaultLink,
   otherVideos = [],
+  hooks = [],
 }: {
   open: boolean;
   onOpenChange: (o: boolean) => void;
@@ -78,6 +80,8 @@ export function BoostDialog({
   versionId?: string;
   /** Other approved videos of the brief; up to two can run beside this one (budget optimiser). */
   otherVideos?: { assetId: string; label: string }[];
+  /** The video's hook variants (script.hooks); two or more can be tested in one dynamic ad. */
+  hooks?: string[];
   defaultText?: string;
   /** The ad's lead page with UTM tags; the "Visit a link" objective starts with it. */
   defaultLink?: string;
@@ -177,6 +181,12 @@ export function BoostDialog({
   const [needsPhone, setNeedsPhone] = useState(false);
 
   const q = quote.data;
+  // Test my hooks and videos (Meta dynamic creative): a website ad only, when the plan, the
+  // platform switch and a Meta pixel allow it (the quote says so), with 2 or more hooks or videos.
+  const [dynamicPicked, setDynamic] = useState(false);
+  const hookCount = new Set(hooks.map((h) => h.trim().toLowerCase()).filter(Boolean)).size;
+  const canDynamic = !!q?.dynamic_creative && objective === "traffic" && (hookCount >= 2 || 1 + extras.length >= 2);
+  const dynamic = canDynamic && dynamicPicked;
   // A launch that costs credits cannot start at 0 credits (the api answers 402 credits_exhausted).
   const credits = useAiCreditsOut();
   const noCredits = !!q && q.launch_credits > 0 && credits.out;
@@ -218,6 +228,7 @@ export function BoostDialog({
       ...(daily ? { budget_mode: "daily" as const, no_end_date: noEndDate, confirm_no_end: noEndDate && confirmNoEnd } : {}),
       ...(ageMin ? { age_min: ageMin } : {}),
       ...(cities?.length ? { cities } : {}),
+      ...(dynamic ? { dynamic: true } : {}),
     };
     launch.mutate(body, {
       onSuccess: (b) => setBoostID(b.id),
@@ -309,7 +320,9 @@ export function BoostDialog({
               <fieldset className="space-y-2 rounded-lg border border-border p-3">
                 <legend className="px-1 text-sm font-medium">Also run (optional, up to 2)</legend>
                 <p className="text-xs text-muted-foreground">
-                  Same budget and dates. After 48 hours MarketFlow pauses any video that costs twice as much per result as the best one.
+                  {dynamic
+                    ? "Same budget and dates. Meta mixes these videos with your hooks in one ad and shows each person the best mix."
+                    : "Same budget and dates. After 48 hours MarketFlow pauses any video that costs twice as much per result as the best one."}
                 </p>
                 {otherVideos.map((o) => (
                   <label key={o.assetId} className="flex min-h-10 items-center gap-2 text-sm">
@@ -385,6 +398,18 @@ export function BoostDialog({
               <Field label="Link" htmlFor="boost-link" hint={link && link === (p?.link || defaultLink) ? "This ad's own lead page, tagged so you can see which leads it brings." : undefined}>
                 <Input id="boost-link" type="url" placeholder="https://" value={link} onChange={(e) => setLink(e.target.value)} />
               </Field>
+            )}
+            {canDynamic && (
+              <div className="flex items-start justify-between gap-3 rounded-lg border border-border p-3">
+                <div className="space-y-1">
+                  <label htmlFor="boost-dynamic" className="text-sm font-medium">Test my hooks and videos</label>
+                  <p className="text-xs text-muted-foreground">
+                    One ad mixes your hooks and videos, Meta shows each person the best mix, and MarketFlow reads back which hook and video won so your next ads start from it.
+                    Meta does not let this kind of ad be deleted, so ending it pauses it.
+                  </p>
+                </div>
+                <Switch id="boost-dynamic" checked={dynamicPicked} onCheckedChange={setDynamic} aria-label="Test my hooks and videos" />
+              </div>
             )}
             {objective === "leads" && (
               <Field

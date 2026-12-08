@@ -43,6 +43,8 @@ export interface AdQuote {
   min_daily?: number;
   /** A daily boost that runs until it is paused. */
   no_end_date?: boolean;
+  /** The plan, the platform switch and a Meta pixel allow a dynamic creative website boost. */
+  dynamic_creative?: boolean;
 }
 
 /** How a boost's budget is spent: one total for the dates, or the same amount every day. */
@@ -165,6 +167,12 @@ export interface BoostInput {
   /** Sent with the code when a boost needs WhatsApp confirmation (see BoostOtp). */
   otp_id?: string;
   otp_code?: string;
+  /**
+   * Test my hooks and videos: a website boost runs as one Meta dynamic creative ad mixing the
+   * video's hooks and the extra videos, and MarketFlow reads back which one won. Offered only when
+   * the quote's dynamic_creative is true.
+   */
+  dynamic?: boolean;
 }
 
 /**
