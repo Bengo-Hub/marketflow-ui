@@ -11,7 +11,7 @@ import { ProfileTracker } from "@/components/public-profile/profile-tracker";
 import { SupportForm } from "@/components/public-profile/support-form";
 import { VideoFacade } from "@/components/public-profile/video-facade";
 import { WhatsAppIcon } from "@/components/public-profile/whatsapp-icon";
-import { flpJoinUrl, flpShopUrl, offeringHref, safeUrl, videoEmbed, whatsAppLink } from "@/components/public-profile/links";
+import { flpJoinUrl, flpShopUrl, offeringHref, safeUrl, sameAsLinks, videoEmbed, whatsAppLink } from "@/components/public-profile/links";
 import { jsonLdScript, publicBaseUrl } from "@/lib/seo";
 import { getAuthTenantPublic, getPublicProfile, getPublicTestimonials, getTenantBrandColor, type Offering, type PublicProfile } from "@/lib/api/public";
 import { brandCss } from "@/lib/brand";
@@ -108,6 +108,8 @@ export default async function PublicProfilePage({
             description: v.bio || undefined,
             url: await profileCanonical(profile.slug),
             ...(v.isFLP && v.tagline ? { jobTitle: v.tagline } : {}),
+            // The connected social profiles, so search engines tie them to this page (Phase 5).
+            ...(sameAsLinks(v.m.socials).length > 0 ? { sameAs: sameAsLinks(v.m.socials) } : {}),
           }),
         }}
       />

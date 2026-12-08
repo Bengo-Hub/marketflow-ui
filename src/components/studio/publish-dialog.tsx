@@ -20,6 +20,7 @@ import { CAPTION_LIMIT, PLATFORM_LABEL, presetAccounts, publishingApi, windowLab
 import { DestinationAvatar, PlatformTag } from "@/components/studio/destination-avatar";
 import { cn } from "@/lib/utils";
 import { studioExtrasApi, type PostPlanExtras, type YouTubePostOptions } from "@/lib/api/studio-extras";
+import { PostPlanChannels } from "./post-plan-channels";
 
 const bestFmt = new Intl.DateTimeFormat(undefined, { weekday: "short", hour: "2-digit", minute: "2-digit" });
 import { reconnectToDeleteHint } from "@/lib/studio/delete-from-platform";
@@ -202,6 +203,7 @@ export function PublishDialog({
                 </Link>
               </p>
             )}
+            <PostPlanChannels posts={preset.data?.posts} />
             {preset.data?.skipped.map((s) => (
               <p key={s.display_name} className="text-xs text-muted-foreground">{s.display_name} cannot take it: {s.reason}.</p>
             ))}

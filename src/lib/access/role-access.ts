@@ -138,6 +138,7 @@ export const PAGE_WRITES: Record<string, "form" | "admin" | "member" | "any"> = 
   "/settings/custom-fields": "admin",
   "/settings/ads-setup": "admin",
   "/settings/consent-check": "admin",
+  "/settings/presence": "admin",
   "/settings/testimonials": "member",
   "/settings/ppb-approvals": "member",
   "/settings/agents": "member",

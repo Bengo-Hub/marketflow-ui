@@ -152,12 +152,28 @@ export interface JobPage {
 }
 
 /** What a finished video is posted with (marketflow-api publishing.PostPlan). */
+/**
+ * One channel a post goes to, with the rendition it gets (the original, the 9:16 copy linked to
+ * the same ad, or a picture fitted to Instagram's frame) and the caption's length as that channel
+ * counts it against its limit (0 or missing: no documented limit).
+ */
+export interface PlannedPost {
+  connected_account_id: string;
+  platform: Platform;
+  display_name: string;
+  at?: string;
+  note?: string;
+  rendition?: { kind: "original" | "vertical_copy" | "fitted"; width?: number; height?: number };
+  text_length?: number;
+  text_limit?: number;
+}
+
 export interface PostPlan {
   caption: string;
   ai_generated: boolean;
   best_time: boolean;
   timezone: string;
-  posts: { connected_account_id: string; platform: Platform; display_name: string; at?: string; note?: string }[];
+  posts: PlannedPost[];
   skipped: { display_name: string; reason: string }[];
   /** What posting the owner's own upload costs (only on an uploaded video or poster). */
   upload_post?: UploadPostQuote;
