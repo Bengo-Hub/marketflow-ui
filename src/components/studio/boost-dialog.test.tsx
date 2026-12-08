@@ -5,6 +5,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 type Opts = { onSuccess?: (d: unknown) => void; onError?: (e: unknown) => void };
 const launch = vi.fn<(body: Record<string, unknown>, o: Opts) => void>();
 const sendOtp = vi.fn<(body: Record<string, unknown>, o: Opts) => void>();
+// Tips the boost review returns (empty unless a test sets them).
+let reviewTips: { code: string; message: string; apply?: Record<string, unknown> }[] = [];
 
 vi.mock("next/navigation", () => ({ useParams: () => ({ orgSlug: "shop" }) }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
@@ -25,6 +27,7 @@ vi.mock("@/hooks/use-ads", () => ({
   useBoostAction: () => ({ mutate: vi.fn(), isPending: false }),
   useLaunchBoost: () => ({ mutate: launch, isPending: false }),
   useBoostOtp: () => ({ mutate: sendOtp, isPending: false }),
+  useBoostReview: () => ({ data: reviewTips }),
 }));
 
 import { BoostDialog, codeErrorText } from "./boost-dialog";
@@ -98,6 +101,27 @@ describe("BoostDialog WhatsApp code", () => {
     expect(screen.getByRole("alert")).toHaveTextContent(/no verified WhatsApp number/);
     expect(screen.getByRole("link", { name: "Open account settings" })).toBeInTheDocument();
     expect(screen.queryByLabelText("Code from WhatsApp")).toBeNull();
+  });
+});
+
+describe("BoostDialog review tips", () => {
+  it("shows a tip and sends its fix with the boost once applied", () => {
+    reviewTips = [
+      { code: "local", message: "Show it near Kisumu", apply: { cities: [{ key: "1234", name: "Kisumu", radius_km: 25 }] } },
+      { code: "adults", message: "A form is for adults", apply: { age_min: 18 } },
+    ];
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <BoostDialog open onOpenChange={() => {}} assetId="v1" defaultText="Fresh bread daily" />
+      </QueryClientProvider>,
+    );
+    expect(screen.getByText("Before you boost")).toBeInTheDocument();
+    for (const b of screen.getAllByRole("button", { name: "Use this" })) fireEvent.click(b);
+    expect(screen.getByText(/Near Kisumu \(25 km\)/)).toBeInTheDocument();
+    launch.mockImplementationOnce(() => {});
+    fireEvent.click(screen.getByRole("button", { name: "Confirm and launch" }));
+    expect(launch.mock.calls[0][0]).toMatchObject({ cities: [{ key: "1234", name: "Kisumu", radius_km: 25 }], age_min: 18 });
+    reviewTips = [];
   });
 });
 

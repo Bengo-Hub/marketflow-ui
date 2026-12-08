@@ -10,7 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { CapsuleTabs, Field, ToneBadge } from "@/components/ui-kit";
 import { toast } from "sonner";
-import { useAdAccounts, useAdQuote, useBoost, useBoostAction, useBoostOtp, useBoostPreset, useLaunchBoost } from "@/hooks/use-ads";
+import { useAdAccounts, useAdQuote, useBoost, useBoostAction, useBoostOtp, useBoostPreset, useBoostReview, useLaunchBoost } from "@/hooks/use-ads";
 import { useAdminLocked, useIsRestricted } from "@/hooks/use-access";
 import { BuyCreditsBadge, useAiCreditsOut } from "@/components/billing/buy-credits-badge";
 import { useTenantCurrency } from "@/hooks/use-tenant-profile";
@@ -29,6 +29,8 @@ import {
   STAGE_LABEL,
   timeAgo,
   type BoostInput,
+  type BoostTip,
+  type GeoCity,
   type Objective,
 } from "@/lib/api/ads";
 import { apiErrorMessage } from "@/lib/api/errors";
@@ -104,6 +106,9 @@ export function BoostDialog({
   const privacy = privacyTyped ?? p?.privacy_url ?? "";
   const [extras, setExtras] = useState<string[]>([]);
   const [audience, setAudience] = useState<string>("ke-all");
+  // Applied review tips (boost-review): places with a radius, and an age floor for a lead form.
+  const [cities, setCities] = useState<GeoCity[] | null>(null);
+  const [ageMin, setAgeMin] = useState<number | null>(null);
   const toggleExtra = (id: string) =>
     setExtras((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : cur.length < 2 ? [...cur, id] : cur));
   const [error, setError] = useState<string | null>(null);
@@ -132,6 +137,20 @@ export function BoostDialog({
   // The budget is in the chosen ad account's currency (Meta bills it there).
   const tenantCurrency = useTenantCurrency();
   const budgetCurrency = accounts.data?.find((a) => a.connected_account_id === acct)?.currency || tenantCurrency;
+  // The boost review (owner, 2026-12-08): tips with their fix for where it shows, the budget, the age and the text above the fold.
+  const reviewInput = useDebouncedValue(
+    acct && budget > 0
+      ? { ad_account_id: acct, objective, countries: audienceFor(audience).countries, cities: cities ?? undefined,
+          age_min: ageMin ?? audienceFor(audience).age_min, days, budget, currency: budgetCurrency, message: message.trim() }
+      : null,
+    600,
+  );
+  const review = useBoostReview(reviewInput);
+  const applyTip = (t: BoostTip) => {
+    if (t.apply?.cities) setCities(t.apply.cities);
+    if (typeof t.apply?.budget === "number") setBudget(t.apply.budget);
+    if (typeof t.apply?.age_min === "number") setAgeMin(t.apply.age_min);
+  };
 
   // A boost at or above the business's limit needs a code sent to the owner's WhatsApp. The body
   // is kept as first sent, so the code confirms exactly that boost.
@@ -179,6 +198,8 @@ export function BoostDialog({
     const body: BoostInput = {
       ad_account_connected_id: acct, budget, days, page_connected_id: pg, asset_id: assetId, objective, message: message.trim(), link: link || undefined,
       privacy_url: objective === "leads" ? privacy.trim() : undefined, extra_asset_ids: extras.length ? extras : undefined, ...audienceFor(audience),
+      ...(ageMin ? { age_min: ageMin } : {}),
+      ...(cities?.length ? { cities } : {}),
     };
     launch.mutate(body, {
       onSuccess: (b) => setBoostID(b.id),
@@ -288,7 +309,34 @@ export function BoostDialog({
                   </option>
                 ))}
               </select>
+              {(cities?.length || ageMin) && (
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {cities?.length ? `Near ${cities.map((c) => `${c.name} (${c.radius_km ?? 25} km)`).join(", ")}` : null}
+                  {cities?.length && ageMin ? " · " : null}
+                  {ageMin ? `${ageMin} and over` : null}{" "}
+                  <button type="button" className="underline" onClick={() => { setCities(null); setAgeMin(null); }}>
+                    Undo
+                  </button>
+                </p>
+              )}
             </Field>
+            {(review.data?.length ?? 0) > 0 && (
+              <div className="space-y-2 rounded-lg border border-amber-200 bg-amber-50/60 p-3 dark:border-amber-900 dark:bg-amber-950/30" aria-live="polite">
+                <p className="text-sm font-medium">Before you boost</p>
+                <ul className="space-y-2">
+                  {review.data!.map((t) => (
+                    <li key={t.code} className="flex items-start justify-between gap-3 text-sm">
+                      <span>{t.message}</span>
+                      {t.apply && (
+                        <Button type="button" size="sm" variant="outline" className="shrink-0" onClick={() => applyTip(t)}>
+                          Use this
+                        </Button>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
             <Field label="Ad account" htmlFor="boost-account">
               <select id="boost-account" className="min-h-11 w-full rounded-lg border border-input bg-background px-3 text-sm" value={acct} onChange={(e) => setAccount(e.target.value)}>
                 {(accounts.data ?? []).map((a) => (
