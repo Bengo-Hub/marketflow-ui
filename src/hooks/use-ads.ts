@@ -60,3 +60,14 @@ export function useBoostAction(fn: (id: string) => Promise<unknown>, ok: string,
     onError: (e) => toast.error(apiErrorMessage(e, fail)),
   });
 }
+
+/** The boost review's tips for the dialog's current settings (debounced by the caller). */
+export function useBoostReview(input: import("@/lib/api/ads").BoostReviewInput | null) {
+  return useQuery({
+    queryKey: ["boost-review", input],
+    queryFn: () => adsApi.review(input!),
+    enabled: !!input && !!input.ad_account_id && input.budget > 0 && input.days > 0,
+    staleTime: 60_000,
+    retry: false,
+  });
+}

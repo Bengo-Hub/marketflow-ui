@@ -134,6 +134,8 @@ export interface BoostInput {
   privacy_url?: string;
   whatsapp_number?: string;
   countries?: string[];
+  /** Places with a radius; when set they replace the countries (a local business). */
+  cities?: GeoCity[];
   age_min?: number;
   age_max?: number;
   /** Sent with the code when a boost needs WhatsApp confirmation (see BoostOtp). */
@@ -210,6 +212,11 @@ export const adsApi = {
   createKES: (b: { page_connected_id?: string; business_id?: string; name?: string }) =>
     apiClient.post<AdAccount>(`${base}/accounts/kes`, b).then((r) => r.data),
   quote: (b: { ad_account_connected_id: string; budget: number; days: number }) => apiClient.post<AdQuote>(`${base}/quote`, b).then((r) => r.data),
+  /** Tips for a boost before it goes out (area, budget, adults, the text above the fold), each with its fix. */
+  review: (b: BoostReviewInput) => apiClient.post<{ tips: BoostTip[] }>(`${base}/boost-review`, b).then((r) => r.data.tips),
+  /** Places a boost can target, from Meta's targeting search. */
+  cities: (accountID: string, q: string, country?: string) =>
+    apiClient.get<{ cities: GeoCity[] }>(`${base}/geo/cities`, { params: { ad_account_id: accountID, q, country } }).then((r) => r.data.cities),
   boost: (b: BoostInput) => apiClient.post<Boost>(`${base}/boosts`, b).then((r) => r.data),
   /** Sends the WhatsApp code for a boost over the limit; the body is the boost's own. */
   boostOtp: (b: BoostInput) => apiClient.post<BoostOtp>(`${base}/boosts/otp`, b).then((r) => r.data),
@@ -494,3 +501,32 @@ export const STAGE_LABEL: Record<string, string> = {
   live: "Running",
   failed: "Stopped",
 };
+
+/** A place a boost targets, with a radius in km (Meta city targeting). */
+export interface GeoCity {
+  key: string;
+  name: string;
+  region?: string;
+  country_code?: string;
+  radius_km?: number;
+}
+
+/** POST /ads/boost-review (marketflow-api adsmanager.ReviewInput). */
+export interface BoostReviewInput {
+  ad_account_id: string;
+  objective: string;
+  countries: string[];
+  cities?: GeoCity[];
+  age_min?: number;
+  days: number;
+  budget: number;
+  currency: string;
+  message?: string;
+}
+
+/** One recommendation; apply holds the change that follows it (cities, budget or age_min). */
+export interface BoostTip {
+  code: "local" | "budget" | "adults" | "fold" | "place" | string;
+  message: string;
+  apply?: { cities?: GeoCity[]; budget?: number; age_min?: number };
+}
