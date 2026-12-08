@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import {
-  BellRing, CalendarClock, ChevronRight, CreditCard, FileChartColumn, Filter, Gauge, Handshake, ListChecks, Megaphone, Palette, PlugZap, Quote, Rocket, ScrollText, Search, Settings, ShieldCheck, SlidersHorizontal, UserCircle, UsersRound, Workflow,
+  BellRing, CalendarClock, ChevronRight, CreditCard, FileChartColumn, Filter, Gauge, Globe, Handshake, ListChecks, Megaphone, Palette, PlugZap, Quote, Rocket, ScrollText, Search, Settings, ShieldCheck, SlidersHorizontal, UserCircle, UsersRound, Workflow,
   type LucideIcon,
 } from "lucide-react";
 import { SettingSources } from "@/components/layout/setting-sources";
@@ -23,6 +23,7 @@ const GROUPS: { title: string; tiles: Tile[] }[] = [
       { href: "/onboarding", title: "Setup guide", desc: "The steps that get MarketFlow working from your own data.", icon: Rocket },
       { href: "/settings/profile", title: "Public profile", desc: "Your public page: story, products, contacts and booking.", icon: UserCircle },
       { href: "/settings/marketing-context", title: "Brand context", desc: "Who you sell to, what you sell and how you sound.", icon: Palette },
+      { href: "/settings/presence", title: "Presence", desc: "One profile and bio on Facebook, YouTube, Google, Instagram and TikTok, kept in step.", icon: Globe },
       { href: "/settings/testimonials", title: "Testimonials", desc: "Customer stories shown on your public page.", icon: Quote },
       { href: "/settings/search", title: "Search and Google profile", desc: "What people search before they find you, your Business Profile and your Google reviews.", icon: Search },
       {

@@ -74,6 +74,13 @@ export const CONFIG_SECTIONS: ConfigSection[] = [
     prefixes: ["publishing.", "posting."],
   },
   {
+    id: "presence",
+    title: "Presence",
+    description: "The daily check of every connected profile: its call budget and automatic updates.",
+    icon: Send,
+    prefixes: ["presence."],
+  },
+  {
     id: "creative",
     title: "Creative Studio",
     description: "Posters and video ads: logo, contacts, branding, scenes and how long drafts are kept.",

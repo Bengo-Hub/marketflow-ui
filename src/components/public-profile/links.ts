@@ -1,4 +1,4 @@
-import type { Offering, PublicProfile } from "@/lib/api/public";
+import type { Offering, PublicProfile, Socials } from "@/lib/api/public";
 
 /** http(s) or site-relative URLs only; anything else (javascript:, data:) becomes null. */
 export function safeUrl(value: unknown): string | null {
@@ -50,6 +50,23 @@ export function offeringHref(o: Offering, shop: string | null): string | null {
   if (own) return own;
   if (o.flp_item_code && shop) return `${shop}&itemCode=${encodeURIComponent(o.flp_item_code)}`;
   return null;
+}
+
+/** The social profile keys that go into structured data's sameAs; the website is the page's own url. */
+const SAME_AS_KEYS = ["facebook", "instagram", "tiktok", "youtube", "linkedin"] as const;
+
+/**
+ * The business's social profiles for JSON-LD sameAs (growth plan Phase 5 and 7): the links on its
+ * profile, which connecting a Facebook Page, Instagram, TikTok or YouTube account fills. Only
+ * absolute https links, each once.
+ */
+export function sameAsLinks(socials: Socials | undefined): string[] {
+  const out: string[] = [];
+  for (const k of SAME_AS_KEYS) {
+    const u = safeUrl(socials?.[k]);
+    if (u && u.startsWith("https://") && !out.includes(u)) out.push(u);
+  }
+  return out;
 }
 
 /** YouTube or Vimeo embed URL for a video link, or null for anything else. */
