@@ -8,7 +8,8 @@ import { apiClient } from "./client";
 
 const base = "/api/v1/publishing";
 
-export type Platform = "facebook" | "instagram" | "youtube" | "tiktok";
+/** google_business: an approved poster as a Business Profile update, through ordering (Phase 6). */
+export type Platform = "facebook" | "instagram" | "youtube" | "tiktok" | "google_business";
 export type JobStatus = "pending" | "uploading" | "processing" | "published" | "failed" | "cancelled" | "deleted_on_platform";
 
 export interface PublishAccount {
@@ -37,6 +38,7 @@ export const PLATFORM_LOGO: Record<Platform, { slug: string; color: string; bran
   instagram: { slug: "instagram", color: "FF0069", brand: "#FF0069" },
   youtube: { slug: "youtube", color: "FF0000", brand: "#FF0000" },
   tiktok: { slug: "tiktok", color: "000000", brand: "#000000" },
+  google_business: { slug: "google", color: "4285F4", brand: "#4285F4" },
 };
 
 export interface PublishJob {
@@ -286,6 +288,7 @@ export const PLATFORM_LABEL: Record<Platform, string> = {
   instagram: "Instagram",
   youtube: "YouTube",
   tiktok: "TikTok",
+  google_business: "Google Business Profile",
 };
 
 export const JOB_STATUS_LABEL: Record<JobStatus, string> = {

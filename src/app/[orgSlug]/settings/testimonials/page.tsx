@@ -40,7 +40,7 @@ function Stars({ value, onChange }: { value: number; onChange?: (v: number) => v
 /** A customer's or website testimonial keeps its author, words and rating as given. */
 const wordsLocked = (t?: Testimonial) => !!t?.source && t.source !== "manual";
 
-const SOURCE_LABEL: Record<string, string> = { form: "From your testimonial link", website: "Found on your website", manual: "Added by you" };
+const SOURCE_LABEL: Record<string, string> = { form: "From your testimonial link", website: "Found on your website", manual: "Added by you", google: "A Google review" };
 
 function TestimonialForm({ item, nextOrder, onDone }: { item?: Testimonial; nextOrder: number; onDone: () => void }) {
   const save = useSaveTestimonial();

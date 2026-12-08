@@ -807,6 +807,17 @@ export const tenantIntegrations: {
     authorizePath: "/api/v1/integrations/google-ads/authorize",
   },
   {
+    // Growth plan Phase 6: the webmasters scope only, through the platform Google client.
+    id: "google_search_console",
+    name: "Google Search Console",
+    description: "See what people search on Google before they find your pages, and get your pages found sooner.",
+    logoSlug: "googlesearchconsole",
+    logoColor: "458CF5",
+    brandColor: "#458CF5",
+    requiresPlatformConfig: "google_ads",
+    authorizePath: "/api/v1/integrations/search-console/authorize",
+  },
+  {
     id: "tiktok_ads",
     name: "TikTok for Business",
     description: "Run and measure TikTok lead-gen campaigns.",
