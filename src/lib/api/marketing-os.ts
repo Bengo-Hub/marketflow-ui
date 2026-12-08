@@ -96,6 +96,10 @@ export interface OSSettings {
   inbox_auto_reply_threshold?: number | null;
   /** The public line under a comment whose answer went as a private message; empty uses the default. */
   inbox_comment_prompt?: string;
+  /** Vera answers Messenger and Instagram DMs (Phase 8): true or false is the business's choice, null inherits the platform default. */
+  inbox_vera_dm?: boolean | null;
+  /** The platform default for Vera in DMs, read only. */
+  inbox_vera_dm_platform?: boolean;
   /** Competitor names, domains or Google advertiser ids for the weekly ad scan (Sprint 24). */
   competitors?: string[];
   /** Ads the owner saw working, with notes on why (Find, Flip, Fix). At most 20. */

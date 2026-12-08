@@ -47,6 +47,8 @@ export function AutoReplySettings() {
   const on = settings.data?.inbox_auto_reply ?? false;
   const sensitivity = sensitivityOf(settings.data?.inbox_intent_threshold, settings.data?.inbox_auto_reply_threshold);
   const dirty = draft !== null || promptDraft !== null;
+  const vera = settings.data?.inbox_vera_dm;
+  const veraChoice: "inherit" | "on" | "off" = vera === true ? "on" : vera === false ? "off" : "inherit";
 
   function setSensitivity(v: ReplySensitivity) {
     if (v === "custom") return;
@@ -115,6 +117,22 @@ export function AutoReplySettings() {
             Save message
           </Button>
         )}
+        <div className="space-y-2">
+          <p className="text-sm font-medium">Vera answers messages</p>
+          <p className="text-xs text-muted-foreground">
+            Vera, your assistant, answers Messenger and Instagram messages from your knowledge base and hands over to you when someone asks for a person or names a big budget. A message that shows interest becomes a lead. Comments still get your message above. Needs the AI chat agent on your plan; her answers count toward your free chat turns and AI credits.
+          </p>
+          <CapsuleTabs
+            label="Vera answers messages"
+            value={veraChoice}
+            onChange={(v) => save.mutate({ inbox_vera_dm: v === "inherit" ? null : v === "on" })}
+            options={[
+              { value: "inherit" as const, label: `Default (${settings.data?.inbox_vera_dm_platform === false ? "off" : "on"})` },
+              { value: "on" as const, label: "On" },
+              { value: "off" as const, label: "Off" },
+            ]}
+          />
+        </div>
         <div className="space-y-2">
           <p className="text-sm font-medium">How sure before marking and answering a buyer</p>
           <CapsuleTabs
