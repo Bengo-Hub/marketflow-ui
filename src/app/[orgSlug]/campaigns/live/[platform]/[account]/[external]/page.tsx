@@ -13,6 +13,7 @@ import { apiErrorMessage } from "@/lib/api/errors";
 import { formatMoney } from "@/lib/api/campaigns";
 import { AD_DAYS, PLATFORM_LABEL, adCampaignsApi } from "@/lib/api/ad-campaigns";
 import { OptimiserPanel } from "@/components/campaigns/optimiser-panel";
+import { CampaignSetupPanel } from "@/components/campaigns/campaign-setup-panel";
 import { GoogleAssetsPanel } from "@/components/campaigns/google-assets-panel";
 import { SearchThemesPanel } from "@/components/campaigns/search-themes-panel";
 import { BudgetCard } from "@/components/campaigns/budget-card";
@@ -178,8 +179,11 @@ export default function LiveCampaignPage() {
           {!restricted && (r.status === "active" || r.status === "paused" || r.status === "not_delivering" || r.status === "in_review") && (
             <BudgetCard platform={platform} accountId={account} campaignId={ext} campaignName={r.name} canEdit={!locked} />
           )}
+          {platform === "google" && !restricted && <CampaignSetupPanel accountId={account} campaignId={ext} />}
           {(platform === "google" || platform === "meta") && !restricted && (
-            <OptimiserPanel accountId={account} campaignId={ext} platform={platform} />
+            <div id="improvements" className="scroll-mt-24">
+              <OptimiserPanel accountId={account} campaignId={ext} platform={platform} />
+            </div>
           )}
           {platform === "google" && !restricted && <GoogleAssetsPanel accountId={account} campaignId={ext} />}
           {platform === "google" && !restricted && <SearchThemesPanel />}

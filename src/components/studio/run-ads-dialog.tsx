@@ -218,9 +218,11 @@ export function RunAdsDialog({ open, onOpenChange, versionId }: { open: boolean;
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent size="lg">
         <DialogHeader>
-          <DialogTitle>Run ads</DialogTitle>
+          <DialogTitle>{versionId ? "Run ads" : "Run Google ads"}</DialogTitle>
           <DialogDescription>
-            One plan for Meta, Google Ads and TikTok. The ads run on your own ad accounts and you pay each platform directly.
+            {versionId
+              ? "One plan for Meta, Google Ads and TikTok. The ads run on your own ad accounts and you pay each platform directly."
+              : "Google gets my YouTube channel videos, pictures, logo and texts and makes the rest. The ads run on my own Google Ads account and I pay Google directly."}
           </DialogDescription>
         </DialogHeader>
 

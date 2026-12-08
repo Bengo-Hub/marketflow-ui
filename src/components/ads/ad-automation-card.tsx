@@ -8,7 +8,7 @@ import { Switch } from "@/components/ui/switch";
 import { GlassPanel } from "@/components/ui-kit";
 import { LockedList, UpgradeLink } from "@/components/billing/plan-notes";
 import { useAdminLocked } from "@/hooks/use-access";
-import { AD_PREFERENCE_DEFAULTS, AD_SWITCHES, adAutomationApi, type AdPreferences } from "@/lib/api/ad-automation";
+import { AD_PREFERENCE_DEFAULTS, AD_SWITCHES, GOOGLE_FIRST_SWITCHES, adAutomationApi, type AdPreferences } from "@/lib/api/ad-automation";
 import { apiErrorMessage } from "@/lib/api/errors";
 import { lockedFor } from "@/lib/api/plan-limits";
 
@@ -41,7 +41,7 @@ export function AdAutomationCard({ platform }: { platform?: "google" | "meta" | 
   const shareLock = lockedFor(p.locked, "google_images_share");
   const google = !platform || platform === "google";
   const switches = AD_SWITCHES.filter((s) => !platform || s.key.startsWith(platform + "_"));
-  const shown = new Set(["google_images_share", ...AD_SWITCHES.map((s) => s.key)]);
+  const shown = new Set(["google_images_share", ...AD_SWITCHES.map((s) => s.key), ...GOOGLE_FIRST_SWITCHES.map((s) => s.key)]);
   if (!google && switches.length === 0) return null;
 
   return (
@@ -96,6 +96,24 @@ export function AdAutomationCard({ platform }: { platform?: "google" | "meta" | 
             </SelectContent>
           </Select>
         </div>
+        {GOOGLE_FIRST_SWITCHES.map((s) => {
+          const off = s.key === "google_first_all_pictures" && !p.google_first;
+          return (
+            <div key={s.key} className="flex items-start justify-between gap-4 rounded-2xl border border-border bg-background/60 p-4">
+              <div>
+                <p className="text-sm font-medium">{s.label}</p>
+                <p className="text-xs text-muted-foreground">{s.help}</p>
+                {off && <p className="mt-1 text-xs text-muted-foreground">Applies once Google-first mode is on.</p>}
+              </div>
+              <Switch
+                checked={!!p[s.key]}
+                disabled={busy}
+                onCheckedChange={(v: boolean) => save.mutate({ [s.key]: v })}
+                aria-label={s.label}
+              />
+            </div>
+          );
+        })}
         </>)}
         {switches.map((s) => {
           const lock = lockedFor(p.locked, s.key);
