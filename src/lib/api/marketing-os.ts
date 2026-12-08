@@ -88,6 +88,8 @@ export const MAX_ACTOR_NAME_LEN = 40;
 
 export interface OSSettings {
   daily_brief: boolean;
+  /** Email admins a summary of each finished Vera chat on the website (on unless switched off). */
+  chat_summaries?: boolean;
   /** Social inbox auto reply (Sprint 22): answers buyer comments and DMs with inbox_reply_text. */
   inbox_auto_reply?: boolean;
   inbox_reply_text?: string;

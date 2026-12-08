@@ -377,6 +377,14 @@ export default function MarketingContextPage() {
     },
     onError: (e) => toast.error(apiError(e, "Could not change the morning brief")),
   });
+  const summaries = useMutation({
+    mutationFn: (on: boolean) => marketingOsApi.saveSettings({ chat_summaries: on }),
+    onSuccess: (saved) => {
+      qc.setQueryData(["os-settings", orgSlug], saved);
+      toast.success(saved.chat_summaries === false ? "Chat summaries turned off" : "Chat summaries turned on");
+    },
+    onError: (e) => toast.error(apiError(e, "Could not change the chat summaries")),
+  });
 
   if (ctxQ.isLoading) {
     return (
@@ -408,6 +416,22 @@ export default function MarketingContextPage() {
             disabled={settingsQ.isLoading || brief.isPending}
             onCheckedChange={(v: boolean) => brief.mutate(v)}
             aria-label="Morning brief by email"
+          />
+        </div>
+      </GlassPanel>
+      <GlassPanel>
+        <div className="flex items-start justify-between gap-6">
+          <div>
+            <p className="text-sm font-medium">Vera chat summaries by email</p>
+            <p className="mt-1 text-sm text-muted-foreground">
+              When a visitor&apos;s chat with Vera on your website goes quiet for 30 minutes, admins get what they asked, whether they left their details, and a link to the conversation.
+            </p>
+          </div>
+          <Switch
+            checked={settingsQ.data?.chat_summaries ?? true}
+            disabled={settingsQ.isLoading || summaries.isPending}
+            onCheckedChange={(v: boolean) => summaries.mutate(v)}
+            aria-label="Vera chat summaries by email"
           />
         </div>
       </GlassPanel>
