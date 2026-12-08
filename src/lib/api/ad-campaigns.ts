@@ -95,6 +95,11 @@ export const adCampaignsApi = {
     apiClient
       .post<{ status: string }>(`/api/v1/ads/campaigns/${platform}/${account}/${encodeURIComponent(external)}/end`, { name })
       .then((r) => r.data),
+  /** Deletes the campaign on its platform and MarketFlow's record of it; its leads stay (admins; no undo). */
+  remove: (platform: string, account: string, external: string, name: string) =>
+    apiClient
+      .post<{ status: string }>(`/api/v1/ads/campaigns/${platform}/${account}/${encodeURIComponent(external)}/end`, { name, delete: true })
+      .then((r) => r.data),
 };
 
 export interface AdCampaignFilters {

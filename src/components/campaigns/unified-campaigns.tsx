@@ -37,6 +37,7 @@ export function UnifiedCampaigns({ orgSlug, isAdmin, restricted }: { orgSlug: st
   const [toggling, setToggling] = useState<AdCampaignRow | null>(null);
   const [ending, setEnding] = useState<AdCampaignRow | null>(null);
   const [purging, setPurging] = useState<AdCampaignRow | null>(null);
+  const [deleting, setDeleting] = useState<AdCampaignRow | null>(null);
   const list = useQuery({ queryKey: ["ad-campaigns", orgSlug, days], queryFn: () => adCampaignsApi.list(days), staleTime: 60_000 });
   const refresh = useMutation({
     mutationFn: () => adCampaignsApi.list(days, true),
@@ -64,6 +65,16 @@ export function UnifiedCampaigns({ orgSlug, isAdmin, restricted }: { orgSlug: st
       done("Campaign ended");
     },
     onError: (e) => toast.error(apiErrorMessage(e, "Could not end the campaign")),
+  });
+  const del = useMutation({
+    mutationFn: (r: AdCampaignRow) => adCampaignsApi.remove(r.platform, r.account_id!, r.external_id!, r.name),
+    onSuccess: (_d, r) => {
+      setDeleting(null);
+      done(`Campaign deleted on ${PLATFORM_LABEL[r.platform]} and in MarketFlow`);
+      // The platform list is cached; read it again so the row goes at once.
+      refresh.mutate();
+    },
+    onError: (e) => toast.error(apiErrorMessage(e, "The platform did not delete the campaign")),
   });
   const purge = useMutation({
     mutationFn: (id: string) => campaignsApi.removePermanently(id),
@@ -175,7 +186,12 @@ export function UnifiedCampaigns({ orgSlug, isAdmin, restricted }: { orgSlug: st
                       <Square className="mr-2 h-4 w-4" /> End campaign
                     </DropdownMenuItem>
                   )}
-                  {r.campaign_id && isAdmin && (
+                  {isLive && isAdmin && r.account_id && r.external_id && r.status !== "removed" && (
+                    <DropdownMenuItem className="text-destructive" onClick={() => setDeleting(r)}>
+                      <Trash2 className="mr-2 h-4 w-4" /> Delete on {PLATFORM_LABEL[r.platform]}
+                    </DropdownMenuItem>
+                  )}
+                  {r.campaign_id && isAdmin && !isLive && (
                     <DropdownMenuItem className="text-destructive" onClick={() => setPurging(r)}>
                       <Trash2 className="mr-2 h-4 w-4" /> Delete MarketFlow record
                     </DropdownMenuItem>
@@ -286,6 +302,15 @@ export function UnifiedCampaigns({ orgSlug, isAdmin, restricted }: { orgSlug: st
         confirmLabel="End campaign"
         pending={end.isPending}
         onConfirm={() => ending?.campaign_id && end.mutate(ending.campaign_id)}
+      />
+      <ConfirmDialog
+        open={!!deleting}
+        onOpenChange={(o) => !o && setDeleting(null)}
+        title={`Delete "${deleting?.name}" on ${PLATFORM_LABEL[deleting?.platform ?? ""]}?`}
+        description={`The campaign is deleted on ${PLATFORM_LABEL[deleting?.platform ?? ""]} with its ad sets and ads, and MarketFlow's record goes too. Its leads stay. This cannot be undone; Pause keeps it instead.`}
+        confirmLabel="Delete for good"
+        pending={del.isPending}
+        onConfirm={() => deleting && del.mutate(deleting)}
       />
       <ConfirmDialog
         open={!!purging}
