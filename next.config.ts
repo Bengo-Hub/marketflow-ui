@@ -15,6 +15,11 @@ const nextConfig: NextConfig = {
   async redirects() {
     return shortPathRedirects(process.env);
   },
+  // IndexNow's key file: /{key}.txt (8 to 128 letters, digits and dashes) is answered by
+  // src/app/indexnow/[key]/route.ts, which serves only the key set in marketflow-api.
+  async rewrites() {
+    return [{ source: "/:key([A-Za-z0-9-]{8,128}).txt", destination: "/indexnow/:key" }];
+  },
   images: {
     remotePatterns: [
       { protocol: "https", hostname: "cdn.simpleicons.org" },

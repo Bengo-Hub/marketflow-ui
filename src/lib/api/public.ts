@@ -115,6 +115,21 @@ export async function getSitemapFunnels(): Promise<SitemapProfile[]> {
   }
 }
 
+/**
+ * The platform's IndexNow key (marketflow-api service config seo.indexnow_key), served as
+ * /{key}.txt so the IndexNow engines can check it. Null when none is set or the API is down.
+ */
+export async function getIndexNowKey(): Promise<string | null> {
+  try {
+    const r = await fetch(`${API_URL}/api/v1/public/indexnow-key`, { next: { revalidate: 3600 }, signal: AbortSignal.timeout(5000) });
+    if (!r.ok) return null;
+    const body = (await r.json()) as { key?: string };
+    return typeof body.key === "string" && body.key ? body.key : null;
+  } catch {
+    return null;
+  }
+}
+
 /** The tenant's brand colour from SSO (auth-api owns tenant branding), cached for an hour. */
 export async function getTenantBrandColor(slug: string): Promise<string | null> {
   try {

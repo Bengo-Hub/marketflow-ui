@@ -8,6 +8,7 @@ const providerNames: Record<string, string> = {
   youtube: "YouTube",
   google_ads: "Google Ads",
   tiktok_creator: "TikTok",
+  search_console: "Google Search Console",
 };
 
 const reasons: Record<string, (name: string) => string> = {
@@ -26,9 +27,13 @@ const reasons: Record<string, (name: string) => string> = {
       ? "TikTok needs every permission on its screen to post your videos. Click Connect and leave them all ticked."
       : n === "Google Ads"
       ? "MarketFlow needs the Google Ads permission ticked on Google's screen. Click Connect and leave every permission ticked."
+      : n === "Google Search Console"
+      ? "MarketFlow needs the Search Console permission ticked on Google's screen. Click Connect and leave it ticked."
       : `${n} needs both permissions on Google's screen: uploading videos, and managing the videos MarketFlow posts. Click Connect and leave both ticked.`,
   no_account: (n) =>
-    n === "TikTok for Business"
+    n === "Google Search Console"
+      ? "That Google account owns no verified site in Search Console. Add and verify your website in Search Console, or sign in with the Google account that did, then connect again."
+      : n === "TikTok for Business"
       ? "That TikTok login has no TikTok ads account yet. Create one (it is free and takes a few minutes), then connect again with the same login."
       : "That Google account cannot reach a Google Ads account that runs ads. Create a Google Ads account on this Google account (it is free to open), or sign in with the Google account that already has one, then connect again.",
   account_not_enabled: () =>
@@ -67,6 +72,7 @@ const helpLinks: Record<string, Record<string, { label: string; href: string }>>
   },
   tiktok: { no_account: { label: "Create a TikTok ads account", href: "https://ads.tiktok.com/" } },
   youtube: { no_channel: { label: "Create a YouTube channel", href: "https://www.youtube.com/create_channel" } },
+  search_console: { no_account: { label: "Open Search Console", href: "https://search.google.com/search-console" } },
 };
 
 /** A sign-up link to show next to a failed connect, or null. */

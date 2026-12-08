@@ -120,6 +120,12 @@ export default function IntegrationsPage() {
           text={`YouTube channel connected${params.get("channel") ? `: ${params.get("channel")}` : ""}. Approved videos can now be posted to it as Shorts.`}
         />
       )}
+      {params.get("search_console") === "connected" && (
+        <Banner
+          ok
+          text={`Google Search Console connected${params.get("account") ? `: ${params.get("account")}` : ""}. Your search terms show on the Search page after the next daily read.`}
+        />
+      )}
       {params.get("tiktok_creator") === "connected" && (
         <Banner
           ok

@@ -17,6 +17,11 @@ const FALLBACK_STEPS: Record<Platform, string[]> = {
     "Point to the video, select the three dots (Options) and choose Delete forever.",
   ],
   tiktok: ["Open the video in the TikTok app.", "Tap the three dots (or the Share button) on the video.", "Tap Delete and confirm."],
+  google_business: [
+    "Search for your business on Google and open your Business Profile.",
+    "Select Updates and find the post.",
+    "Select the three dots on the post, choose Delete and confirm.",
+  ],
 };
 
 export type DeleteAction =

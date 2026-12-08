@@ -14,6 +14,7 @@ import { formatMoney } from "@/lib/api/campaigns";
 import { AD_DAYS, PLATFORM_LABEL, adCampaignsApi } from "@/lib/api/ad-campaigns";
 import { OptimiserPanel } from "@/components/campaigns/optimiser-panel";
 import { GoogleAssetsPanel } from "@/components/campaigns/google-assets-panel";
+import { SearchThemesPanel } from "@/components/campaigns/search-themes-panel";
 import { BudgetCard } from "@/components/campaigns/budget-card";
 
 const num = new Intl.NumberFormat();
@@ -181,6 +182,7 @@ export default function LiveCampaignPage() {
             <OptimiserPanel accountId={account} campaignId={ext} platform={platform} />
           )}
           {platform === "google" && !restricted && <GoogleAssetsPanel accountId={account} campaignId={ext} />}
+          {platform === "google" && !restricted && <SearchThemesPanel />}
 
           <GlassPanel title="Day by day">
             {q.data.days.length === 0 ? (
