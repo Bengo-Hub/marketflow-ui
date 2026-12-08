@@ -177,9 +177,11 @@ export default function LiveCampaignPage() {
           {!restricted && (r.status === "active" || r.status === "paused" || r.status === "not_delivering" || r.status === "in_review") && (
             <BudgetCard platform={platform} accountId={account} campaignId={ext} campaignName={r.name} canEdit={!locked} />
           )}
-          {(platform === "google" || platform === "meta") && !restricted && (
+          {(platform === "google" || platform === "meta" || platform === "tiktok") && !restricted && (
             <OptimiserPanel accountId={account} campaignId={ext} platform={platform} />
           )}
+          {/* The YouTube audit of the videos MarketFlow posted, which Google's video ads use too. */}
+          {platform === "google" && !restricted && <OptimiserPanel accountId="" campaignId="" platform="youtube" />}
           {platform === "google" && !restricted && <GoogleAssetsPanel accountId={account} campaignId={ext} />}
 
           <GlassPanel title="Day by day">
