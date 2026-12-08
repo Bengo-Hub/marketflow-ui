@@ -38,7 +38,11 @@ function useInboxAction<A>(fn: (a: A) => Promise<unknown>, ok: string, fail: str
       toast.success(ok);
       void qc.invalidateQueries({ queryKey: ["inbox"] });
     },
-    onError: (e) => toast.error(apiErrorMessage(e, fail)),
+    onError: (e) => {
+      toast.error(apiErrorMessage(e, fail));
+      // A comment removed on the platform is marked so by the API (410): refresh to show it.
+      void qc.invalidateQueries({ queryKey: ["inbox"] });
+    },
   });
 }
 
