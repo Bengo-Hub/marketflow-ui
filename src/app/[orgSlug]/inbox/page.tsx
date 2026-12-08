@@ -64,8 +64,7 @@ interface Filters {
   from: string;
   to: string;
 }
-// Opens on what needs an answer first: buyers not yet handled, as the old first tab did.
-const START: Filters = { intent: "buyer", platform: "", kind: "", handled: "false", from: "", to: "" };
+// Opens with no filters, so every comment and message shows (owner, 2026-12-08); the owner narrows it.
 const EMPTY: Filters = { intent: "", platform: "", kind: "", handled: "", from: "", to: "" };
 
 export default function InboxPage() {
@@ -105,7 +104,7 @@ export default function InboxPage() {
 }
 
 function InboxTable() {
-  const [f, setF] = useState<Filters>(START);
+  const [f, setF] = useState<Filters>(EMPTY);
   // Keyset paging: cursors[i] opens page i + 1 (page 1 has none).
   const [cursors, setCursors] = useState<(string | undefined)[]>([undefined]);
   const [page, setPage] = useState(1);
