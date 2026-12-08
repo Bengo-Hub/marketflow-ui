@@ -10,7 +10,7 @@ describe("tenant integrations", () => {
   });
   it("keeps the working connect flows", () => {
     const live = tenantIntegrations.filter((i) => !i.comingSoon).map((i) => i.id).sort();
-    expect(live).toEqual(["google_ads", "google_calendar", "meta_ads", "tiktok", "tiktok_ads", "youtube"]);
+    expect(live).toEqual(["google_ads", "google_calendar", "google_search_console", "meta_ads", "tiktok", "tiktok_ads", "youtube"]);
   });
   it("connects TikTok posting through its own route, apart from TikTok for Business", () => {
     const posting = tenantIntegrations.find((i) => i.id === "tiktok");
