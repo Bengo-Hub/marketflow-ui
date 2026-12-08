@@ -1,9 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import type { ReactElement } from "react";
 import type { OptimiserChange, OptimiserLog } from "@/lib/api/optimiser";
 
 const act = vi.fn();
+const log = vi.fn();
 let account: OptimiserLog;
 
 vi.mock("next/navigation", () => ({ useParams: () => ({ orgSlug: "acme" }), useRouter: () => ({ push: vi.fn() }) }));
@@ -11,7 +13,10 @@ vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: v
 vi.mock("@/lib/api/optimiser", async (orig) => ({
   ...(await orig<typeof import("@/lib/api/optimiser")>()),
   optimiserApi: {
-    log: (p: { campaign_id?: string }) => Promise.resolve(p.campaign_id ? { changes: [], can_manage: true } : account),
+    log: (p: { campaign_id?: string }) => {
+      log(p);
+      return Promise.resolve(p.campaign_id ? { changes: [], can_manage: true } : account);
+    },
     act: (...a: unknown[]) => act(...a),
   },
 }));
@@ -21,13 +26,13 @@ import { OptimiserPanel } from "./optimiser-panel";
 const rec = (over: Partial<OptimiserChange>): OptimiserChange =>
   ({ id: "c1", kind: "meta_recommendation", title: "Use automatic placements", status: "pending", at: "2026-12-07T08:00:00Z", ...over }) as OptimiserChange;
 
-function mount(platform?: "google" | "meta") {
+function renderPanel(panel: ReactElement) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  render(
-    <QueryClientProvider client={qc}>
-      <OptimiserPanel accountId="acc" campaignId="123" platform={platform} />
-    </QueryClientProvider>,
-  );
+  render(<QueryClientProvider client={qc}>{panel}</QueryClientProvider>);
+}
+
+function mount(platform?: "google" | "meta") {
+  renderPanel(<OptimiserPanel accountId="acc" campaignId="123" platform={platform} />);
 }
 
 afterEach(cleanup);
@@ -58,5 +63,40 @@ describe("OptimiserPanel for Meta", () => {
     account = { can_manage: true, score: { account: [{ d: "2026-12-07", s: 0.9 }] }, changes: [] };
     mount();
     expect(await screen.findByText("Account optimisation score:")).toBeTruthy();
+  });
+});
+
+describe("OptimiserPanel for YouTube and TikTok", () => {
+  it("reads the YouTube audit by platform, offers Undo and no Check now", async () => {
+    log.mockClear();
+    account = {
+      can_manage: true,
+      changes: [
+        rec({ id: "y1", kind: "youtube_metadata", title: "Description and tags of \"Fees\"", status: "applied", can_undo: true }),
+        rec({ id: "y2", kind: "youtube_check", title: "Captions for \"Fees\"", status: "manual", steps: ["Open Subtitles"] }),
+      ],
+    };
+    act.mockResolvedValue(rec({ id: "y1", status: "undone" }));
+    renderPanel(<OptimiserPanel accountId="" campaignId="" platform="youtube" />);
+    expect(await screen.findByText("Your YouTube videos")).toBeTruthy();
+    expect(log).toHaveBeenCalledWith({ platform: "youtube" });
+    expect(screen.queryByRole("button", { name: /Check now/ })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /Undo/ }));
+    await waitFor(() => expect(act).toHaveBeenCalledWith("y1", "undo"));
+  });
+
+  it("shows no YouTube panel when nothing was checked", async () => {
+    account = { can_manage: true, changes: [] };
+    renderPanel(<OptimiserPanel accountId="" campaignId="" platform="youtube" />);
+    await waitFor(() => expect(log).toHaveBeenCalled());
+    expect(screen.queryByText("Your YouTube videos")).toBeNull();
+  });
+
+  it("lists TikTok steps without a score or Check now", async () => {
+    account = { can_manage: true, changes: [rec({ id: "t1", kind: "tiktok_step", title: "Set a spending limit", status: "manual", steps: ["Open"] })] };
+    renderPanel(<OptimiserPanel accountId="acc" campaignId="123" platform="tiktok" />);
+    expect(await screen.findByText("Set a spending limit")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Check now/ })).toBeNull();
+    expect(screen.queryByText(/score:/)).toBeNull();
   });
 });

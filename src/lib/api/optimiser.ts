@@ -138,7 +138,8 @@ export function mediaItem(m: OptimiserMedia): { kind: "image" | "video"; href: s
 const base = "/api/v1/ads-setup";
 
 export const optimiserApi = {
-  log: (params: { account_id?: string; campaign_id?: string }) =>
+  /** platform alone reads one platform's records of the business (the YouTube audit has no account id here). */
+  log: (params: { account_id?: string; campaign_id?: string; platform?: string }) =>
     apiClient.get<OptimiserLog>(`${base}/optimise`, { params }).then((r) => r.data),
   act: (id: string, action: "undo" | "approve" | "dismiss") =>
     apiClient.post<OptimiserChange>(`${base}/optimise/${id}/${action}`).then((r) => r.data),

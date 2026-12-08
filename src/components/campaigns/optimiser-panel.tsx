@@ -66,9 +66,25 @@ export const PANEL_TEXT = {
     name: "Meta",
     ads: "Meta Ads Manager",
     description:
-      "MarketFlow reads Meta's recommendations and your ads' quality, engagement and conversion rankings every day and lists them here. Meta cannot undo a recommendation once it is applied, so each one waits for your Apply; the ones that change spend are marked. Rankings below average come with the steps and a link to the ad in Ads Manager.",
+      "MarketFlow turns on automatic placements and Advantage+ audience on your running ad sets when they cost nothing more, each with Undo. It also reads Meta's recommendations and your ads' quality, engagement and conversion rankings every day. Meta cannot undo a recommendation once it is applied, so each one waits for your Apply; the ones that change spend are marked. Rankings below average come with the steps and a link to the ad in Ads Manager.",
     campaignScore: "",
     accountScore: "Meta opportunity score",
+  },
+  tiktok: {
+    name: "TikTok",
+    ads: "TikTok Ads Manager",
+    description:
+      "TikTok's API does not let MarketFlow change these settings, so they are listed as steps with a link to the right place in TikTok Ads Manager. Dismiss a step once it is done or if you do not want it.",
+    campaignScore: "",
+    accountScore: "",
+  },
+  youtube: {
+    name: "YouTube",
+    ads: "YouTube Studio",
+    description:
+      "MarketFlow checks the videos it posted to your YouTube channel every day. It adds the link people act on and tags to the description, and puts each video in your channel's playlist, each with Undo. Titles, captions, chapters and thumbnails come as steps with a link to YouTube Studio, and a step clears once the video passes.",
+    campaignScore: "",
+    accountScore: "",
   },
 } as const;
 
@@ -93,27 +109,39 @@ export function OptimiserPanel({
   campaignId,
   platform = "google",
 }: {
+  /** The connected ad account; "" for YouTube, whose audit is read by platform. */
   accountId: string;
   campaignId: string;
   platform?: PanelPlatform;
 }) {
   const text = PANEL_TEXT[platform];
+  const youtube = platform === "youtube";
+  // Check now runs on Google and Meta ad accounts only.
+  const canCheck = platform === "google" || platform === "meta";
+  const scope = youtube ? "youtube" : accountId;
   const qc = useQueryClient();
   const [replace, setReplace] = useState<OptimiserChange | null>(null);
   // A plan refusal (a storage limit on Approve, or Check now outside the plan) stays on the panel
   // with the upgrade link until the next action.
   const [refusal, setRefusal] = useState<PlanRefusal | null>(null);
-  const key = ["ads-optimise", accountId, campaignId];
-  const q = useQuery({ queryKey: key, queryFn: () => optimiserApi.log({ account_id: accountId, campaign_id: campaignId }) });
+  const key = ["ads-optimise", scope, campaignId];
+  const q = useQuery({
+    queryKey: key,
+    queryFn: () => optimiserApi.log(youtube ? { platform: "youtube" } : { account_id: accountId, campaign_id: campaignId }),
+  });
   // Account-wide changes (placement exclusions, conversions) carry no campaign; they show here too.
-  const account = useQuery({ queryKey: ["ads-optimise", accountId], queryFn: () => optimiserApi.log({ account_id: accountId }) });
+  const account = useQuery({
+    queryKey: ["ads-optimise", accountId],
+    queryFn: () => optimiserApi.log({ account_id: accountId }),
+    enabled: !youtube,
+  });
   const act = useMutation({
     mutationFn: ({ id, action }: { id: string; action: "undo" | "approve" | "dismiss" }) => optimiserApi.act(id, action),
     onMutate: () => setRefusal(null),
     onSuccess: (c) => {
       if (c.status === "manual") toast.warning(c.error || `This one needs a step in ${text.ads}`);
       else toast.success(c.status === "undone" ? "Undone" : c.status === "dismissed" ? "Dismissed" : "Applied");
-      void qc.invalidateQueries({ queryKey: ["ads-optimise", accountId] });
+      void qc.invalidateQueries({ queryKey: ["ads-optimise", scope] });
       void qc.invalidateQueries({ queryKey: ["google-assets", accountId] });
       // Google-made images go to Brand images, and Undo takes them out again.
       if (c.kind === "google_images_share") void qc.invalidateQueries({ queryKey: ["brand-images"] });
@@ -130,7 +158,7 @@ export function OptimiserPanel({
     onSuccess: (r) => {
       if (r.error) toast.warning(`Checked, with a problem: ${r.error}`);
       else toast.success(`Checked. Earlier refusals were tried again; each one shows what ${text.name} said.`);
-      void qc.invalidateQueries({ queryKey: ["ads-optimise", accountId] });
+      void qc.invalidateQueries({ queryKey: ["ads-optimise", scope] });
     },
     onError: (e) => {
       const r = planRefusal(e);
@@ -144,7 +172,7 @@ export function OptimiserPanel({
       if (c.status === "applied") toast.success(`Done. ${text.name} accepted it this time.`);
       else if (c.status === "resolved") toast.success(`Already fixed in ${text.ads}.`);
       else toast.warning(c.error ? `Still not accepted: ${c.error}` : "Tried again; nothing changed yet.");
-      void qc.invalidateQueries({ queryKey: ["ads-optimise", accountId] });
+      void qc.invalidateQueries({ queryKey: ["ads-optimise", scope] });
     },
     onError: (e) => toast.error(apiErrorMessage(e, "Could not try again")),
   });
@@ -153,7 +181,7 @@ export function OptimiserPanel({
     mutationFn: (id: string) => optimiserApi.remove(id),
     onSuccess: () => {
       toast.success("Deleted");
-      void qc.invalidateQueries({ queryKey: ["ads-optimise", accountId] });
+      void qc.invalidateQueries({ queryKey: ["ads-optimise", scope] });
     },
     onError: (e) => toast.error(apiErrorMessage(e, "Could not delete it")),
   });
@@ -282,12 +310,15 @@ export function OptimiserPanel({
     </li>
   );
 
+  // A business without a YouTube channel (or nothing checked yet) sees no YouTube panel.
+  if (youtube && (!q.isSuccess || rows.length === 0)) return null;
+
   return (
     <GlassPanel
-      title="Automatic improvements"
+      title={youtube ? "Your YouTube videos" : "Automatic improvements"}
       description={text.description}
       actions={
-        canManage ? (
+        canManage && canCheck ? (
           <Button size="sm" variant="outline" disabled={run.isPending} onClick={() => run.mutate()}>
             <RefreshCw /> {run.isPending ? "Checking..." : "Check now"}
           </Button>
@@ -319,14 +350,14 @@ export function OptimiserPanel({
       />
       {lastChecked && <p className="mb-2 text-xs text-muted-foreground">Last checked {when.format(new Date(lastChecked))}</p>}
       {text.campaignScore && <ScoreLine label={text.campaignScore} points={q.data?.score?.campaign} />}
-      <ScoreLine label={text.accountScore} points={account.data?.score?.account} />
+      {text.accountScore && <ScoreLine label={text.accountScore} points={account.data?.score?.account} />}
       {platform === "google" && account.data?.recommendation_mode === "approve" && (
         <p className="mb-2 text-xs text-muted-foreground">Google&apos;s suggestions that cost nothing wait for your approval (Settings, Ads setup, Ad automation).</p>
       )}
       {refusal && <RefusalNote refusal={refusal} className="mb-3" />}
       {(q.isLoading || account.isLoading) && <div className="h-16 animate-pulse rounded-xl bg-muted/50" />}
       {q.isError && <p className="text-sm text-destructive">{apiErrorMessage(q.error, "Could not load the improvements")}</p>}
-      {q.isSuccess && rows.length === 0 && <p className="text-sm text-muted-foreground">Nothing yet. MarketFlow checks this campaign once a day.</p>}
+      {q.isSuccess && rows.length === 0 && <p className="text-sm text-muted-foreground">Nothing yet. MarketFlow checks {youtube ? "your videos" : "this campaign"} once a day.</p>}
       {yours.length > 0 && (
         <div className="space-y-2">
           <p className="text-sm font-medium">Waiting for you</p>
