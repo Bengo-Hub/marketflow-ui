@@ -30,6 +30,7 @@ import {
   timeAgo,
   type BoostInput,
   type BoostTip,
+  type BudgetMode,
   type GeoCity,
   type Objective,
 } from "@/lib/api/ads";
@@ -99,6 +100,13 @@ export function BoostDialog({
   const [messageTyped, setMessage] = useState<string | null>(null);
   const [linkTyped, setLink] = useState<string | null>(null);
   const [privacyTyped, setPrivacy] = useState<string | null>(null);
+  // The headline under the video; empty is written for the owner at launch (or from the tip).
+  const [headline, setHeadline] = useState("");
+  // "Total for the dates" (a lifetime budget) or "Per day" (owner, 2026-12-08). Per day may run
+  // with no end date, which the owner confirms.
+  const [budgetMode, setBudgetMode] = useState<BudgetMode>("total");
+  const [noEndDate, setNoEndDate] = useState(false);
+  const [confirmNoEnd, setConfirmNoEnd] = useState(false);
   const days = daysTyped ?? p?.days ?? 7;
   const objective = objectivePicked ?? p?.objective ?? "whatsapp";
   const message = messageTyped ?? (p?.message || defaultText || "");
@@ -119,7 +127,11 @@ export function BoostDialog({
   // The default is in the chosen account's own currency; without a rate the owner types an amount.
   const budget = budgetTyped ?? p?.budgets[acct] ?? 0;
   const debBudget = useDebouncedValue(budget, 400);
-  const quote = useAdQuote(acct, debBudget, days);
+  const daily = budgetMode === "daily";
+  const openEnded = daily && noEndDate;
+  const quote = useAdQuote(acct, debBudget, days, budgetMode, openEnded);
+  // The review and its budget tip count the total for the days.
+  const totalForDays = daily ? budget * days : budget;
   const launch = useLaunchBoost();
   const boost = useBoost(boostID);
   const paid = useBoostAction(adsApi.paid, "Thanks, we will start once Meta confirms", "Could not update the boost");
@@ -141,15 +153,18 @@ export function BoostDialog({
   const reviewInput = useDebouncedValue(
     acct && budget > 0
       ? { ad_account_id: acct, objective, countries: audienceFor(audience).countries, cities: cities ?? undefined,
-          age_min: ageMin ?? audienceFor(audience).age_min, days, budget, currency: budgetCurrency, message: message.trim() }
+          age_min: ageMin ?? audienceFor(audience).age_min, days, budget: totalForDays, currency: budgetCurrency, message: message.trim(),
+          headline: headline.trim() || undefined, asset_id: assetId }
       : null,
     600,
   );
   const review = useBoostReview(reviewInput);
   const applyTip = (t: BoostTip) => {
     if (t.apply?.cities) setCities(t.apply.cities);
-    if (typeof t.apply?.budget === "number") setBudget(t.apply.budget);
+    // The budget tip is a total for the days; per day it is that total spread over them.
+    if (typeof t.apply?.budget === "number") setBudget(daily ? Math.ceil(t.apply.budget / Math.max(1, days)) : t.apply.budget);
     if (typeof t.apply?.age_min === "number") setAgeMin(t.apply.age_min);
+    if (typeof t.apply?.headline === "string") setHeadline(t.apply.headline);
   };
 
   // A boost at or above the business's limit needs a code sent to the owner's WhatsApp. The body
@@ -165,7 +180,8 @@ export function BoostDialog({
   // A launch that costs credits cannot start at 0 credits (the api answers 402 credits_exhausted).
   const credits = useAiCreditsOut();
   const noCredits = !!q && q.launch_credits > 0 && credits.out;
-  const blocked = !q || (q.blockers?.length ?? 0) > 0 || noCredits;
+  // No end date means no ceiling on Meta's side: the owner ticks the confirmation first.
+  const blocked = !q || (q.blockers?.length ?? 0) > 0 || noCredits || (openEnded && !confirmNoEnd);
 
   const requestCode = (body: BoostInput, limit: number) => {
     setOtpError(null);
@@ -198,6 +214,8 @@ export function BoostDialog({
     const body: BoostInput = {
       ad_account_connected_id: acct, budget, days, page_connected_id: pg, asset_id: assetId, objective, message: message.trim(), link: link || undefined,
       privacy_url: objective === "leads" ? privacy.trim() : undefined, extra_asset_ids: extras.length ? extras : undefined, ...audienceFor(audience),
+      ...(headline.trim() ? { headline: headline.trim() } : {}),
+      ...(daily ? { budget_mode: "daily" as const, no_end_date: noEndDate, confirm_no_end: noEndDate && confirmNoEnd } : {}),
       ...(ageMin ? { age_min: ageMin } : {}),
       ...(cities?.length ? { cities } : {}),
     };
@@ -388,14 +406,65 @@ export function BoostDialog({
                 <Input id="boost-privacy" type="url" placeholder="https://" value={privacy} onChange={(e) => setPrivacy(e.target.value)} />
               </Field>
             )}
+            <CapsuleTabs
+              label="How the budget is spent"
+              value={budgetMode}
+              onChange={(m) => {
+                // The amount typed keeps its meaning: a total becomes its share of a day and back.
+                if (m !== budgetMode && budget > 0) setBudget(m === "daily" ? Math.ceil(budget / Math.max(1, days)) : budget * days);
+                setBudgetMode(m);
+                if (m === "total") {
+                  setNoEndDate(false);
+                  setConfirmNoEnd(false);
+                }
+              }}
+              options={[
+                { value: "total" as const, label: "Total for the dates" },
+                { value: "daily" as const, label: "Per day" },
+              ]}
+            />
             <div className="grid grid-cols-2 gap-3">
-              <Field label="Total budget" htmlFor="boost-budget">
+              <Field label={daily ? "Budget per day" : "Total budget"} htmlFor="boost-budget">
                 <MoneyInput id="boost-budget" currency={q?.currency || budgetCurrency} wholeOnly min={1} value={budget || null} onChange={(v) => setBudget(Math.max(0, v ?? 0))} />
               </Field>
-              <Field label="Days" htmlFor="boost-days">
+              <Field label="Days" htmlFor="boost-days" hint={openEnded ? "Runs until you pause it; the quote shows these days." : undefined}>
                 <Input id="boost-days" type="number" min={1} max={90} value={days} onChange={(e) => setDays(Math.min(90, Math.max(1, Number(e.target.value))))} />
               </Field>
             </div>
+            {daily && (
+              <div className="space-y-2">
+                <label className="flex min-h-10 items-center gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    checked={noEndDate}
+                    onChange={(e) => {
+                      setNoEndDate(e.target.checked);
+                      setConfirmNoEnd(false);
+                    }}
+                  />
+                  No end date: keep it running until I pause it
+                </label>
+                {noEndDate && (
+                  <label className="flex min-h-10 items-start gap-2 rounded-lg border border-amber-200 bg-amber-50/60 p-2 text-sm dark:border-amber-900 dark:bg-amber-950/30">
+                    <input type="checkbox" className="mt-1" checked={confirmNoEnd} onChange={(e) => setConfirmNoEnd(e.target.checked)} />
+                    <span>
+                      I understand this spends {money(budget, q?.currency || budgetCurrency)} every day, about {money(budget * 30, q?.currency || budgetCurrency)} a month, until I pause it.
+                    </span>
+                  </label>
+                )}
+                {!!q?.min_daily && budget < q.min_daily && (
+                  <p className="text-xs text-destructive">
+                    Meta needs at least {money(q.min_daily, q.currency)} a day on this account.{" "}
+                    <button type="button" className="underline" onClick={() => setBudget(q.min_daily ?? budget)}>
+                      Use {money(q.min_daily, q.currency)}
+                    </button>
+                  </p>
+                )}
+              </div>
+            )}
+            <Field label="Headline" htmlFor="boost-headline" hint="The bold line under the video: what it is and where, in under 40 characters. Left empty, one is written for you.">
+              <Input id="boost-headline" maxLength={60} value={headline} placeholder="Coding class for kids 6 to 10 in Kisumu" onChange={(e) => setHeadline(e.target.value)} />
+            </Field>
             <Field label="Ad text" htmlFor="boost-text">
               <Textarea id="boost-text" rows={3} maxLength={2000} value={message} onChange={(e) => setMessage(e.target.value)} />
             </Field>
@@ -412,7 +481,12 @@ export function BoostDialog({
             {q && (
               <div className="space-y-1 rounded-lg border border-border p-3 text-sm">
                 <p>
-                  Paid to Meta by you: <strong>{money(q.budget, q.currency)}</strong>
+                  Paid to Meta by you:{" "}
+                  <strong>
+                    {q.budget_mode === "daily"
+                      ? `${money(q.daily_budget ?? 0, q.currency)} a day${q.no_end_date ? " until you pause it" : `, ${money(q.budget, q.currency)} for ${q.days} ${q.days === 1 ? "day" : "days"}`}`
+                      : money(q.budget, q.currency)}
+                  </strong>
                   {q.funding === "card" && " (charged to your card as the ads run)"}
                 </p>
                 {q.funding === "prepaid" && <p className="text-muted-foreground">Your Meta balance covers it.</p>}
@@ -431,7 +505,10 @@ export function BoostDialog({
                     <span>
                       Recommended for {q.days} {q.days === 1 ? "day" : "days"}: <strong>{money(q.recommended_budget ?? q.min_budget, q.currency)}</strong>
                     </span>
-                    <Button size="sm" variant="outline" onClick={() => setBudget(q.recommended_budget ?? q.min_budget ?? 0)}>
+                    <Button size="sm" variant="outline" onClick={() => {
+                        const total = q.recommended_budget ?? q.min_budget ?? 0;
+                        setBudget(daily ? Math.ceil(total / Math.max(1, q.days)) : total);
+                      }}>
                       Use {money(q.recommended_budget ?? q.min_budget, q.currency)}
                     </Button>
                   </div>

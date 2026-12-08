@@ -14,11 +14,15 @@ export function useBoostPreset(versionId: string | undefined, enabled = true) {
   return useQuery({ queryKey: ["boost-preset", versionId], queryFn: () => adsApi.boostPreset(versionId!), enabled: enabled && !!versionId, staleTime: 60_000, retry: false });
 }
 
-/** The live quote; it refreshes when the account, budget or days change. */
-export function useAdQuote(accountID: string, budget: number, days: number) {
+/**
+ * The live quote; it refreshes when the account, budget, days or budget mode change. With mode
+ * "daily", budget is the amount for each day.
+ */
+export function useAdQuote(accountID: string, budget: number, days: number, mode: import("@/lib/api/ads").BudgetMode = "total", noEndDate = false) {
   return useQuery({
-    queryKey: ["ad-quote", accountID, budget, days],
-    queryFn: () => adsApi.quote({ ad_account_connected_id: accountID, budget, days }),
+    queryKey: ["ad-quote", accountID, budget, days, mode, noEndDate],
+    queryFn: () =>
+      adsApi.quote({ ad_account_connected_id: accountID, budget, days, ...(mode === "daily" ? { budget_mode: mode, no_end_date: noEndDate } : {}) }),
     enabled: !!accountID && budget > 0 && days > 0,
     staleTime: 30_000,
     retry: false,

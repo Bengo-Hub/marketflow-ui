@@ -36,6 +36,25 @@ export interface AdQuote {
   min_budget?: number;
   /** The budget to use when the one typed is under min_budget. */
   recommended_budget?: number;
+  /** "daily": budget is daily_budget times days (what the quoted days cost). */
+  budget_mode?: BudgetMode;
+  daily_budget?: number;
+  /** The smallest amount a day this account takes (daily boosts). */
+  min_daily?: number;
+  /** A daily boost that runs until it is paused. */
+  no_end_date?: boolean;
+}
+
+/** How a boost's budget is spent: one total for the dates, or the same amount every day. */
+export type BudgetMode = "total" | "daily";
+
+/** POST /ads/quote. With budget_mode "daily", budget is the amount for each day. */
+export interface QuoteInput {
+  ad_account_connected_id: string;
+  budget: number;
+  days: number;
+  budget_mode?: BudgetMode;
+  no_end_date?: boolean;
 }
 
 /** POST /ads/budget-check (marketflow-api adbudget.Input). Amounts are in currency. */
@@ -120,8 +139,13 @@ export interface BoostPreset {
 
 export interface BoostInput {
   ad_account_connected_id: string;
+  /** The total for the days, or with budget_mode "daily" the amount for each day. */
   budget: number;
   days: number;
+  budget_mode?: BudgetMode;
+  /** Daily only: run until paused; needs confirm_no_end (else 409 confirm_no_end). */
+  no_end_date?: boolean;
+  confirm_no_end?: boolean;
   page_connected_id: string;
   asset_id: string;
   /** Up to two more approved videos run as more ads of the same boost (budget optimiser). */
@@ -211,7 +235,7 @@ export const adsApi = {
   /** A KES ad account (Nairobi time) in the client's business portfolio, so Meta offers M-Pesa. */
   createKES: (b: { page_connected_id?: string; business_id?: string; name?: string }) =>
     apiClient.post<AdAccount>(`${base}/accounts/kes`, b).then((r) => r.data),
-  quote: (b: { ad_account_connected_id: string; budget: number; days: number }) => apiClient.post<AdQuote>(`${base}/quote`, b).then((r) => r.data),
+  quote: (b: QuoteInput) => apiClient.post<AdQuote>(`${base}/quote`, b).then((r) => r.data),
   /** Tips for a boost before it goes out (area, budget, adults, the text above the fold), each with its fix. */
   review: (b: BoostReviewInput) => apiClient.post<{ tips: BoostTip[] }>(`${base}/boost-review`, b).then((r) => r.data.tips),
   /** Places a boost can target, from Meta's targeting search. */
@@ -522,11 +546,15 @@ export interface BoostReviewInput {
   budget: number;
   currency: string;
   message?: string;
+  /** The ad's headline; empty gets a tip with one written for the owner. */
+  headline?: string;
+  /** The video being boosted: its brief feeds the suggested headline. */
+  asset_id?: string;
 }
 
-/** One recommendation; apply holds the change that follows it (cities, budget or age_min). */
+/** One recommendation; apply holds the change that follows it (cities, budget as a total, age_min or headline). */
 export interface BoostTip {
-  code: "local" | "budget" | "adults" | "fold" | "place" | string;
+  code: "local" | "budget" | "adults" | "fold" | "place" | "headline" | string;
   message: string;
-  apply?: { cities?: GeoCity[]; budget?: number; age_min?: number };
+  apply?: { cities?: GeoCity[]; budget?: number; age_min?: number; headline?: string };
 }

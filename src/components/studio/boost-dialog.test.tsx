@@ -123,6 +123,43 @@ describe("BoostDialog review tips", () => {
     expect(launch.mock.calls[0][0]).toMatchObject({ cities: [{ key: "1234", name: "Kisumu", radius_km: 25 }], age_min: 18 });
     reviewTips = [];
   });
+
+  it("fills the headline from its tip and sends it with the boost", () => {
+    reviewTips = [{ code: "headline", message: "Add a headline", apply: { headline: "Coding class for kids 6-10 in Kisumu" } }];
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <BoostDialog open onOpenChange={() => {}} assetId="v1" defaultText="Fresh bread daily" />
+      </QueryClientProvider>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Use this" }));
+    expect(screen.getByLabelText("Headline")).toHaveValue("Coding class for kids 6-10 in Kisumu");
+    launch.mockImplementationOnce(() => {});
+    fireEvent.click(screen.getByRole("button", { name: "Confirm and launch" }));
+    expect(launch.mock.calls[0][0]).toMatchObject({ headline: "Coding class for kids 6-10 in Kisumu" });
+    reviewTips = [];
+  });
+});
+
+describe("BoostDialog budget per day", () => {
+  it("sends a daily budget, and a boost with no end date only after the owner confirms", () => {
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <BoostDialog open onOpenChange={() => {}} assetId="v1" defaultText="Fresh bread daily" />
+      </QueryClientProvider>,
+    );
+    fireEvent.click(screen.getByRole("tab", { name: "Per day" }));
+    expect(screen.getByLabelText("Budget per day")).toBeInTheDocument();
+    launch.mockImplementation(() => {});
+    fireEvent.click(screen.getByRole("button", { name: "Confirm and launch" }));
+    // The preset total of 60,000 over 7 days becomes 8,572 a day.
+    expect(launch.mock.calls[0][0]).toMatchObject({ budget_mode: "daily", budget: 8572, days: 7, no_end_date: false });
+
+    fireEvent.click(screen.getByLabelText(/No end date/));
+    expect(screen.getByRole("button", { name: "Confirm and launch" })).toBeDisabled();
+    fireEvent.click(screen.getByLabelText(/I understand this spends/));
+    fireEvent.click(screen.getByRole("button", { name: "Confirm and launch" }));
+    expect(launch.mock.calls[1][0]).toMatchObject({ budget_mode: "daily", no_end_date: true, confirm_no_end: true });
+  });
 });
 
 describe("codeErrorText", () => {
