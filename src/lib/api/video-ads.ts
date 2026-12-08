@@ -62,10 +62,21 @@ export const AUDIO_MODES: { value: AudioMode; label: string; hint: string }[] = 
   { value: "music_voice", label: "Music and voice", hint: "A voice reads the script; the music dips under each line and lifts between them." },
 ];
 
+/** Transition sounds: the whoosh under each cut, the chime as the end card comes in and the opening sting. */
+export type TransitionSound = "auto" | "off";
+
+/** The moods the generated music can take; empty is the writer's own mood for the script. */
+export const MUSIC_MOODS = ["upbeat", "calm", "warm", "dramatic", "playful", "inspiring"] as const;
+export type MusicMood = (typeof MUSIC_MOODS)[number];
+
 export interface VideoAdInput {
   kind: VideoKind;
   /** The soundtrack: music only (default) or music and voice. */
   audio_mode?: AudioMode;
+  /** "off" leaves out the transition sounds; omitted is auto. */
+  sound?: TransitionSound;
+  /** The generated music's mood; omitted lets the script's mood lead. */
+  music_mood?: MusicMood;
   /** Omitted: the tenant's default video size, else the platform's (1920x1080). */
   format?: PosterFormat;
   seconds: number;
