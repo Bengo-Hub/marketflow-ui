@@ -132,23 +132,43 @@
   var HISTORY_KEY   = 'vera_history_' + tenantSlug;
   var TURNS_KEY     = 'vera_turns_' + tenantSlug;
   var sessionID     = null;
-  // [{q, a, t}] last 5 pairs, persisted in sessionStorage. t is the pair's position in the
+  // [{q, a, t}] last 5 pairs, persisted with the session (chatStore below). t is the pair's position in the
   // server-stored conversation (0-based), so a delete can name it; undefined if never stored.
   var chatHistory   = [];
   var turnCount     = 0; // answers the server has stored for this session
-  try { sessionID = sessionStorage.getItem(SESSION_KEY); } catch { }
+  // One conversation per visitor, not per tab (owner, 8 December 2026: one thread per chat, one
+  // summary email): the session lives in localStorage, shared by every tab of the site, and ends
+  // after 30 quiet minutes, the same quiet time after which MarketFlow emails the conversation.
+  var ACTIVE_KEY    = 'vera_active_' + tenantSlug;
+  var IDLE_MS       = 30 * 60 * 1000;
+  var chatStore = (function () {
+    try { localStorage.setItem('vera_probe', '1'); localStorage.removeItem('vera_probe'); return localStorage; } catch { }
+    try { return sessionStorage; } catch { return null; }
+  })();
+  function storeGet(k) { try { return chatStore ? chatStore.getItem(k) : null; } catch { return null; } }
+  function storeSet(k, v) {
+    try {
+      if (!chatStore) return;
+      chatStore.setItem(k, v);
+      chatStore.setItem(ACTIVE_KEY, String(Date.now()));
+    } catch { }
+  }
+  function storeDel(k) { try { if (chatStore) chatStore.removeItem(k); } catch { } }
+  var lastActive = parseInt(storeGet(ACTIVE_KEY) || '0', 10) || 0;
+  if (lastActive && Date.now() - lastActive > IDLE_MS) {
+    storeDel(SESSION_KEY); storeDel(HISTORY_KEY); storeDel(TURNS_KEY); storeDel(ACTIVE_KEY);
+  }
+  sessionID = storeGet(SESSION_KEY);
   try {
-    var _h = sessionStorage.getItem(HISTORY_KEY);
+    var _h = storeGet(HISTORY_KEY);
     if (_h) chatHistory = JSON.parse(_h);
-    turnCount = parseInt(sessionStorage.getItem(TURNS_KEY) || '0', 10) || 0;
+    turnCount = parseInt(storeGet(TURNS_KEY) || '0', 10) || 0;
   } catch { }
 
   function saveHistory() {
     chatHistory = chatHistory.slice(-5);
-    try {
-      sessionStorage.setItem(HISTORY_KEY, JSON.stringify(chatHistory));
-      sessionStorage.setItem(TURNS_KEY, String(turnCount));
-    } catch { }
+    storeSet(HISTORY_KEY, JSON.stringify(chatHistory));
+    storeSet(TURNS_KEY, String(turnCount));
   }
 
   // ── Client-side rate limiting ─────────────────────────────────────────────
@@ -1020,11 +1040,7 @@
       sessionID = null;
       chatHistory = [];
       turnCount = 0;
-      try {
-        sessionStorage.removeItem(SESSION_KEY);
-        sessionStorage.removeItem(HISTORY_KEY);
-        sessionStorage.removeItem(TURNS_KEY);
-      } catch { }
+      storeDel(SESSION_KEY); storeDel(HISTORY_KEY); storeDel(TURNS_KEY); storeDel(ACTIVE_KEY);
       formSubmitCount = 0;
       body.innerHTML = welcomeHTML;
       syncClearButton();
@@ -2052,7 +2068,7 @@
         var data = await res.json();
         if (data.session_id) {
           sessionID = data.session_id;
-          try { sessionStorage.setItem(SESSION_KEY, sessionID); } catch { }
+          storeSet(SESSION_KEY, sessionID);
         }
         var answer = (data.result && data.result.response) || data.response || '';
         var meta   = (data.result && data.result.meta) || data.meta || {};
@@ -2101,7 +2117,7 @@
               finalMeta = evt.data;
               if (evt.data && evt.data.session_id) {
                 sessionID = evt.data.session_id;
-                try { sessionStorage.setItem(SESSION_KEY, sessionID); } catch { }
+                storeSet(SESSION_KEY, sessionID);
               }
             } else if (evt.type === 'replace' && evt.content) {
               accumulated = evt.content;
@@ -2113,7 +2129,7 @@
               scrollBottom();
             } else if (evt.session_id) {
               sessionID = evt.session_id;
-              try { sessionStorage.setItem(SESSION_KEY, sessionID); } catch { }
+              storeSet(SESSION_KEY, sessionID);
             }
           } catch { /* non-JSON line — ignore */ }
         }
