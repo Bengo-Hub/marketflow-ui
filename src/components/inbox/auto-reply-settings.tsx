@@ -74,7 +74,7 @@ export function AutoReplySettings() {
         <Field
           label="Your message"
           htmlFor="auto-reply-text"
-          hint={`${text.length} of ${MAX_AUTO_REPLY}. {{booking_link}} and {{profile_link}} become your links.`}
+          hint={`${text.length} of ${MAX_AUTO_REPLY}. {{best_link}} becomes your booking page when they ask to book, else your website or shop; {{booking_link}} and {{profile_link}} are always those.`}
           action={
             <AIFieldButton
               field="inbox_reply_text"
