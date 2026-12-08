@@ -89,7 +89,7 @@ export const VERA_ATTRIBUTES: Record<string, string> = {
   mode: "platform",
   businessType: "codevertex",
   widgetTitle: "Vera",
-  // The greeting says who Vera speaks for here (the widget's platform default is Codevertex AI).
+  // The greeting says who Vera speaks for here (the widget's platform default is Codevertex Africa).
   brand: "MarketFlow",
   // The page shows the shared cookie notice: the greeting waits for the visitor's choice so it
   // never covers the notice on a phone.

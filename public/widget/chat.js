@@ -121,10 +121,10 @@
   // subtitle (the tenant's name) and the title are escaped before they go into it.
   var subtitleText = escHTML(subtitle) || (
     businessType === 'flp'            ? 'Forever Living &middot; Online'   :
-    businessType === 'codevertex'     ? 'Codevertex AI &middot; Online'    :
+    businessType === 'codevertex'     ? 'Codevertex Africa &middot; Online' :
     businessType === 'cafe'           ? escHTML(widgetTitle) + ' &middot; Online' :
     businessType === 'marketflow-crm' ? 'MarketFlow CRM &middot; Online'   :
-                                        'AI Assistant &middot; Online'
+                                        escHTML(widgetTitle) + ' &middot; Online'
   );
 
   // Session history
@@ -571,9 +571,11 @@
   // platform mode (MarketFlow's own landing says MarketFlow); other platform pages keep the
   // Codevertex default.
   // Not named brandName: that var would shadow the hoisted brandName() below (answers then threw).
-  var greetingBrand = ((script && script.dataset.brand) || 'Codevertex AI').slice(0, 40);
+  // Never "AI" in how the assistant introduces itself (owner, 8 December 2026): "Vera from
+  // Codevertex Africa", or the business's own name for it.
+  var greetingBrand = ((script && script.dataset.brand) || 'Codevertex Africa').slice(0, 40);
   greeting.textContent = mode === 'platform'
-    ? 'Hi! I\'m ' + widgetTitle + ', ' + greetingBrand + '. How can I help?'
+    ? 'Hi! I\'m ' + widgetTitle + ' from ' + greetingBrand + '. How can I help?'
     : 'Hi! I\'m ' + widgetTitle + '. How can I help?';
 
   // data-wait-consent="true": the page shows the shared cookie notice, so the greeting waits for
@@ -1761,8 +1763,13 @@
   // "Hadia AI", a reply's "Vera" reads as that name. "Aloe Vera" (an FLP product) is left alone.
   // Done here because every reply, streamed, cached or fixed, is rendered through md().
   function brandName(text) {
-    if (widgetTitle === 'Vera' || !text) return text;
-    return String(text).replace(/(Aloe\s+)?\bVera\b/g, function (m, aloe) { return aloe ? m : widgetTitle; });
+    if (!text) return text;
+    // The assistant never calls itself an AI assistant on screen (owner, 8 December 2026), even
+    // when a reply was written before that rule.
+    text = String(text).replace(/\b(an?|your|the)\s+(business\s+)?AI\s+assistant\b/gi, '$1 $2assistant')
+      .replace(/\bAI\s+assistant\b/gi, 'assistant');
+    if (widgetTitle === 'Vera') return text;
+    return text.replace(/(Aloe\s+)?\bVera\b/g, function (m, aloe) { return aloe ? m : widgetTitle; });
   }
 
   function md(text) {
