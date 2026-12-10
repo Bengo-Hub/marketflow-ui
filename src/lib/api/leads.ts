@@ -59,6 +59,11 @@ export const leadsApi = {
   /** Every lead matching the filters, streamed by the server as CSV (no row cap). */
   exportCsv: (filters: LeadFilters) =>
     apiClient.get<Blob>("/api/v1/leads/export", { params: clean(filters), responseType: "blob" }).then((r) => r.data),
+  /** The filtered list as CSV (no cap), or a branded PDF or Excel file (newest 2000 leads). */
+  exportAs: (filters: LeadFilters, format: "csv" | "pdf" | "xlsx") =>
+    apiClient
+      .get<Blob>("/api/v1/leads/export", { params: { ...clean(filters), format }, responseType: "blob" })
+      .then((r) => r.data),
 };
 
 export function leadName(l: Pick<Lead, "first_name" | "last_name" | "email" | "phone">): string {

@@ -32,6 +32,9 @@ type Tab = "inbox" | "auto";
 
 const when = new Intl.DateTimeFormat("en-KE", { dateStyle: "medium", timeStyle: "short" });
 
+/** Who sent a threaded reply. */
+const REPLY_BY: Record<string, string> = { person: "Your team", vera: "Vera (assistant)", auto_reply: "Automatic reply" };
+
 function tone(it: InboxItem): Tone {
   if (it.intent_status === "flagged") return "danger";
   if (it.intent?.startsWith("buyer_")) return "success";
@@ -263,6 +266,20 @@ function Row({ item: it }: { item: InboxItem }) {
         {it.deleted_at && <ToneBadge tone="danger">Deleted</ToneBadge>}
       </div>
       <p className="whitespace-pre-line text-sm">{it.text}</p>
+      {it.replies && it.replies.length > 0 && (
+        <ol aria-label="Replies" className="ml-3 space-y-2 border-l-2 border-primary/30 pl-4">
+          {it.replies.map((r, i) => (
+            <li key={`${r.at}-${i}`} className="space-y-0.5">
+              <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                <span className="font-medium text-foreground">{REPLY_BY[r.by] ?? "Your team"}</span>
+                {r.private && <ToneBadge tone="neutral">Private message</ToneBadge>}
+                <span>{when.format(new Date(r.at))}</span>
+              </div>
+              <p className="whitespace-pre-line text-sm">{r.text}</p>
+            </li>
+          ))}
+        </ol>
+      )}
       {it.intent_status === "flagged" && (
         <p className="text-xs text-destructive">This looks like an attempt to trick an automatic reply. Nothing was sent.</p>
       )}

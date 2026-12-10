@@ -3,11 +3,12 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
-import { Download, Loader2, Users, X } from "lucide-react";
+import { ChevronDown, Download, Loader2, Users, X } from "lucide-react";
 import { toast } from "sonner";
 import { SearchableCombobox } from "@bengo-hub/shared-ui-lib/combobox";
 import type { DataTableColumn } from "@bengo-hub/shared-ui-lib/data-table";
 import { Button } from "@/components/ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { CapsuleTabs, EmptyState, ListSearchInput, ListTable, PageHeader, StatusBadge, ToneBadge, humanize } from "@/components/ui-kit";
 import { ExistingCustomerBadge } from "@/components/crm/existing-customer-badge";
@@ -122,10 +123,10 @@ export default function LeadsPage() {
     { key: "created_at", header: "Received", accessor: (l) => l.created_at, render: (l) => <span className="text-muted-foreground tabular">{dateFmt.format(new Date(l.created_at))}</span> },
   ];
 
-  async function exportCsv() {
+  async function exportAs(format: "csv" | "pdf" | "xlsx") {
     setExporting(true);
     try {
-      saveBlob(await leadsApi.exportCsv(filters), datedFilename("leads", "csv"));
+      saveBlob(await leadsApi.exportAs(filters, format), datedFilename("leads", format));
     } catch (e) {
       toast.error(apiErrorMessage(e, "Could not export leads"));
     } finally {
@@ -142,10 +143,21 @@ export default function LeadsPage() {
         actions={
           // Export is an admin's (and closed to the app reviewer).
           restricted || locked ? undefined : (
-            <Button variant="outline" onClick={exportCsv} disabled={exporting || total === 0}>
-              {exporting ? <Loader2 className="animate-spin" /> : <Download />}
-              Export CSV
-            </Button>
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                disabled={exporting || total === 0}
+                className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-border bg-background/60 px-3 text-sm font-medium hover:bg-accent disabled:opacity-60"
+              >
+                {exporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
+                {exporting ? "Preparing..." : "Export"}
+                <ChevronDown className="h-4 w-4" />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem onClick={() => void exportAs("pdf")}>PDF document</DropdownMenuItem>
+                <DropdownMenuItem onClick={() => void exportAs("xlsx")}>Excel workbook</DropdownMenuItem>
+                <DropdownMenuItem onClick={() => void exportAs("csv")}>CSV file (every lead)</DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           )
         }
       />

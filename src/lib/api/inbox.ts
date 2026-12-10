@@ -38,6 +38,18 @@ export interface InboxItem {
   /** Why a private message can no longer be sent, when it cannot. */
   private_reply_window?: string;
   private_replied_at?: string;
+  /** The answers that went out for this item, oldest first. */
+  replies?: InboxReply[];
+}
+
+/** One answer threaded under an inbox item. */
+export interface InboxReply {
+  text: string;
+  at: string;
+  /** person: someone on the team; vera: the assistant; auto_reply: the automatic answer. */
+  by: "person" | "vera" | "auto_reply";
+  /** Sent as the one private message to a commenter, not under the comment. */
+  private?: boolean;
 }
 
 export interface InboxPage {
