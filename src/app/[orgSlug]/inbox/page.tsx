@@ -25,6 +25,7 @@ import { AutoReplySettings } from "@/components/inbox/auto-reply-settings";
 import { useInboxPage, useInboxDelete, useInboxHandled, useInboxHide, useInboxPrivateReply, useInboxPromote, useInboxReply } from "@/hooks/use-inbox";
 import { useIsRestricted, useMyAccess } from "@/hooks/use-access";
 import { canModerate } from "@/lib/inbox/moderation";
+import { channelLabel, channelName, maxReplyFor } from "@/lib/inbox/channel";
 import { apiErrorMessage } from "@/lib/api/errors";
 import { INTENT_LABEL, MAX_REPLY, type InboxFilter, type InboxItem } from "@/lib/api/inbox";
 
@@ -49,6 +50,8 @@ const INTENT_OPTIONS = [
 const CHANNEL_OPTIONS = [
   { value: "facebook", label: "Facebook" },
   { value: "instagram", label: "Instagram" },
+  { value: "youtube", label: "YouTube" },
+  { value: "tiktok", label: "TikTok" },
 ];
 const KIND_OPTIONS = [
   { value: "comment", label: "Comments" },
@@ -164,7 +167,7 @@ function InboxTable() {
       key: "channel",
       header: "Channel",
       hideBelow: "md",
-      accessor: (it) => `${it.platform === "instagram" ? "Instagram" : "Facebook"} ${it.kind === "dm" ? "message" : "comment"}`,
+      accessor: (it) => channelLabel(it),
     },
     {
       key: "intent",
@@ -257,7 +260,7 @@ function Row({ item: it }: { item: InboxItem }) {
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-sm font-medium">{it.sender_name || "Someone"}</span>
         <span className="text-xs text-muted-foreground">
-          {it.platform === "instagram" ? "Instagram" : "Facebook"} {it.kind === "dm" ? "message" : "comment"}, {when.format(new Date(it.at))}
+          {channelLabel(it)}, {when.format(new Date(it.at))}
         </span>
         {it.intent && <ToneBadge tone={tone(it)}>{INTENT_LABEL[it.intent] ?? it.intent}</ToneBadge>}
         {it.replied_at && <ToneBadge tone="info">Replied</ToneBadge>}
@@ -330,7 +333,7 @@ function Row({ item: it }: { item: InboxItem }) {
         open={confirmDelete}
         onOpenChange={setConfirmDelete}
         title="Delete this comment?"
-        description={`It is removed from your ${it.platform === "instagram" ? "Instagram post" : "Facebook post"} for everyone. This cannot be undone; it stays here marked as deleted.`}
+        description={`It is removed from your ${channelName(it.platform)} post for everyone. This cannot be undone; it stays here marked as deleted.`}
         confirmLabel="Delete"
         variant="danger"
         pending={remove.isPending}
@@ -346,7 +349,7 @@ function Row({ item: it }: { item: InboxItem }) {
           <Textarea
             rows={3}
             value={text}
-            maxLength={MAX_REPLY}
+            maxLength={mode === "private" ? MAX_REPLY : maxReplyFor(it)}
             aria-label={`${mode === "private" ? "Private message" : "Reply"} to ${it.sender_name || "this person"}`}
             placeholder={mode === "private" ? "Your private message" : it.kind === "dm" ? "Your message" : "Your public reply under the comment"}
             onChange={(e) => setText(e.target.value)}

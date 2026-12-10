@@ -8,6 +8,7 @@ const providerNames: Record<string, string> = {
   youtube: "YouTube",
   google_ads: "Google Ads",
   tiktok_creator: "TikTok",
+  tiktok_accounts: "TikTok comments",
   search_console: "Google Search Console",
 };
 

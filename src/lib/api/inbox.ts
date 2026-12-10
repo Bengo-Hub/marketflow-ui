@@ -13,7 +13,7 @@ export type IntentStatus = "pending" | "tagged" | "untagged" | "flagged";
 export interface InboxItem {
   id: string;
   kind: InboxKind;
-  platform: "facebook" | "instagram";
+  platform: "facebook" | "instagram" | "youtube" | "tiktok";
   contact_id: string;
   sender_name?: string;
   text: string;
@@ -66,7 +66,7 @@ export interface InboxFilter {
   open?: boolean;
   /** true: only handled; false: only not yet handled. */
   handled?: boolean;
-  platform?: "facebook" | "instagram";
+  platform?: "facebook" | "instagram" | "youtube" | "tiktok";
   /** Arrived on or after / on or before this day (YYYY-MM-DD). */
   from?: string;
   to?: string;

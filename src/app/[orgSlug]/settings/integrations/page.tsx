@@ -132,6 +132,12 @@ export default function IntegrationsPage() {
           text={`TikTok account connected${params.get("account") ? `: ${params.get("account")}` : ""}. Approved videos can now be posted to it.`}
         />
       )}
+      {params.get("tiktok_accounts") === "connected" && (
+        <Banner
+          ok
+          text={`TikTok comments connected${params.get("account") ? `: ${params.get("account")}` : ""}. New comments on your videos reach the inbox within 15 minutes.`}
+        />
+      )}
       {/* Failure banners: the callback returns ?<provider>=error&reason=<code>. */}
       {connectProviders.map((p) => {
         const failed = params.get(p) === "error";

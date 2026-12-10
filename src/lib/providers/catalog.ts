@@ -752,6 +752,36 @@ const publishingProviders: ProviderDef[] = [
       },
     ],
   },
+  {
+    id: "oauth",
+    type: "tiktok_accounts",
+    name: "TikTok comments",
+    description:
+      "TikTok API for Business app with the TikTok Accounts product, so each business's TikTok video comments reach the inbox and can be answered, hidden or deleted there. Save it only after TikTok approves the Accounts API access: paste the account holder authorization URL from the app's Basic Information, and set the redirect URL below as the app's advertiser redirect URL.",
+    scope: "platform",
+    logoSlug: "tiktok",
+    logoColor: "000000",
+    brandColor: "#FE2C55",
+    docsUrl: "https://business-api.tiktok.com/portal/apps",
+    fields: [
+      {
+        key: "auth_url",
+        label: "Account holder authorization URL",
+        type: "url",
+        required: true,
+        help: "From the TikTok developer portal, app Basic Information. MarketFlow adds its own state and redirect to it.",
+      },
+      {
+        key: "redirect_url",
+        label: "OAuth redirect URL",
+        type: "url",
+        required: true,
+        default: "https://marketflowapi.codevertexafrica.com/api/v1/integrations/tiktok-accounts/callback",
+      },
+      { key: "app_id", label: "App ID", type: "text", help: "Leave empty when it is the same app as TikTok for Business (ads)." },
+      { key: "app_secret", label: "App secret", type: "password", secret: true, help: "Leave empty when it is the same app as TikTok for Business (ads)." },
+    ],
+  },
 ];
 
 // Email / SMS / WhatsApp / Push providers are NOT defined here — notifications-api
@@ -846,6 +876,16 @@ export const tenantIntegrations: {
     brandColor: "#000000",
     requiresPlatformConfig: "tiktok",
     authorizePath: "/api/v1/integrations/tiktok-creator/authorize",
+  },
+  {
+    id: "tiktok_accounts",
+    name: "TikTok comments",
+    description: "Answer, hide or delete comments on your TikTok videos from the inbox.",
+    logoSlug: "tiktok",
+    logoColor: "000000",
+    brandColor: "#FE2C55",
+    requiresPlatformConfig: "tiktok_accounts",
+    authorizePath: "/api/v1/integrations/tiktok-accounts/authorize",
   },
   {
     id: "linkedin_ads",
