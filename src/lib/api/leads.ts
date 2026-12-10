@@ -53,6 +53,9 @@ export const leadsApi = {
     apiClient.get<Paginated<Lead>>("/api/v1/leads", { params: { ...clean(filters), page, limit } }).then((r) => r.data),
   get: (id: string) => apiClient.get<Lead>(`/api/v1/leads/${id}`).then((r) => r.data),
   update: (id: string, body: LeadUpdate) => apiClient.put<Lead>(`/api/v1/leads/${id}`, body).then((r) => r.data),
+  // Ends the lead's follow-ups and stops the assistant answering it: a person handles it now.
+  stopAutomation: (id: string) =>
+    apiClient.post<{ stopped_follow_ups: number }>(`/api/v1/leads/${id}/stop-automation`).then((r) => r.data),
   /** Admins only: the lead, its meetings (and their Google Calendar events) and history, for good. */
   removePermanently: (id: string) =>
     apiClient.delete<{ deleted: boolean; calendar_warning?: string }>(`/api/v1/leads/${id}/permanent`).then((r) => r.data),

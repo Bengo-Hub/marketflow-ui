@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   CalendarDays, CircleDollarSign, FileText, Lightbulb, Mail, MessageSquare, Phone, Plus, ShoppingCart, Ticket,
 } from "lucide-react";
@@ -59,7 +59,14 @@ export function ActivityTimeline({ entity, id, title = "Activity" }: { entity: E
   const log = useLogActivity();
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState({ activity_type: "note" as string, direction: "outbound" as "inbound" | "outbound", subject: "", body: "" });
-  const rows = q.data?.data ?? [];
+  // Oldest first, like a chat, scrolled to the newest (Vera sales brief, 9 December 2026); the
+  // API pages newest first.
+  const rows = useMemo(() => [...(q.data?.data ?? [])].reverse(), [q.data]);
+  const listRef = useRef<HTMLOListElement>(null);
+  useEffect(() => {
+    const el = listRef.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  }, [rows]);
   const directional = ["call", "email", "sms", "whatsapp"].includes(form.activity_type);
 
   const submit = () =>
@@ -103,7 +110,10 @@ export function ActivityTimeline({ entity, id, title = "Activity" }: { entity: E
         <EmptyState icon={<FileText />} title="Nothing logged yet" description="Calls, messages, notes, orders and payments show up here as they happen." />
       )}
       {rows.length > 0 && (
-        <ol className="relative before:absolute before:bottom-2 before:left-[1.1rem] before:top-2 before:w-px before:bg-border">
+        <ol
+          ref={listRef}
+          className="relative max-h-[36rem] overflow-y-auto overscroll-contain before:absolute before:bottom-2 before:left-[1.1rem] before:top-2 before:w-px before:bg-border"
+        >
           {rows.map((a) => (
             <Item key={a.id} a={a} />
           ))}

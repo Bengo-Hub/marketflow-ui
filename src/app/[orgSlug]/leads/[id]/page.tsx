@@ -19,6 +19,11 @@ import { LEAD_STATUSES, leadName, leadsApi } from "@/lib/api/leads";
 
 const when = new Intl.DateTimeFormat("en-KE", { dateStyle: "medium", timeStyle: "short" });
 
+// The reasons marketflow-api saves when a person takes a lead over (leadresponse.Takeover*).
+function teamHandling(reason: unknown): boolean {
+  return typeof reason === "string" && reason.startsWith("the team ");
+}
+
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="flex items-start justify-between gap-4 py-2 text-sm">
@@ -42,6 +47,14 @@ export default function LeadDetailPage() {
   const router = useRouter();
   const qc = useQueryClient();
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const stop = useMutation({
+    mutationFn: () => leadsApi.stopAutomation(id),
+    onSuccess: () => {
+      toast.success("Automatic messages stopped for this lead");
+      void qc.invalidateQueries({ queryKey: ["lead", id] });
+    },
+    onError: (e) => toast.error(apiErrorMessage(e, "Could not stop automatic messages")),
+  });
   const purge = useMutation({
     mutationFn: () => leadsApi.removePermanently(id),
     onSuccess: (r) => {
@@ -109,14 +122,39 @@ export default function LeadDetailPage() {
                 )}
               </div>
             </div>
-            {typeof l.metadata?.sales_handoff_at === "string" && (
-              <div className="mt-5 rounded-2xl border border-warning/25 bg-warning/10 p-4 text-sm" role="status">
-                <p className="font-medium text-foreground">This lead is waiting for you to reply personally.</p>
-                <p className="mt-0.5 text-muted-foreground">
-                  {typeof l.metadata?.sales_handoff_reason === "string" ? `Reason: ${l.metadata.sales_handoff_reason}. ` : ""}
-                  The assistant stopped answering them on {when.format(new Date(l.metadata.sales_handoff_at as string))}. Their messages are in the timeline below.
-                </p>
-              </div>
+            {typeof l.metadata?.sales_handoff_at === "string" ? (
+              teamHandling(l.metadata.sales_handoff_reason) ? (
+                <div className="mt-5 rounded-2xl border border-border bg-muted/40 p-4 text-sm" role="status">
+                  <p className="font-medium text-foreground">Your team is handling this lead.</p>
+                  <p className="mt-0.5 text-muted-foreground">
+                    Automatic messages stopped on {when.format(new Date(l.metadata.sales_handoff_at as string))}, when {String(l.metadata.sales_handoff_reason)}. No follow-up or assistant reply goes to them now.
+                  </p>
+                </div>
+              ) : (
+                <div className="mt-5 rounded-2xl border border-warning/25 bg-warning/10 p-4 text-sm" role="status">
+                  <p className="font-medium text-foreground">This lead is waiting for you to reply personally.</p>
+                  <p className="mt-0.5 text-muted-foreground">
+                    {typeof l.metadata?.sales_handoff_reason === "string" ? `Reason: ${l.metadata.sales_handoff_reason}. ` : ""}
+                    The assistant stopped answering them on {when.format(new Date(l.metadata.sales_handoff_at as string))}. Their messages are in the timeline below.
+                  </p>
+                </div>
+              )
+            ) : (
+              !restricted && (
+                <div className="mt-5 flex flex-col gap-3 rounded-2xl border border-border bg-background/60 p-4 text-sm sm:flex-row sm:items-center sm:justify-between">
+                  <p className="text-muted-foreground">
+                    Follow-up messages and the assistant can still message this lead. Talking to them yourself? Changing the status or logging a call or message also stops them.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => stop.mutate()}
+                    disabled={stop.isPending}
+                    className="inline-flex h-10 shrink-0 items-center justify-center rounded-xl border border-border bg-background px-4 text-sm font-medium hover:bg-muted disabled:opacity-60"
+                  >
+                    {stop.isPending ? "Stopping…" : "Stop automatic messages"}
+                  </button>
+                </div>
+              )
             )}
             <div className="mt-5">
               <p className="mb-2 text-sm font-medium">Status</p>
