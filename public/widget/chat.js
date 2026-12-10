@@ -2014,6 +2014,130 @@
   }
 
   // ── Send message (SSE streaming) ─────────────────────────────────
+  // ── Account owner check (plan A5/C3, 10 December 2026) ───────────
+  // data-owner-verify="true" (Hadia): a visitor who asks about their own account proves the phone
+  // or email they registered with, by a code the business's own product sends. The token that
+  // comes back rides on each chat message for 30 minutes, so Vera can answer about their account.
+  // A signed-in host page can hand over its own token with
+  // window.dispatchEvent(new CustomEvent('vera:owner-token', {detail: {token, expires_in}})).
+  var ownerVerifyOn = !!(script && script.dataset.ownerVerify === 'true');
+  var OWNER_KEY = 'vera_owner_' + tenantSlug;
+  var OWNER_QUESTION = /\bmy\s+(registry|registries|list|gifts?|account|payouts?|withdrawals?|reservations?|contributions?|event|wedding|page|link)\b/i;
+  function ownerToken() {
+    try {
+      var kept = JSON.parse(window.sessionStorage.getItem(OWNER_KEY) || 'null');
+      if (kept && typeof kept.t === 'string' && kept.exp > Date.now()) return kept.t;
+      window.sessionStorage.removeItem(OWNER_KEY);
+    } catch { }
+    return '';
+  }
+  function setOwnerToken(token, expiresIn) {
+    var secs = Math.min(Math.max(parseInt(expiresIn, 10) || 1800, 60), 1800);
+    try { window.sessionStorage.setItem(OWNER_KEY, JSON.stringify({ t: token, exp: Date.now() + secs * 1000 - 30000 })); } catch { }
+  }
+  window.addEventListener('vera:owner-token', function (e) {
+    var d = (e && e.detail) || {};
+    if (typeof d.token === 'string' && d.token && d.token.length < 512) setOwnerToken(d.token, d.expires_in);
+  });
+
+  function showOwnerVerify(question) {
+    var wrap = document.createElement('div');
+    wrap.className = 'vera-form';
+    var challenge = '', contact = {}, busy = false;
+
+    var titleEl = document.createElement('div');
+    titleEl.className = 'vf-title';
+    titleEl.innerHTML = 'Check it is your account<button class="vf-close" aria-label="Close">&#x2715;</button>';
+    titleEl.querySelector('.vf-close').addEventListener('click', function () { wrap.remove(); });
+    wrap.appendChild(titleEl);
+
+    var infoEl = document.createElement('p');
+    infoEl.style.cssText = 'font-size:12px;color:#6b7280;margin-bottom:8px;line-height:1.5';
+    infoEl.textContent = 'To talk about your own account, enter the phone number or email you signed up with. We will send you a code.';
+    wrap.appendChild(infoEl);
+
+    var contactInput = document.createElement('input');
+    contactInput.type = 'text';
+    contactInput.autocomplete = 'username';
+    contactInput.placeholder = 'Phone number or email';
+    contactInput.setAttribute('aria-label', 'Phone number or email');
+    contactInput.maxLength = 254;
+    wrap.appendChild(contactInput);
+
+    var codeInput = document.createElement('input');
+    codeInput.type = 'text';
+    codeInput.inputMode = 'numeric';
+    codeInput.autocomplete = 'one-time-code';
+    codeInput.placeholder = 'Enter 6-digit code';
+    codeInput.setAttribute('aria-label', 'Verification code');
+    codeInput.maxLength = 6;
+    codeInput.style.cssText = 'letter-spacing:4px;text-align:center;font-size:20px;display:none';
+    wrap.appendChild(codeInput);
+
+    var errorEl = document.createElement('p');
+    errorEl.setAttribute('role', 'alert');
+    errorEl.style.cssText = 'font-size:11px;color:#b91c1c;margin-bottom:4px;display:none';
+    wrap.appendChild(errorEl);
+
+    var btn = document.createElement('button');
+    btn.className = 'vf-submit';
+    btn.textContent = 'Send code →';
+    wrap.appendChild(btn);
+    body.appendChild(wrap);
+    scrollBottom();
+    contactInput.focus();
+
+    function fail(msg) { errorEl.textContent = msg; errorEl.style.display = 'block'; }
+
+    btn.addEventListener('click', function () {
+      if (busy) return;
+      errorEl.style.display = 'none';
+      if (!challenge) {
+        var v = contactInput.value.trim();
+        if (v.indexOf('@') !== -1) {
+          if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) { fail('Please check the email address.'); return; }
+          contact = { email: v };
+        } else {
+          if (!validPhone(v)) { fail('Please check the phone number.'); return; }
+          contact = { phone: v };
+        }
+        busy = true; btn.disabled = true; btn.textContent = 'Sending…';
+        postForm('/owner-verify/start', contact).then(function (res) {
+          busy = false; btn.disabled = false;
+          if (!res.ok || !res.data.challenge_id) { btn.textContent = 'Send code →'; fail(formFailure(res)); return; }
+          challenge = res.data.challenge_id;
+          contactInput.disabled = true;
+          codeInput.style.display = 'block';
+          codeInput.focus();
+          btn.textContent = 'Check code →';
+          infoEl.textContent = contact.phone
+            ? 'If an account uses that number, a code is on its way on WhatsApp.'
+            : 'If an account uses that email, a code is on its way.';
+        });
+        return;
+      }
+      var code = codeInput.value.trim();
+      if (!/^\d{6}$/.test(code)) { fail('Please enter the 6-digit code.'); return; }
+      busy = true; btn.disabled = true; btn.textContent = 'Checking…';
+      var payload = { challenge_id: challenge, code: code };
+      Object.keys(contact).forEach(function (k) { payload[k] = contact[k]; });
+      postForm('/owner-verify/check', payload).then(function (res) {
+        busy = false; btn.disabled = false;
+        if (!res.ok || !res.data.owner_token) { btn.textContent = 'Check code →'; fail(formFailure(res)); return; }
+        setOwnerToken(res.data.owner_token, res.data.expires_in);
+        wrap.remove();
+        var name = typeof res.data.first_name === 'string' ? res.data.first_name.slice(0, 40) : '';
+        appendMsg('bot', md('Thanks' + (name ? ' ' + name : '') + ', that is your account. Let me look at it now.'));
+        if (question) sendMessage(question);
+      });
+    });
+    [contactInput, codeInput].forEach(function (el) {
+      el.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') { e.preventDefault(); btn.click(); }
+      });
+    });
+  }
+
   async function sendMessage(q) {
     q = (q || '').trim();
     if (!q || sending) return;
@@ -2061,6 +2185,8 @@
           business_type: businessType,
           // Where the visit came from, so a meeting the assistant books keeps it.
           attribution: visitAttribution(),
+          // A verified account owner's token (showOwnerVerify), when there is one.
+          owner_token: ownerToken() || undefined,
         }),
       });
 
@@ -2186,6 +2312,10 @@
         addTools(botBubble, null);
       }
       scrollBottom();
+      // A question about the visitor's own account, not yet verified: offer the owner check.
+      if (ownerVerifyOn && OWNER_QUESTION.test(q) && !ownerToken() && !shadow.querySelector('.vera-form')) {
+        showOwnerVerify(q);
+      }
 
     } catch (err) {
       if (typingEl.parentNode) body.removeChild(typingEl);

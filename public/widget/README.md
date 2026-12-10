@@ -61,6 +61,7 @@ useEffect(() => {
 | `data-whatsapp`, `data-phone`, `data-email`, `data-call-url` | Contact buttons in the header. |
 | `data-theme` | `light`, `dark` or `auto`. |
 | `data-autoopen` | `true` opens the panel on load. |
+| `data-owner-verify` | `true` lets an account owner of the business's own product (Hadia) prove the phone or email they signed up with. After a question about "my registry", "my gifts", "my account" and the like, the widget shows a code card; the product sends the code, and the token it returns goes with each chat message for 30 minutes so Vera can answer about that account. Needs a `customer_verify` provider setting for the tenant in MarketFlow (base_url of the product). A signed-in page can pass its own token: `window.dispatchEvent(new CustomEvent('vera:owner-token', {detail: {token, expires_in}}))`. |
 | (no `data-logo-url`) | Since 28 November 2026 the widget then shows the tenant's own logo from its MarketFlow public profile (`GET /api/v1/public/widget-config?tenant=`, https only), so a site that only names its tenant still shows its brand. |
 | `data-quick-actions` | The business's own quick actions on the welcome screen, in place of the defaults: up to 5, separated by `\|`. A plain label is sent to Vera as a question; `Label>/path` or `Label>https://...` opens that page. A label with "report" or "not working" opens the support form. Example (Hadia): `Create a gift registry>/sign-in?next=%2Fapp%2Fregistries%2Fnew\|Find a couple's registry>/search\|How do M-Pesa cash gifts work?\|Is Hadia free to use?\|Report a problem`. |
 
