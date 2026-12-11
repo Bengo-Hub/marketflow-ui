@@ -15,7 +15,8 @@ import { ContactProfilePanel } from "@/components/crm/contact-profile-panel";
 import { CapsuleTabs, ConfirmDialog, ErrorState, Field, GlassPanel, StatCard, StatusBadge, ToneBadge, humanize } from "@/components/ui-kit";
 import { useAdminLocked } from "@/hooks/use-access";
 import { useContact360, useDeleteContact, useUpdateContact } from "@/hooks/use-contacts";
-import { CONTACT_TYPES, contactName, type Contact, type ContactUpdate } from "@/lib/api/contacts";
+import { CONTACT_TYPES, contactName, type Contact, type ContactUpdate, type IdentityField } from "@/lib/api/contacts";
+import { IdentityChangeDialog } from "@/components/crm/identity-change-dialog";
 import { useTenantCurrency } from "@/hooks/use-tenant-profile";
 import { formatMoneyText } from "@/lib/money";
 
@@ -40,11 +41,14 @@ function SummaryList({ data }: { data?: Record<string, unknown> }) {
 
 function EditContact({ c, open, onOpenChange }: { c: Contact; open: boolean; onOpenChange: (o: boolean) => void }) {
   const update = useUpdateContact(c.id);
+  // A contact linked to a shared person changes its email or phone only with a code sent to the
+  // new detail (persons phase 2); the plain fields stay for contacts with no shared person.
+  const shared = !!c.person_id;
+  const [changing, setChanging] = useState<IdentityField | null>(null);
   const [f, setF] = useState<ContactUpdate>({
     first_name: c.first_name ?? "",
     last_name: c.last_name ?? "",
-    email: c.email ?? "",
-    phone: c.phone ?? "",
+    ...(shared ? {} : { email: c.email ?? "", phone: c.phone ?? "" }),
     contact_type: c.contact_type,
     subscribed_email: c.subscribed_email ?? false,
     subscribed_sms: c.subscribed_sms ?? false,
@@ -58,8 +62,30 @@ function EditContact({ c, open, onOpenChange }: { c: Contact; open: boolean; onO
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="First name" htmlFor="ce-fn"><Input id="ce-fn" value={f.first_name} onChange={(e) => setF({ ...f, first_name: e.target.value })} /></Field>
           <Field label="Last name" htmlFor="ce-ln"><Input id="ce-ln" value={f.last_name} onChange={(e) => setF({ ...f, last_name: e.target.value })} /></Field>
-          <Field label="Email" htmlFor="ce-em"><Input id="ce-em" type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /></Field>
-          <Field label="Phone" htmlFor="ce-ph"><Input id="ce-ph" type="tel" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} /></Field>
+          {shared ? (
+            <>
+              <Field label="Email" htmlFor="ce-em">
+                <div className="flex gap-2">
+                  <Input id="ce-em" type="email" value={c.email ?? ""} readOnly className="bg-muted/40" />
+                  <Button type="button" variant="outline" onClick={() => setChanging("email")}>Change</Button>
+                </div>
+              </Field>
+              <Field label="Phone" htmlFor="ce-ph">
+                <div className="flex gap-2">
+                  <Input id="ce-ph" type="tel" value={c.phone ?? ""} readOnly className="bg-muted/40" />
+                  <Button type="button" variant="outline" onClick={() => setChanging("phone")}>Change</Button>
+                </div>
+              </Field>
+              <p className="text-xs text-muted-foreground sm:col-span-2">
+                This customer&apos;s email and phone are shared with other businesses they buy from. Changing one sends a code to the new email or phone.
+              </p>
+            </>
+          ) : (
+            <>
+              <Field label="Email" htmlFor="ce-em"><Input id="ce-em" type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /></Field>
+              <Field label="Phone" htmlFor="ce-ph"><Input id="ce-ph" type="tel" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} /></Field>
+            </>
+          )}
           <div className="sm:col-span-2">
             <p className="mb-1.5 text-sm font-medium">Type</p>
             <CapsuleTabs label="Contact type" value={f.contact_type ?? "customer"} onChange={(v) => setF({ ...f, contact_type: v })} options={CONTACT_TYPES.map((t) => ({ value: t, label: humanize(t) }))} />
@@ -80,6 +106,9 @@ function EditContact({ c, open, onOpenChange }: { c: Contact; open: boolean; onO
           </Button>
         </DialogFooter>
       </DialogContent>
+      {changing && (
+        <IdentityChangeDialog contactId={c.id} field={changing} open onOpenChange={(o) => !o && setChanging(null)} />
+      )}
     </Dialog>
   );
 }

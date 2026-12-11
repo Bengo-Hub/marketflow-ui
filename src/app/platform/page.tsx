@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Building2, Cog, Gauge, KeyRound, Receipt, Scale, Shield } from "lucide-react";
+import { Building2, Cog, Gauge, KeyRound, Receipt, Scale, Shield, UsersRound } from "lucide-react";
 import { PageHeader } from "@/components/ui-kit";
 
 const SECTIONS = [
@@ -10,6 +10,7 @@ const SECTIONS = [
   { title: "Costs and margin", href: "/platform/costs", icon: Scale, desc: "Credits charged against media cost per business each month, with the margin." },
   { title: "Service config", href: "/platform/service-config", icon: Cog, desc: "Platform defaults and per-tenant overrides for service settings." },
   { title: "Security", href: "/platform/security", icon: Shield, desc: "Encryption key status and rotation, and the admin audit trail." },
+  { title: "Customer conflicts", href: "/platform/persons", icon: UsersRound, desc: "Contacts whose phone belongs to one customer and email to another. Decide which customer each is." },
 ];
 
 export default function PlatformOverviewPage() {

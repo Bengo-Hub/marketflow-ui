@@ -15,6 +15,8 @@ export interface Contact {
   contact_type: string;
   lifecycle_stage?: string;
   lead_id?: string | null;
+  /** The shared person across businesses; its email and phone change only with a code. */
+  person_id?: string | null;
   flp_customer_id?: string | null;
   total_cc?: number;
   total_orders?: number;
@@ -27,6 +29,32 @@ export interface Contact {
   created_at: string;
   updated_at?: string;
 }
+
+export type IdentityField = "email" | "phone";
+
+/** One contact whose phone belongs to one person and email to another (platform owner review). */
+export interface IdentityConflict {
+  contact_id: string;
+  tenant_id: string;
+  first_name?: string | null;
+  last_name?: string | null;
+  email?: string | null;
+  phone?: string | null;
+  phone_person_id?: string | null;
+  email_person_id?: string;
+  found_at?: string;
+}
+
+export type ConflictAction = "keep_phone_person" | "use_email_person";
+
+export const identityConflictsApi = {
+  list: (offset = 0, limit = 50) =>
+    apiClient
+      .get<{ data: IdentityConflict[] | null; total: number }>("/api/v1/admin/persons/conflicts", { params: { offset, limit } })
+      .then((r) => ({ data: r.data.data ?? [], total: r.data.total })),
+  resolve: (contactId: string, action: ConflictAction, reason: string) =>
+    apiClient.post(`/api/v1/admin/persons/conflicts/${contactId}/resolve`, { action, reason }).then((r) => r.data),
+};
 
 export interface ContactUpdate {
   email?: string;
@@ -101,6 +129,12 @@ export const contactsApi = {
     })),
   update: (id: string, body: ContactUpdate) => apiClient.put<Contact>(`/api/v1/contacts/${id}`, body).then((r) => r.data),
   remove: (id: string) => apiClient.delete(`/api/v1/contacts/${id}`),
+  /** Sends a code to the new email or phone of a contact linked to a shared person. */
+  identityStart: (id: string, field: IdentityField, value: string) =>
+    apiClient.post<{ sent: boolean }>(`/api/v1/contacts/${id}/identity/start`, { field, value }).then((r) => r.data),
+  /** Changes the shared email or phone once the customer's code matches. */
+  identityConfirm: (id: string, field: IdentityField, value: string, code: string) =>
+    apiClient.post<Contact>(`/api/v1/contacts/${id}/identity/confirm`, { field, value, code }).then((r) => r.data),
   merge: (survivorId: string, duplicateIds: string[]) =>
     apiClient.post("/api/v1/contacts/merge", { survivor_id: survivorId, duplicate_ids: duplicateIds }).then((r) => r.data),
   importChunk: (rows: ImportRow[]) =>

@@ -104,6 +104,7 @@ export const platformItems: NavItem[] = [
   { label: "Service config", icon: Cog, href: "/platform/service-config" },
   { label: "Service data", icon: Plug, href: "/platform/endpoints" },
   { label: "Security", icon: Shield, href: "/platform/security" },
+  { label: "Customer conflicts", icon: UsersRound, href: "/platform/persons" },
 ];
 
 /** Dashboard, All settings and Platform home light up on their own page only. */
