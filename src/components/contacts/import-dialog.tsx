@@ -10,7 +10,7 @@ import { apiErrorMessage } from "@/lib/api/errors";
 import { CONTACT_TYPES, IMPORT_CHUNK, contactsApi, importLimitMessage, type ImportResult, type ImportRow } from "@/lib/api/contacts";
 import { parseCsv } from "@/lib/csv";
 
-const COLUMNS = ["first_name", "last_name", "email", "phone", "contact_type"] as const;
+const COLUMNS = ["first_name", "last_name", "email", "phone", "contact_type", "birthday"] as const;
 // Common header spellings mapped to the API's field names.
 const ALIASES: Record<string, (typeof COLUMNS)[number]> = {
   first_name: "first_name", firstname: "first_name", name: "first_name", first: "first_name",
@@ -18,6 +18,7 @@ const ALIASES: Record<string, (typeof COLUMNS)[number]> = {
   email: "email", email_address: "email", e_mail: "email",
   phone: "phone", phone_number: "phone", mobile: "phone", whatsapp: "phone", telephone: "phone",
   contact_type: "contact_type", type: "contact_type",
+  birthday: "birthday", birth_date: "birthday", date_of_birth: "birthday", dob: "birthday", "birthday_(dd/mm)": "birthday", "birthday_(dd/mm/yyyy)": "birthday",
 };
 
 type Summary = Pick<ImportResult, "created" | "existing" | "failed"> & {
@@ -75,7 +76,7 @@ export function ImportContactsDialog({ open, onOpenChange }: { open: boolean; on
       for (let i = 0; i < total; i += IMPORT_CHUNK) {
         const res = await contactsApi.importChunk(rows.slice(i, i + IMPORT_CHUNK));
         acc.created += res.created;
-        acc.existing += res.existing;
+        acc.existing += res.existing + (res.updated ?? 0);
         acc.failed += res.failed;
         for (const r of res.results) if (r.status === "failed") acc.errors.push({ row: r.external_ref, error: r.error || "failed" });
         setProgress({ done: Math.min(total, i + IMPORT_CHUNK), total });
@@ -107,8 +108,9 @@ export function ImportContactsDialog({ open, onOpenChange }: { open: boolean; on
         <DialogHeader>
           <DialogTitle>Import contacts</DialogTitle>
           <DialogDescription>
-            A CSV with a header row. Columns we read: first name, last name, email, phone, contact type. Existing contacts with the
-            same phone or email are kept, not duplicated.
+            A CSV with a header row. Columns we read: first name, last name, email, phone, contact type and birthday (DD/MM or
+            DD/MM/YYYY). Existing contacts with the same phone or email are kept, not duplicated, and their missing details
+            (such as a birthday) are filled in.
           </DialogDescription>
         </DialogHeader>
 
@@ -154,7 +156,7 @@ export function ImportContactsDialog({ open, onOpenChange }: { open: boolean; on
           <div className="space-y-3" role="status">
             <div className="flex flex-wrap gap-2">
               <ToneBadge tone="success">{summary.created} added</ToneBadge>
-              <ToneBadge tone="info">{summary.existing} already there</ToneBadge>
+              <ToneBadge tone="info">{summary.existing} already there (missing details filled in)</ToneBadge>
               {summary.failed > 0 && <ToneBadge tone="danger">{summary.failed} failed</ToneBadge>}
             </div>
             {summary.limitNote && <p className="text-sm text-warning">{summary.limitNote}</p>}

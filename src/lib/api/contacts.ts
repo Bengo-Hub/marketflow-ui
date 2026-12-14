@@ -10,6 +10,8 @@ export interface Contact {
   id: string;
   email?: string | null;
   phone?: string | null;
+  /** Month and day, year optional; null when unknown. */
+  birthday?: { month: number; day: number; year?: number; display: string } | null;
   first_name?: string | null;
   last_name?: string | null;
   contact_type: string;
@@ -64,6 +66,8 @@ export interface ContactUpdate {
   contact_type?: string;
   subscribed_email?: boolean;
   subscribed_sms?: boolean;
+  /** Leave out to keep the stored birthday; null removes it. */
+  birthday?: { month: number; day: number; year?: number } | null;
 }
 
 export interface Contact360 {
@@ -86,13 +90,17 @@ export interface ImportRow {
   first_name?: string;
   last_name?: string;
   contact_type?: string;
+  /** "DD/MM" or "DD/MM/YYYY" etc.; the API parses it and fails only that row when unreadable. */
+  birthday?: string;
 }
 
 export interface ImportResult {
   created: number;
   existing: number;
+  /** Matched contacts whose empty fields were filled (update_existing). */
+  updated?: number;
   failed: number;
-  results: Array<{ external_ref: string; contact_id: string; status: "created" | "existing" | "failed" | "skipped_limit"; error?: string }>;
+  results: Array<{ external_ref: string; contact_id: string; status: "created" | "existing" | "updated" | "failed" | "skipped_limit"; error?: string }>;
   /** Rows of new people past the plan's max_contacts, not imported (the import stops at the limit). */
   skipped?: number;
   limit_reached?: boolean;
@@ -141,6 +149,8 @@ export const contactsApi = {
     apiClient
       .post<ImportResult>("/api/v1/contacts/bulk-import", {
         contacts: rows.map((r) => ({ ...r, contact_type: r.contact_type || "customer" })),
+        // A matched contact gets only its empty fields filled (birthday, names, email); nothing is overwritten.
+        update_existing: true,
       })
       .then((r) => r.data),
 };

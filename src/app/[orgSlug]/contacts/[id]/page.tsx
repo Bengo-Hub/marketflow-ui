@@ -17,6 +17,7 @@ import { useAdminLocked } from "@/hooks/use-access";
 import { useContact360, useDeleteContact, useUpdateContact } from "@/hooks/use-contacts";
 import { CONTACT_TYPES, contactName, type Contact, type ContactUpdate, type IdentityField } from "@/lib/api/contacts";
 import { IdentityChangeDialog } from "@/components/crm/identity-change-dialog";
+import { BirthdayInput, validateBirthday } from "@bengo-hub/shared-ui-lib/contact";
 import { useTenantCurrency } from "@/hooks/use-tenant-profile";
 import { formatMoneyText } from "@/lib/money";
 
@@ -52,7 +53,9 @@ function EditContact({ c, open, onOpenChange }: { c: Contact; open: boolean; onO
     contact_type: c.contact_type,
     subscribed_email: c.subscribed_email ?? false,
     subscribed_sms: c.subscribed_sms ?? false,
+    birthday: c.birthday ? { month: c.birthday.month, day: c.birthday.day, ...(c.birthday.year ? { year: c.birthday.year } : {}) } : null,
   });
+  const birthdayError = f.birthday ? validateBirthday(f.birthday) : null;
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
@@ -86,6 +89,12 @@ function EditContact({ c, open, onOpenChange }: { c: Contact; open: boolean; onO
               <Field label="Phone" htmlFor="ce-ph"><Input id="ce-ph" type="tel" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} /></Field>
             </>
           )}
+          <BirthdayInput
+            className="sm:col-span-2"
+            value={f.birthday ?? null}
+            onChange={(b) => setF({ ...f, birthday: b })}
+            hint="Used for birthday greetings. The year is optional."
+          />
           <div className="sm:col-span-2">
             <p className="mb-1.5 text-sm font-medium">Type</p>
             <CapsuleTabs label="Contact type" value={f.contact_type ?? "customer"} onChange={(v) => setF({ ...f, contact_type: v })} options={CONTACT_TYPES.map((t) => ({ value: t, label: humanize(t) }))} />
@@ -101,7 +110,7 @@ function EditContact({ c, open, onOpenChange }: { c: Contact; open: boolean; onO
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
-          <Button disabled={update.isPending} onClick={() => update.mutate(f, { onSuccess: () => onOpenChange(false) })}>
+          <Button disabled={update.isPending || !!birthdayError} onClick={() => update.mutate(f, { onSuccess: () => onOpenChange(false) })}>
             {update.isPending ? "Saving..." : "Save contact"}
           </Button>
         </DialogFooter>
