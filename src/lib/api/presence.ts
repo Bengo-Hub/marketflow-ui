@@ -113,6 +113,44 @@ export interface PresenceView {
   autosync_plan: boolean;
 }
 
+export type HolidayChoice = "closed" | "usual" | "hours";
+
+export interface GoogleHoliday {
+  date: string;
+  name: string;
+  choice?: HolidayChoice;
+}
+
+export interface HolidayInput {
+  date: string;
+  choice: HolidayChoice;
+  open?: string;
+  close?: string;
+}
+
+/** The Business Profile scored against Google's advice (marketflow-api presence/optimise.go). */
+export interface GoogleOptimisation {
+  checked_at: string;
+  score: number;
+  items: { key: string; label: string; points: number; done: boolean; advice?: string }[];
+  holidays: GoogleHoliday[];
+  google_changed?: boolean;
+  pending?: boolean;
+  maps_url?: string;
+  new_services: string[];
+  error?: string;
+  last_post_at?: string;
+  last_post_error?: string;
+}
+
+export interface GoogleView {
+  available: boolean;
+  result?: GoogleOptimisation;
+  weekly_post: boolean;
+  weekly_post_plan: boolean;
+  can_manage: boolean;
+}
+
 const base = "/api/v1/presence";
 
 export const presenceApi = {
@@ -126,6 +164,13 @@ export const presenceApi = {
     apiClient.put<{ bios: Bios }>(`${base}/bios/${length}`, { text }).then((r) => r.data.bios),
   setAutosync: (on: boolean) =>
     apiClient.put<{ autosync: boolean; autosync_plan: boolean }>(`${base}/autosync`, { on }).then((r) => r.data),
+  /** The Business Profile's last score; calls no platform. */
+  google: () => apiClient.get<GoogleView>(`${base}/google`).then((r) => r.data),
+  /** Scores the profile now and, when asked, adds the missing offers as services. */
+  checkGoogle: (addServices: boolean) =>
+    apiClient.post<GoogleOptimisation>(`${base}/google/check`, { add_services: addServices }).then((r) => r.data),
+  setHoliday: (v: HolidayInput) => apiClient.put<GoogleOptimisation>(`${base}/google/holidays`, v).then((r) => r.data),
+  setWeeklyPost: (on: boolean) => apiClient.put<{ weekly_post: boolean }>(`${base}/google/weekly-post`, { on }).then((r) => r.data),
 };
 
 /** Words for where a value comes from. */

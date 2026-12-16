@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { Switch } from "@/components/ui/switch";
 import { ErrorState, GlassPanel, PageHeader } from "@/components/ui-kit";
 import { BiosCard } from "@/components/presence/bios-card";
+import { GoogleCard } from "@/components/presence/google-card";
 import { PlacesCard } from "@/components/presence/places-card";
 import { PresenceProfileCard } from "@/components/presence/profile-card";
 import { apiErrorMessage } from "@/lib/api/errors";
@@ -39,10 +40,11 @@ export default function PresencePage() {
       <PresenceProfileCard p={v.profile} accountUrl={`${ACCOUNTS_URL}/dashboard/my-tenant`} />
       <BiosCard bios={v.profile.bios} canManage={v.can_manage} />
       <PlacesCard places={v.places} canManage={v.can_manage} />
+      <GoogleCard />
 
       <GlassPanel
         title="Automatic updates"
-        description="When on, the daily check also updates every page and channel whose API allows it, then reads it back to confirm."
+        description="When on, the daily check also updates every page and channel whose API allows it, then reads it back to confirm. On Google it also adds your offers as services and drafts a fresh description every three months for you to approve. A change made on Google itself waits for you."
       >
         <div className="flex flex-wrap items-center gap-3 px-5 pb-5 pt-2 text-sm">
           <Switch
