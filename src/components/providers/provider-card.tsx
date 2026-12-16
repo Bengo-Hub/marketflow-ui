@@ -12,6 +12,8 @@ import { Field, ToneBadge } from "@/components/ui-kit";
 import { ProviderLogo } from "./provider-logo";
 import { RoutingPolicyEditor } from "./routing-policy-editor";
 import { MediaRoutePanel } from "./media-route-panel";
+import { ClipComparePanel } from "./clip-compare-panel";
+import { ModelPriceCompare } from "./model-price-compare";
 import { RouteTuningPanel } from "./route-tuning-panel";
 import type { RouteSwitch } from "@/lib/api/media-routes";
 import type { ProviderDef, ProviderField } from "@/lib/providers/catalog";
@@ -46,6 +48,11 @@ export type ModelOption = { id: string; free?: boolean; vision?: boolean; catego
 
 /** The provider cards whose media tiers are set here (MediaRoutePanel). */
 const ROUTE_CARDS = new Set(["fal", "elevenlabs"]);
+
+/** The paid text providers marketflow-ai holds list prices for (ModelPriceCompare). */
+const PRICED_TEXT = new Set(["openai", "anthropic", "groq"]);
+/** Setting suffix of the model a switch replaced. */
+const PREVIOUS = ".previous";
 
 /** Combobox rows for a synced list: "free, reads images" as the row hint. */
 export function modelOptions(models: ModelOption[], current: string): ComboboxOption[] {
@@ -136,6 +143,9 @@ export function ProviderCard({
 
   const [feedback, setFeedback] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
 
+  const modelKeys = provider.modelFieldKeys ?? [];
+  const comparesText = configured && provider.type === "ai_llm" && PRICED_TEXT.has(provider.id);
+
   const save = useMutation({
     mutationFn: async () => {
       const secret_keys = provider.fields.filter((f) => f.secret).map((f) => f.key);
@@ -143,6 +153,12 @@ export function ProviderCard({
       for (const [k, v] of Object.entries(values)) {
         if (v === "" && secret_keys.includes(k) && configured) continue;
         settings[k] = v;
+      }
+      // A switched text model keeps the id it replaced, so "Go back" still works after a reload.
+      if (comparesText) {
+        for (const k of modelKeys) {
+          if (initial[k] && values[k] && values[k] !== initial[k]) settings[`${k}${PREVIOUS}`] = initial[k];
+        }
       }
       await apiClient.post(`/api/v1/admin/providers/configure`, {
         provider_type: provider.type,
@@ -365,7 +381,22 @@ export function ProviderCard({
           idPrefix={cardId}
         />
       )}
+      {hasRoutes && provider.id === "fal" && <ClipComparePanel idPrefix={cardId} />}
       {hasRoutes && provider.id === "fal" && <RouteTuningPanel idPrefix={cardId} />}
+
+      {comparesText && (
+        <ModelPriceCompare
+          provider={provider.id}
+          rows={modelKeys.map((key) => ({
+            key,
+            label: provider.fields.find((f) => f.key === key)?.label ?? key,
+            saved: initial[key] ?? "",
+            picked: values[key] ?? "",
+            previous: initial[`${key}${PREVIOUS}`],
+          }))}
+          onPick={set}
+        />
+      )}
 
       {latest.length > 0 && (
         <div className="mt-4 rounded-xl border border-border bg-muted/40 p-3 text-xs">
