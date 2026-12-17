@@ -13,6 +13,8 @@ describe("connectErrorText", () => {
   });
   it("explains the reasons a YouTube connect returns with", () => {
     expect(connectErrorText("youtube", "missing_scope")).toMatch(/leave both ticked/);
+    expect(connectErrorText("search_console", "account_read_failed")).toMatch(/Search Console sites/);
+    expect(connectErrorText("google_ads", "account_read_failed")).toMatch(/^Google Ads did not list/);
     expect(connectErrorText("youtube", "no_channel")).toMatch(/no YouTube channel/);
     expect(connectErrorText("youtube", "token_exchange_failed")).toMatch(/YouTube could not be connected/);
   });

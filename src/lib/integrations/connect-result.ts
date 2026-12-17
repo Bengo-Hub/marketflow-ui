@@ -39,8 +39,10 @@ const reasons: Record<string, (name: string) => string> = {
       : "That Google account cannot reach a Google Ads account that runs ads. Create a Google Ads account on this Google account (it is free to open), or sign in with the Google account that already has one, then connect again.",
   account_not_enabled: () =>
     "Google Ads found your account but it is not set up yet. Finish the setup in Google Ads (confirm billing and submit your first campaign), wait a few minutes, then connect again. A cancelled account shows the same message.",
-  account_read_failed: () =>
-    "Google Ads did not list your accounts just now. Please connect again in a few minutes.",
+  account_read_failed: (n) =>
+    n === "Google Search Console"
+      ? "Google did not let MarketFlow read your Search Console sites. Please connect again in a few minutes; if it keeps failing, contact Codevertex support."
+      : `${n} did not list your accounts just now. Please connect again in a few minutes.`,
   no_channel: () =>
     "That Google account has no YouTube channel yet. Create the channel on YouTube, or pick the Google account or brand account that owns it, then connect again.",
   channel_read_failed: () => "YouTube did not say which channel you picked. Please connect again in a few minutes.",
