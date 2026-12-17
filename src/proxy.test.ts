@@ -48,3 +48,17 @@ describe("proxy on a business's own domain", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 });
+
+describe("trailing slashes", () => {
+  const host = new URL(APP_URL).host;
+
+  it("redirects to the address without the slash, never back to itself", async () => {
+    const res = await proxy(req(host, "/acme/leads/?a=1"));
+    expect(res.status).toBe(308);
+    expect(res.headers.get("location")).toBe(`${APP_URL}/acme/leads?a=1`);
+  });
+
+  it("serves a public page with and without its slash", async () => {
+    for (const path of ["/p/acme", "/p/acme/"]) expect((await proxy(req(host, path))).headers.get("location")).toBeNull();
+  });
+});

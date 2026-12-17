@@ -43,6 +43,37 @@ export function isIndexablePath(pathname: string): boolean {
   return /^\/(p|f)\/[^/]+\/?$/.test(pathname);
 }
 
+/**
+ * The main address of a business's public page on the app's host. It ends in a slash because a
+ * Search Console property for one page is always the folder `/p/{slug}/`, and Google counts only
+ * addresses under it. The page also answers without the slash, for links already shared.
+ */
+export function profilePageUrl(base: string, slug: string): string {
+  return `${base}/p/${encodeURIComponent(slug)}/`;
+}
+
+/**
+ * Where a path with a trailing slash is sent, or null to serve it as it is. Pages live without the
+ * slash, except the public page (see profilePageUrl). Repeated leading slashes are dropped, so the
+ * target can never be read as another host.
+ */
+export function trailingSlashTarget(pathname: string): string | null {
+  if (pathname === "/" || !pathname.endsWith("/") || /^\/p\/[^/]+\/$/.test(pathname)) return null;
+  return `/${pathname.replace(/^\/+|\/+$/g, "")}`;
+}
+
+/** The sitemap of one public page, served inside its own folder so its property may submit it. */
+export function profileSitemapXml(base: string, profile: { slug: string; updated_at: string }): string {
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+<url>
+<loc>${profilePageUrl(base, profile.slug)}</loc>
+<lastmod>${new Date(profile.updated_at).toISOString()}</lastmod>
+</url>
+</urlset>
+`;
+}
+
 /** robots.txt for a request on `base`; a business's domain only ever serves its public pages. */
 export function robotsFor(base: string, onTenantDomain: boolean): MetadataRoute.Robots {
   return {
@@ -63,12 +94,12 @@ export function sitemapFor(
   funnels: { slug: string; updated_at: string }[] = [],
 ): MetadataRoute.Sitemap {
   const home: MetadataRoute.Sitemap[number] = { url: `${base}/`, changeFrequency: "weekly", priority: 1 };
-  const page = (prefix: string, priority: number) => (p: { slug: string; updated_at: string }) => ({
-    url: `${base}/${prefix}/${encodeURIComponent(p.slug)}`,
+  const page = (address: (slug: string) => string, priority: number) => (p: { slug: string; updated_at: string }) => ({
+    url: address(p.slug),
     lastModified: new Date(p.updated_at),
     changeFrequency: "weekly" as const,
     priority,
   });
   // One sitemap file holds at most 50,000 addresses; profiles come first, then the newest funnels.
-  return [home, ...profiles.map(page("p", 0.7)), ...funnels.map(page("f", 0.6))].slice(0, 50000);
+  return [home, ...profiles.map(page((s) => profilePageUrl(base, s), 0.7)), ...funnels.map(page((s) => `${base}/f/${encodeURIComponent(s)}`, 0.6))].slice(0, 50000);
 }

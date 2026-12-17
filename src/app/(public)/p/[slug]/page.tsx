@@ -12,13 +12,13 @@ import { SupportForm } from "@/components/public-profile/support-form";
 import { VideoFacade } from "@/components/public-profile/video-facade";
 import { WhatsAppIcon } from "@/components/public-profile/whatsapp-icon";
 import { flpJoinUrl, flpShopUrl, offeringHref, safeUrl, sameAsLinks, videoEmbed, whatsAppLink } from "@/components/public-profile/links";
-import { jsonLdScript, publicBaseUrl } from "@/lib/seo";
+import { jsonLdScript, profilePageUrl, publicBaseUrl } from "@/lib/seo";
 import { getAuthTenantPublic, getPublicProfile, getPublicTestimonials, getTenantBrandColor, type Offering, type PublicProfile } from "@/lib/api/public";
 import { brandCss } from "@/lib/brand";
 import { resolvePublicLink } from "@/lib/public-link";
 import { DOMAIN_TENANT_HEADER, domainAllows } from "@/lib/tenant-domains";
 import { TenantAssistant } from "@/components/public-profile/tenant-assistant";
-import { APP_URL, publicProfileUrl } from "@/lib/urls";
+import { APP_URL } from "@/lib/urls";
 const FLP_COVER = "/images/public-profile/aloe-farm.jpg";
 
 function view(p: PublicProfile) {
@@ -47,7 +47,7 @@ function view(p: PublicProfile) {
 async function profileCanonical(slug: string): Promise<string> {
   const h = await headers();
   const tenant = h.get(DOMAIN_TENANT_HEADER);
-  return tenant ? `${publicBaseUrl(h.get("x-forwarded-host") ?? h.get("host"), tenant)}/` : publicProfileUrl(slug);
+  return tenant ? `${publicBaseUrl(h.get("x-forwarded-host") ?? h.get("host"), tenant)}/` : profilePageUrl(APP_URL, slug);
 }
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {

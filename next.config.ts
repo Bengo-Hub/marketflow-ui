@@ -8,6 +8,8 @@ const nextConfig: NextConfig = {
   reactStrictMode: true,
   // No "X-Powered-By: Next.js" on responses.
   poweredByHeader: false,
+  // src/proxy.ts does this redirect instead, so /p/{slug}/ can be served with its slash.
+  skipTrailingSlashRedirect: true,
   turbopack: {},
   async headers() {
     return securityHeaders(process.env, process.env.NODE_ENV === "development");

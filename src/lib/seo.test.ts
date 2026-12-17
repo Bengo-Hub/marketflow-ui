@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isIndexablePath, jsonLdScript, publicBaseUrl, robotsFor, sitemapFor } from "./seo";
+import { isIndexablePath, jsonLdScript, profileSitemapXml, publicBaseUrl, robotsFor, sitemapFor, trailingSlashTarget } from "./seo";
 import { APP_URL } from "./urls";
 
 describe("jsonLdScript", () => {
@@ -38,10 +38,30 @@ describe("robots and sitemap", () => {
   });
   it("adds each business page with its own last change", () => {
     const map = sitemapFor(APP_URL, [{ slug: "jane doe", updated_at: "2026-12-01T10:00:00Z" }]);
-    expect(map[1]).toEqual(expect.objectContaining({ url: `${APP_URL}/p/jane%20doe`, lastModified: new Date("2026-12-01T10:00:00Z") }));
+    expect(map[1]).toEqual(expect.objectContaining({ url: `${APP_URL}/p/jane%20doe/`, lastModified: new Date("2026-12-01T10:00:00Z") }));
   });
   it("adds each published funnel after the profiles", () => {
     const map = sitemapFor(APP_URL, [{ slug: "jane", updated_at: "2026-12-01T10:00:00Z" }], [{ slug: "aloe offer", updated_at: "2026-12-02T10:00:00Z" }]);
-    expect(map.map((m) => m.url)).toEqual([`${APP_URL}/`, `${APP_URL}/p/jane`, `${APP_URL}/f/aloe%20offer`]);
+    expect(map.map((m) => m.url)).toEqual([`${APP_URL}/`, `${APP_URL}/p/jane/`, `${APP_URL}/f/aloe%20offer`]);
+  });
+});
+
+describe("a public page's own sitemap", () => {
+  it("lists only an address inside the page's folder, as its Search Console property needs", () => {
+    const xml = profileSitemapXml(APP_URL, { slug: "a&b", updated_at: "2026-12-01T10:00:00Z" });
+    expect(xml).toContain(`<loc>${APP_URL}/p/a%26b/</loc>`);
+    expect(xml).toContain("<lastmod>2026-12-01T10:00:00.000Z</lastmod>");
+    expect(xml.match(/<loc>/g)).toHaveLength(1);
+  });
+});
+
+describe("trailingSlashTarget", () => {
+  it("serves the home page, plain paths and a public page's folder as they are", () => {
+    for (const p of ["/", "/sign-in", "/p/acme", "/p/acme/"]) expect(trailingSlashTarget(p)).toBeNull();
+  });
+  it("drops the slash elsewhere and never points at another host", () => {
+    expect(trailingSlashTarget("/acme/leads/")).toBe("/acme/leads");
+    expect(trailingSlashTarget("/f/offer/")).toBe("/f/offer");
+    expect(trailingSlashTarget("//evil.example/")).toBe("/evil.example");
   });
 });
