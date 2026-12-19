@@ -18,7 +18,8 @@ import { OutletFilter } from "@/components/layout/outlet-filter";
 import { useAttention, useDismissSuggestion } from "@/hooks/use-attention";
 import { useIsRestricted } from "@/hooks/use-access";
 import { usePublicLink } from "@/hooks/use-public-link";
-import { BILLING_URL, ORDERING_URL } from "@/lib/urls";
+import { AUTH_API_URL, BILLING_URL, ORDERING_URL } from "@/lib/urls";
+import { OrgSwitcher } from "@bengo-hub/shared-ui-lib/account-panel";
 import { useVisibleServices, serviceTagsFromAccessToken, AppSwitcherGrid, AppSwitcherTrigger, type ServiceKey } from "@bengo-hub/shared-ui-lib/app-switcher";
 
 // 'marketflow' itself is omitted (never links to itself, mirrors every other *-ui).
@@ -144,6 +145,7 @@ function AttentionBell({ orgSlug }: { orgSlug?: string }) {
 
 export function AppHeader() {
   const { user, logout, session } = useAuthStore();
+  const redirectToSSO = useAuthStore((s) => s.redirectToSSO);
   const router = useRouter();
   const pathname = usePathname();
   const { orgSlug } = useParams<{ orgSlug: string }>();
@@ -255,6 +257,20 @@ export function AppHeader() {
             <div className="px-2 py-1.5">
               <AppSwitcherGrid services={services} />
             </div>
+            {/* Listed only when two or more of the person's organisations have MarketFlow and they
+                own or administer them (or were granted cross-business access); switching signs in
+                again for that organisation, so each token stays one tenant. */}
+            {orgSlug && (
+              <OrgSwitcher
+                className="border-t px-2 py-2"
+                authApiBase={AUTH_API_URL}
+                getAccessToken={() => useAuthStore.getState().session?.accessToken}
+                service="marketflow"
+                currentSlug={orgSlug}
+                userKey={user?.id ?? user?.email ?? null}
+                onSwitch={(slug) => void redirectToSSO(`/${slug}`, slug)}
+              />
+            )}
             <DropdownMenuSeparator />
             <DropdownMenuItem onClick={logout} className="text-destructive">
               <LogOut className="mr-2 h-4 w-4" />
