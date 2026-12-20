@@ -30,6 +30,19 @@ function googleOAuthSetup(apiId: string, apiName: string): SetupLink[] {
   ];
 }
 
+/**
+ * Client id and secret of a Google product that may share the Google Ads Web client: left blank,
+ * marketflow-api borrows both from the Google Ads card (same Cloud project), so a rotated secret
+ * changes in one place. The product's own redirect URL must then be on that Web client.
+ */
+function googleSharedClientFields(): ProviderField[] {
+  const help = "Leave blank to use the Google Ads client";
+  return [
+    { key: "client_id", label: "Client ID", type: "text", help, link: GOOGLE_CREDENTIALS },
+    { key: "client_secret", label: "Client secret", type: "password", secret: true, help, link: GOOGLE_CREDENTIALS },
+  ];
+}
+
 /** The redirect URL field of a Google OAuth client, prefilled with MarketFlow's own callback. */
 function googleRedirectField(path: string, required = false): ProviderField {
   return {
@@ -757,8 +770,7 @@ const publishingProviders: ProviderDef[] = [
     setupLinks: googleOAuthSetup("youtube.googleapis.com", "YouTube Data API v3"),
     capabilities: { test: true },
     fields: [
-      { key: "client_id", label: "Client ID", type: "text", required: true, help: "OAuth 2.0 Client ID (…apps.googleusercontent.com)", link: GOOGLE_CREDENTIALS },
-      { key: "client_secret", label: "Client secret", type: "password", secret: true, required: true, link: GOOGLE_CREDENTIALS },
+      ...googleSharedClientFields(),
       googleRedirectField("/api/v1/integrations/youtube/callback", true),
     ],
   },
@@ -782,8 +794,7 @@ const publishingProviders: ProviderDef[] = [
       { label: "Create the push subscription to the push URL below, authentication on, signed by that account, audience the same URL", href: googleConsole("cloudpubsub/subscription/list") },
     ],
     fields: [
-      { key: "client_id", label: "Client ID", type: "text", required: true, help: "OAuth 2.0 Client ID (…apps.googleusercontent.com)", link: GOOGLE_CREDENTIALS },
-      { key: "client_secret", label: "Client secret", type: "password", secret: true, required: true, link: GOOGLE_CREDENTIALS },
+      ...googleSharedClientFields(),
       googleRedirectField("/api/v1/integrations/google-business/callback", true),
       {
         key: "pubsub_topic",

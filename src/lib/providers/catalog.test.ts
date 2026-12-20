@@ -42,6 +42,17 @@ describe("set-up links", () => {
 });
 
 describe("Google OAuth clients", () => {
+  it("let YouTube and Business Profile reuse the Google Ads client, never Ads itself", () => {
+    const all = providerCatalog.flatMap((c) => c.providers);
+    const clientField = (type: string, key: string) => all.find((x) => x.type === type)?.fields.find((f) => f.key === key);
+    for (const type of ["youtube", "google_business"]) {
+      expect(clientField(type, "client_id")?.required, type).toBeFalsy();
+      expect(clientField(type, "client_secret")?.required, type).toBeFalsy();
+      expect(clientField(type, "client_id")?.help, type).toContain("Google Ads");
+    }
+    expect(clientField("google_ads", "client_id")?.required).toBe(true);
+    expect(clientField("google_calendar", "client_id")?.required).toBe(true);
+  });
   it("share the same first steps and a prefilled MarketFlow redirect", () => {
     for (const type of ["google_ads", "google_calendar", "youtube", "google_business"]) {
       const p = providerCatalog.flatMap((c) => c.providers).find((x) => x.type === type);
