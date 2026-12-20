@@ -2,16 +2,20 @@
 
 import { useRef, useState } from "react";
 import { useParams } from "next/navigation";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { X } from "lucide-react";
 import { AIFieldButton } from "@/components/marketing-os/ai-field-button";
 import { marketingOsApi } from "@/lib/api/marketing-os";
 import { SearchableCombobox, type ComboboxOption } from "@bengo-hub/shared-ui-lib/combobox";
 import { Button } from "@/components/ui/button";
 import { DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
 import { CapsuleTabs, Field } from "@/components/ui-kit";
-import { useCreateBrief, useOfferingSearch } from "@/hooks/use-creative";
+import { useOfferingSearch } from "@/hooks/use-creative";
+import { apiErrorMessage } from "@/lib/api/errors";
+import { MAX_AUDIENCES, studioExtrasApi } from "@/lib/api/studio-extras";
+import { TeaserSeriesFields, emptyTeaser, teaserInput, type TeaserDraft } from "@/components/studio/teaser-series-fields";
 import { creativeApi, OBJECTIVES, type Objective, type Offering } from "@/lib/api/creative";
 import { kes } from "@/lib/api/billing";
 import { CreativePlanStep } from "@/components/studio/creative-plan-step";
@@ -35,13 +39,43 @@ function snapshot(o: Offering): Record<string, unknown> {
 
 export function NewAdForm({ onDone }: { onDone: (briefId?: string) => void }) {
   const top = useOfferingSearch("");
-  const create = useCreateBrief();
   const known = useRef(new Map<string, Offering>());
   const [picked, setPicked] = useState("");
   const [offering, setOffering] = useState<Record<string, unknown> | null>(null);
   const [title, setTitle] = useState("");
   const [objective, setObjective] = useState<Objective>("sales");
-  const [audience, setAudience] = useState("");
+  // "Who is it for?" takes several audiences (owner, 2026-11-30): picked chips and typed ones.
+  const [audiences, setAudiences] = useState<string[]>([]);
+  const [typedAudience, setTypedAudience] = useState("");
+  const [kind, setKind] = useState<"single" | "teaser">("single");
+  const [series, setSeries] = useState<TeaserDraft>(emptyTeaser);
+  const qc = useQueryClient();
+  const teaser = useMutation({
+    mutationFn: studioExtrasApi.createTeaserSeries,
+    onSuccess: (briefs) => {
+      void qc.invalidateQueries({ queryKey: ["creative-briefs"] });
+      toast.success(`Teaser series ready: ${briefs.length} ads, made in order.`);
+      onDone(briefs[0]?.id);
+    },
+    onError: (e) => toast.error(apiErrorMessage(e, "Could not create the teaser series")),
+  });
+  const single = useMutation({
+    mutationFn: studioExtrasApi.createBrief,
+    onSuccess: (b) => {
+      void qc.invalidateQueries({ queryKey: ["creative-briefs"] });
+      onDone(b.id);
+    },
+    onError: (e) => toast.error(apiErrorMessage(e, "Could not create the ad")),
+  });
+  const addAudience = (a: string) => {
+    const t = a.trim().replace(/;/g, ",").slice(0, 200);
+    if (!t) return;
+    setAudiences((prev) =>
+      prev.length >= MAX_AUDIENCES || prev.some((x) => x.toLowerCase() === t.toLowerCase()) ? prev : [...prev, t],
+    );
+  };
+  const toggleAudience = (a: string) =>
+    audiences.includes(a) ? setAudiences(audiences.filter((x) => x !== a)) : addAudience(a);
   const { orgSlug } = useParams<{ orgSlug: string }>();
   const brand = useQuery({ queryKey: ["os-brand-context", orgSlug], queryFn: marketingOsApi.brandContext, staleTime: 5 * 60_000 });
   const [language, setLanguage] = useState<"en" | "sw">("en");
@@ -74,26 +108,42 @@ export function NewAdForm({ onDone }: { onDone: (briefId?: string) => void }) {
     return { value, label: t };
   };
 
-  const valid = title.trim().length > 0 && title.trim().length <= 160;
-  const submit = () =>
-    create.mutate(
-      {
-        title: title.trim(),
-        objective,
-        language,
-        audience: audience.trim() || undefined,
-        offering: offering ?? undefined,
-        // The chosen Creative Plan option, when the owner made one (metadata.plan).
-        metadata: planning && plan ? { plan } : undefined,
-      },
-      { onSuccess: (b) => onDone(b.id) },
-    );
+  const allAudiences = typedAudience.trim() && !audiences.includes(typedAudience.trim()) ? [...audiences, typedAudience.trim()].slice(0, MAX_AUDIENCES) : audiences;
+  const titleOk = title.trim().length > 0 && title.trim().length <= (kind === "teaser" ? 120 : 160);
+  const valid = titleOk && (kind === "single" || !!offering);
+  const pending = single.isPending || teaser.isPending;
+  const submit = () => {
+    if (kind === "teaser") {
+      teaser.mutate(teaserInput(series, { title: title.trim(), offering: offering ?? {}, audiences: allAudiences, language }));
+      return;
+    }
+    single.mutate({
+      title: title.trim(),
+      objective,
+      language,
+      audiences: allAudiences,
+      offering: offering ?? undefined,
+      // The chosen Creative Plan option, when the owner made one (metadata.plan).
+      metadata: planning && plan ? { plan } : undefined,
+    });
+  };
 
   return (
     <>
       <div className="space-y-4">
+        <Field label="Type of ad" hint={kind === "teaser" ? "3 to 5 short vertical ads that build curiosity: the clues never name it, the last ad reveals it. Each one points to the next and is planned in order." : "One ad for one product, service or promotion."}>
+          <CapsuleTabs
+            label="Type of ad"
+            value={kind}
+            onChange={setKind}
+            options={[
+              { value: "single", label: "Single ad" },
+              { value: "teaser", label: "Teaser series" },
+            ]}
+          />
+        </Field>
         <Field
-          label="What is the ad for?"
+          label={kind === "teaser" ? "What does the series reveal?" : "What is the ad for?"}
           hint={catalogueDown ? "Your catalogue can't be reached right now, so type the product or service." : "A product, service or running promotion. Type a name to add one that isn't listed."}
         >
           {catalogueDown ? (
@@ -118,20 +168,50 @@ export function NewAdForm({ onDone }: { onDone: (briefId?: string) => void }) {
             />
           )}
         </Field>
-        <Field label="Ad name" required htmlFor="ad-title" hint="Only you see this.">
-          <Input id="ad-title" value={title} maxLength={160} onChange={(e) => setTitle(e.target.value)} />
+        <Field label={kind === "teaser" ? "Series name" : "Ad name"} required htmlFor="ad-title" hint="Only you see this.">
+          <Input id="ad-title" value={title} maxLength={kind === "teaser" ? 120 : 160} onChange={(e) => setTitle(e.target.value)} />
         </Field>
-        <Field label="Goal">
-          <CapsuleTabs label="Goal" value={objective} onChange={setObjective} options={OBJECTIVES} />
-        </Field>
-        <Field label="Who is it for?" htmlFor="ad-aud" hint="Optional. Pick one of your audiences, generate one from your brand context, or write your own.">
-          <Textarea id="ad-aud" rows={2} value={audience} maxLength={500} onChange={(e) => setAudience(e.target.value)} />
-          {/* The brand context's audiences, one tap each, and an AI suggestion that reads the brand
-              context, knowledge base and the offer chosen above (owner, 2026-11-28). */}
+        {kind === "single" ? (
+          <Field label="Goal">
+            <CapsuleTabs label="Goal" value={objective} onChange={setObjective} options={OBJECTIVES} />
+          </Field>
+        ) : (
+          <TeaserSeriesFields value={series} onChange={setSeries} />
+        )}
+        <Field label="Who is it for?" htmlFor="ad-aud" hint={`Optional. Pick up to ${MAX_AUDIENCES} of your audiences, generate them from your brand context, or type your own and press Enter.`}>
+          {audiences.length > 0 && (
+            <div className="mb-2 flex flex-wrap gap-1.5" aria-label="Chosen audiences">
+              {audiences.map((a) => (
+                <span key={a} className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-3 py-1 text-xs font-medium text-primary">
+                  {a}
+                  <button type="button" aria-label={`Remove ${a}`} onClick={() => toggleAudience(a)} className="rounded-full hover:bg-primary/20">
+                    <X className="h-3 w-3" />
+                  </button>
+                </span>
+              ))}
+            </div>
+          )}
+          <Input
+            id="ad-aud"
+            value={typedAudience}
+            maxLength={200}
+            disabled={audiences.length >= MAX_AUDIENCES}
+            placeholder={audiences.length >= MAX_AUDIENCES ? "Five audiences chosen" : "For example: brides to be in Nairobi"}
+            onChange={(e) => setTypedAudience(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                addAudience(typedAudience);
+                setTypedAudience("");
+              }
+            }}
+          />
+          {/* The brand context's audiences, one tap each to add or remove, and an AI suggestion that
+              reads the brand context, knowledge base and the offer chosen above (owner, 2026-11-28). */}
           <div className="mt-2 flex flex-wrap items-center gap-1.5">
-            {(brand.data?.audience ?? []).slice(0, 5).map((a) => (
-              <button key={a} type="button" onClick={() => setAudience(a)}
-                className="rounded-full border border-border px-3 py-1 text-xs hover:bg-accent">
+            {(brand.data?.audience ?? []).slice(0, 8).map((a) => (
+              <button key={a} type="button" aria-pressed={audiences.includes(a)} onClick={() => toggleAudience(a)}
+                className={`rounded-full border px-3 py-1 text-xs ${audiences.includes(a) ? "border-primary bg-primary/10 text-primary" : "border-border hover:bg-accent"}`}>
                 {a}
               </button>
             ))}
@@ -139,7 +219,7 @@ export function NewAdForm({ onDone }: { onDone: (briefId?: string) => void }) {
               field="audience"
               label="Generate with AI"
               form={() => ({ offer: [offering?.name, offering?.description].filter((v): v is string => typeof v === "string" && v !== "").join(": "), ad_name: title, goal: objective })}
-              onResult={(s) => s.items?.[0] && setAudience(s.items[0])}
+              onResult={(s) => (s.items ?? []).forEach((a) => addAudience(a))}
             />
           </div>
         </Field>
@@ -154,19 +234,21 @@ export function NewAdForm({ onDone }: { onDone: (briefId?: string) => void }) {
             ]}
           />
         </Field>
-        <div className="space-y-2">
-          <Button type="button" size="sm" variant="ghost" aria-expanded={planning} onClick={() => setPlanning((v) => !v)}>
-            {planning ? "Skip the plan" : "Plan it first (optional)"}
-          </Button>
-          {planning && <CreativePlanStep onChange={setPlan} />}
-        </div>
+        {kind === "single" && (
+          <div className="space-y-2">
+            <Button type="button" size="sm" variant="ghost" aria-expanded={planning} onClick={() => setPlanning((v) => !v)}>
+              {planning ? "Skip the plan" : "Plan it first (optional)"}
+            </Button>
+            {planning && <CreativePlanStep onChange={setPlan} />}
+          </div>
+        )}
       </div>
       <DialogFooter>
         <Button variant="outline" onClick={() => onDone()}>
           Cancel
         </Button>
-        <Button disabled={!valid || create.isPending} onClick={submit}>
-          {create.isPending ? "Creating..." : "Create ad"}
+        <Button disabled={!valid || pending} onClick={submit}>
+          {pending ? "Creating..." : kind === "teaser" ? `Create ${series.parts} ads` : "Create ad"}
         </Button>
       </DialogFooter>
     </>

@@ -1,0 +1,77 @@
+import { apiClient } from "./client";
+import type { BriefInput, CreativeBrief } from "./creative";
+
+/**
+ * Studio additions (owner, 2026-11-30): several audiences on one ad, the Teaser series ad type
+ * and YouTube playlists in the post dialog (marketflow-api creative/teaser_series.go,
+ * publishing/youtube_playlists.go).
+ */
+
+/** A brief with several audiences; the API joins them into `audience` for the writers. */
+export type BriefWithAudiences = BriefInput & { audiences?: string[] };
+
+export const MAX_AUDIENCES = 5;
+
+export interface TeaserSeriesInput {
+  title: string;
+  offering: Record<string, unknown>;
+  audiences?: string[];
+  language?: "en" | "sw";
+  /** 3 to 5 ads: the clues and the reveal. */
+  parts: number;
+  /** The first ad's post time (ISO); each next one follows interval_days later. */
+  start_at?: string;
+  interval_days: number;
+  launch?: string;
+  tagline?: string;
+  cta?: string;
+  waitlist_url?: string;
+  teaser?: string;
+  /** One line per ad, the last one being the reveal; empty lines take the default ladder. */
+  clues?: string[];
+}
+
+/** The default curiosity ladder, mirrored from the API so the form can show it. */
+export function defaultClues(parts: number): string[] {
+  const cover = "The thing is covered (a cloth, a box, a shadow) with a question mark; nothing about it is shown or said";
+  const detail = "The cover lifts a little: one close detail (a texture, a weave, a colour) in warm golden light, still no name";
+  const who = "A hint of who it is for: hands, a place or a moment of the people it serves, the thing still out of sight";
+  const moment = "The feeling it is for: a celebration hint (confetti, a toast, a hug), the thing still unnamed";
+  const reveal = "The reveal: it opens and is shown, named, with the line under the name, the launch date and the one next step";
+  if (parts === 3) return [cover, moment, reveal];
+  if (parts === 5) return [cover, detail, who, moment, reveal];
+  return [cover, detail, moment, reveal];
+}
+
+export interface YouTubePlaylist {
+  id: string;
+  title: string;
+  privacy?: string;
+  items: number;
+}
+
+/** What a YouTube post adds the video to. */
+export interface YouTubePostOptions {
+  playlist_ids?: string[];
+  new_playlist?: string;
+}
+
+/** The post plan's extras (hashtags, the playlist name to offer, a teaser part's planned time). */
+export interface PostPlanExtras {
+  hashtags?: string[];
+  playlist_name?: string;
+  series_at?: string;
+  series_label?: string;
+}
+
+export const studioExtrasApi = {
+  createBrief: (data: BriefWithAudiences) => apiClient.post<CreativeBrief>("/api/v1/creative/briefs", data).then((r) => r.data),
+  createTeaserSeries: (data: TeaserSeriesInput) =>
+    apiClient.post<{ briefs: CreativeBrief[] }>("/api/v1/creative/teaser-series", data).then((r) => r.data.briefs),
+  youtubePlaylists: (accountId: string, refresh = false) =>
+    apiClient
+      .get<{ playlists: YouTubePlaylist[] }>(`/api/v1/publishing/accounts/${accountId}/youtube-playlists`, { params: refresh ? { refresh: 1 } : undefined })
+      .then((r) => r.data.playlists),
+  setPageWebsite: (accountId: string) =>
+    apiClient.post<{ website: string }>(`/api/v1/integrations/facebook-pages/${accountId}/website`).then((r) => r.data),
+};
