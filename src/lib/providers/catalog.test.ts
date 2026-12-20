@@ -32,6 +32,10 @@ describe("set-up links", () => {
     const gbp = findProvider("google_business", "oauth");
     const links = [...(gbp?.setupLinks ?? []), ...(gbp?.fields ?? []).flatMap((f) => (f.link ? [f.link] : []))];
     expect(gbp?.setupLinks?.length).toBeGreaterThanOrEqual(7);
+    // Every Business Profile API marketflow-api calls has its own enable link.
+    for (const api of ["mybusinessaccountmanagement", "mybusinessbusinessinformation", "mybusinessnotifications", "businessprofileperformance", "mybusiness."]) {
+      expect(gbp?.setupLinks?.some((l) => l.href.includes(`apis/library/${api}`)), api).toBe(true);
+    }
     for (const l of links) expect(l.href).toMatch(/^https:\/\/console\.cloud\.google\.com\/.+[?&]project=marketflow-os$/);
   });
   it("opens every Google console docs link on the project", () => {

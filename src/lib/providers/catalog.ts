@@ -43,6 +43,17 @@ function googleSharedClientFields(): ProviderField[] {
   ];
 }
 
+/**
+ * The other Business Profile APIs marketflow-api calls, each switched on separately. The
+ * reviews API (mybusiness) only shows in the library once Google has approved the project.
+ */
+const GBP_EXTRA_APIS: [string, string][] = [
+  ["mybusinessbusinessinformation.googleapis.com", "My Business Business Information API"],
+  ["mybusinessnotifications.googleapis.com", "My Business Notifications API"],
+  ["businessprofileperformance.googleapis.com", "Business Profile Performance API"],
+  ["mybusiness.googleapis.com", "Google My Business API (reviews; visible once Google approves the project)"],
+];
+
 /** The redirect URL field of a Google OAuth client, prefilled with MarketFlow's own callback. */
 function googleRedirectField(path: string, required = false): ProviderField {
   return {
@@ -787,7 +798,8 @@ const publishingProviders: ProviderDef[] = [
     brandColor: "#4285F4",
     docsUrl: googleConsole("apis/credentials"),
     setupLinks: [
-      ...googleOAuthSetup("mybusinessbusinessinformation.googleapis.com", "Business Profile APIs (Business Information, Account Management, Notifications)"),
+      ...googleOAuthSetup("mybusinessaccountmanagement.googleapis.com", "My Business Account Management API"),
+      ...GBP_EXTRA_APIS.map(([id, name]) => ({ label: `Enable the ${name}`, href: googleConsole(`apis/library/${id}`) })),
       { label: "Optional, for new reviews within a minute: create the Pub/Sub topic (no default subscription)", href: googleConsole("cloudpubsub/topic/list") },
       { label: "On the topic's Permissions tab, add mybusiness-api-pubsub@system.gserviceaccount.com as Pub/Sub Publisher", href: googleConsole("cloudpubsub/topic/list") },
       { label: "Pick or create the service account the push signs as (no roles needed)", href: googleConsole("iam-admin/serviceaccounts") },

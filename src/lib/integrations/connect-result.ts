@@ -51,6 +51,8 @@ const reasons: Record<string, (name: string) => string> = {
   no_channel: () =>
     "That Google account has no YouTube channel yet. Create the channel on YouTube, or pick the Google account or brand account that owns it, then connect again.",
   channel_read_failed: () => "YouTube did not say which channel you picked. Please connect again in a few minutes.",
+  gbp_api_disabled: () =>
+    "A Google Business Profile API is switched off in MarketFlow's Google project. Nothing to do on your side; Codevertex is switching it on, so please connect again later.",
   gbp_not_approved: () =>
     "Google has not opened Business Profile access to MarketFlow yet. Nothing to do on your side; connect again once we let you know.",
   persist_failed: (n) => `${n} connected but MarketFlow could not save it. Please connect again; if it keeps failing, contact Codevertex support.`,

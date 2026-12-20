@@ -22,6 +22,7 @@ describe("connectErrorText", () => {
     expect(connectErrorText("google_business", "no_account")).toMatch(/manages no Business Profile location/);
     expect(connectErrorText("google_business", "missing_scope")).toMatch(/Business Profile permission/);
     expect(connectErrorText("google_business", "gbp_not_approved")).toMatch(/Nothing to do on your side/);
+    expect(connectErrorText("google_business", "gbp_api_disabled")).toMatch(/switched off/);
     expect(connectErrorHelp("google_business", "no_account")?.href).toBe("https://business.google.com/create");
     expect(googleBusinessConnectedText("connected", "The Nook")).toMatch(/connected: The Nook\./);
     expect(googleBusinessConnectedText("choose_location", null)).toMatch(/pick the one/);
