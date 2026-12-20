@@ -319,6 +319,21 @@ export function ProviderCard({
         )}
       </header>
 
+      {provider.setupLinks && provider.setupLinks.length > 0 && (
+        <details className="mt-3 rounded-lg border border-border px-3 py-2 text-sm" open={!configured}>
+          <summary className="cursor-pointer font-medium">Set-up steps</summary>
+          <ol className="mt-2 space-y-1.5">
+            {provider.setupLinks.map((s) => (
+              <li key={s.label}>
+                <a className="inline-flex items-start gap-1 text-primary underline-offset-2 hover:underline" href={s.href} target="_blank" rel="noreferrer">
+                  {s.label} <ExternalLink className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
+                </a>
+              </li>
+            ))}
+          </ol>
+        </details>
+      )}
+
       {((defaultFor && defaultFor.length > 0) || (provider.capabilities?.balance && configured)) && (
         <div className="mt-3 flex flex-wrap items-center gap-2">
           {defaultFor?.map((g) =>
@@ -492,7 +507,18 @@ function FieldInput({
 }) {
   const hintId = field.help ? `${id}-hint` : undefined;
   const wide = field.type === "textarea";
-  const common = { label: field.label, required: field.required, htmlFor: id, hint: field.help, hintId, className: cn("min-w-0", wide && "col-span-full") };
+  const action = field.link ? (
+    <a
+      className="inline-flex items-center gap-1 text-xs font-medium text-primary underline-offset-2 hover:underline"
+      href={field.link.href}
+      target="_blank"
+      rel="noreferrer"
+      aria-label={`${field.link.label} for ${field.label} (opens in a new tab)`}
+    >
+      {field.link.label} <ExternalLink className="h-3 w-3" aria-hidden />
+    </a>
+  ) : undefined;
+  const common = { label: field.label, required: field.required, htmlFor: id, hint: field.help, hintId, action, className: cn("min-w-0", wide && "col-span-full") };
 
   if (field.editor === "routing-policy") {
     return (

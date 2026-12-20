@@ -7,6 +7,42 @@
 // Logos are sourced from https://simpleicons.org/ (MIT-licensed brand icons)
 // via the cdn.simpleicons.org delivery endpoint. No runtime SVG bundling.
 
+import { API_URL, googleConsole } from "@/lib/urls";
+
+/** One set-up step: what to do, and the page where it is done. */
+export interface SetupLink {
+  label: string;
+  href: string;
+}
+
+/** The page holding the OAuth clients of MarketFlow's Google Cloud project. */
+const GOOGLE_CREDENTIALS: SetupLink = { label: "Credentials", href: googleConsole("apis/credentials") };
+
+/**
+ * The steps every Google OAuth client here shares: the redirect URL on the Web client, the API
+ * switched on, and the scope on the consent screen. A provider adds its own steps after these.
+ */
+function googleOAuthSetup(apiId: string, apiName: string): SetupLink[] {
+  return [
+    { label: "Add the redirect URL below under Authorized redirect URIs on the Web client", href: googleConsole("apis/credentials") },
+    { label: `Enable the ${apiName}`, href: googleConsole(`apis/library/${apiId}`) },
+    { label: "Check the consent screen lists the scopes MarketFlow asks for", href: googleConsole("auth/scopes") },
+  ];
+}
+
+/** The redirect URL field of a Google OAuth client, prefilled with MarketFlow's own callback. */
+function googleRedirectField(path: string, required = false): ProviderField {
+  return {
+    key: "redirect_url",
+    label: "OAuth redirect URL",
+    type: "url",
+    required,
+    default: `${API_URL}${path}`,
+    help: "Add this exact URL under Authorized redirect URIs on the Web client.",
+    link: GOOGLE_CREDENTIALS,
+  };
+}
+
 export type FieldType =
   | "text"
   | "password"
@@ -29,6 +65,8 @@ export interface ProviderField {
   placeholder?: string;
   /** Short help text shown under the field. */
   help?: string;
+  /** The exact page where the value is found or set, shown under the field. */
+  link?: SetupLink;
   /** For type=select. */
   options?: { value: string; label: string }[];
   /** For type=number. */
@@ -61,6 +99,8 @@ export interface ProviderDef {
   brandColor?: string;
   /** Link to the provider's docs / sign-up. */
   docsUrl?: string;
+  /** The set-up steps in order, each a direct link to the page where it is done. */
+  setupLinks?: SetupLink[];
   /** Backend capability flags. */
   capabilities?: {
     /** Supports POST /admin/providers/sync-models to list available models. */
@@ -590,16 +630,15 @@ const adProviders: ProviderDef[] = [
     logoColor: "4285F4",
     brandColor: "#4285F4",
     docsUrl: "https://developers.google.com/google-ads/api/docs/get-started/introduction",
+    setupLinks: [
+      ...googleOAuthSetup("googleads.googleapis.com", "Google Ads API"),
+      { label: "Check the project's Google Ads API access level", href: googleConsole("apis/api/googleads.googleapis.com") },
+    ],
     capabilities: { test: true },
     fields: [
-      { key: "client_id", label: "Client ID", type: "text", required: true, help: "OAuth 2.0 Client ID (…apps.googleusercontent.com)" },
-      { key: "client_secret", label: "Client secret", type: "password", secret: true, required: true },
-      {
-        key: "redirect_url",
-        label: "OAuth redirect URL",
-        type: "url",
-        default: "https://marketflowapi.codevertexafrica.com/api/v1/integrations/google-ads/callback",
-      },
+      { key: "client_id", label: "Client ID", type: "text", required: true, help: "OAuth 2.0 Client ID (…apps.googleusercontent.com)", link: GOOGLE_CREDENTIALS },
+      { key: "client_secret", label: "Client secret", type: "password", secret: true, required: true, link: GOOGLE_CREDENTIALS },
+      googleRedirectField("/api/v1/integrations/google-ads/callback"),
       {
         key: "login_customer_id",
         label: "Login customer ID",
@@ -668,17 +707,16 @@ const schedulingProviders: ProviderDef[] = [
     logoSlug: "googlecalendar",
     logoColor: "4285F4",
     brandColor: "#4285F4",
-    docsUrl: "https://console.cloud.google.com/apis/credentials",
+    docsUrl: googleConsole("apis/credentials"),
+    setupLinks: [
+      ...googleOAuthSetup("calendar-json.googleapis.com", "Google Calendar API"),
+      { label: "Search Console shares this redirect: enable the Search Console API too", href: googleConsole("apis/library/searchconsole.googleapis.com") },
+    ],
     capabilities: { test: true },
     fields: [
-      { key: "client_id", label: "Client ID", type: "text", required: true },
-      { key: "client_secret", label: "Client secret", type: "password", secret: true, required: true },
-      {
-        key: "redirect_url",
-        label: "OAuth redirect URL",
-        type: "url",
-        default: "https://marketflowapi.codevertexafrica.com/api/v1/integrations/google/callback",
-      },
+      { key: "client_id", label: "Client ID", type: "text", required: true, link: GOOGLE_CREDENTIALS },
+      { key: "client_secret", label: "Client secret", type: "password", secret: true, required: true, link: GOOGLE_CREDENTIALS },
+      googleRedirectField("/api/v1/integrations/google/callback"),
     ],
   },
 ];
@@ -715,18 +753,13 @@ const publishingProviders: ProviderDef[] = [
     logoSlug: "youtube",
     logoColor: "FF0000",
     brandColor: "#FF0000",
-    docsUrl: "https://console.cloud.google.com/apis/credentials",
+    docsUrl: googleConsole("apis/credentials"),
+    setupLinks: googleOAuthSetup("youtube.googleapis.com", "YouTube Data API v3"),
     capabilities: { test: true },
     fields: [
-      { key: "client_id", label: "Client ID", type: "text", required: true, help: "OAuth 2.0 Client ID (…apps.googleusercontent.com)" },
-      { key: "client_secret", label: "Client secret", type: "password", secret: true, required: true },
-      {
-        key: "redirect_url",
-        label: "OAuth redirect URL",
-        type: "url",
-        required: true,
-        default: "https://marketflowapi.codevertexafrica.com/api/v1/integrations/youtube/callback",
-      },
+      { key: "client_id", label: "Client ID", type: "text", required: true, help: "OAuth 2.0 Client ID (…apps.googleusercontent.com)", link: GOOGLE_CREDENTIALS },
+      { key: "client_secret", label: "Client secret", type: "password", secret: true, required: true, link: GOOGLE_CREDENTIALS },
+      googleRedirectField("/api/v1/integrations/youtube/callback", true),
     ],
   },
   {
@@ -735,30 +768,44 @@ const publishingProviders: ProviderDef[] = [
     type: "google_business",
     name: "Google Business Profile",
     description:
-      "Google OAuth client for each business's Business Profile (business.manage only), from the Cloud project Google approved for the Business Profile APIs. Keep the client the existing connections were made with, so they keep working. The Pub/Sub values turn on new-review pushes; leave them empty and reviews are read every few hours instead.",
+      "Google OAuth client for each business's Business Profile (business.manage only), from the Cloud project Google approved for the Business Profile APIs. The Pub/Sub values turn on new-review pushes; leave them empty and reviews are read every few hours instead.",
     scope: "platform",
     logoSlug: "googlemybusiness",
     logoColor: "4285F4",
     brandColor: "#4285F4",
-    docsUrl: "https://console.cloud.google.com/apis/credentials",
+    docsUrl: googleConsole("apis/credentials"),
+    setupLinks: [
+      ...googleOAuthSetup("mybusinessbusinessinformation.googleapis.com", "Business Profile APIs (Business Information, Account Management, Notifications)"),
+      { label: "Optional, for new reviews within a minute: create the Pub/Sub topic (no default subscription)", href: googleConsole("cloudpubsub/topic/list") },
+      { label: "On the topic's Permissions tab, add mybusiness-api-pubsub@system.gserviceaccount.com as Pub/Sub Publisher", href: googleConsole("cloudpubsub/topic/list") },
+      { label: "Pick or create the service account the push signs as (no roles needed)", href: googleConsole("iam-admin/serviceaccounts") },
+      { label: "Create the push subscription to the push URL below, authentication on, signed by that account, audience the same URL", href: googleConsole("cloudpubsub/subscription/list") },
+    ],
     fields: [
-      { key: "client_id", label: "Client ID", type: "text", required: true, help: "OAuth 2.0 Client ID (…apps.googleusercontent.com)" },
-      { key: "client_secret", label: "Client secret", type: "password", secret: true, required: true },
+      { key: "client_id", label: "Client ID", type: "text", required: true, help: "OAuth 2.0 Client ID (…apps.googleusercontent.com)", link: GOOGLE_CREDENTIALS },
+      { key: "client_secret", label: "Client secret", type: "password", secret: true, required: true, link: GOOGLE_CREDENTIALS },
+      googleRedirectField("/api/v1/integrations/google-business/callback", true),
       {
-        key: "redirect_url",
-        label: "OAuth redirect URL",
-        type: "url",
-        required: true,
-        default: "https://marketflowapi.codevertexafrica.com/api/v1/integrations/google-business/callback",
+        key: "pubsub_topic",
+        label: "Pub/Sub topic",
+        type: "text",
+        help: "projects/<project>/topics/<topic>, where Google posts new reviews",
+        link: { label: "Pub/Sub topics", href: googleConsole("cloudpubsub/topic/list") },
       },
-      { key: "pubsub_topic", label: "Pub/Sub topic", type: "text", help: "projects/<project>/topics/<topic>, where Google posts new reviews" },
       {
         key: "pubsub_audience",
         label: "Push audience",
         type: "url",
-        help: "The audience set on the push subscription: https://marketflowapi.codevertexafrica.com/api/v1/integrations/google-business/pubsub",
+        help: `The push URL, also set as the audience on the push subscription: ${API_URL}/api/v1/integrations/google-business/pubsub`,
+        link: { label: "Pub/Sub subscriptions", href: googleConsole("cloudpubsub/subscription/list") },
       },
-      { key: "pubsub_service_account", label: "Push service account", type: "text", help: "The service account email the push subscription signs as" },
+      {
+        key: "pubsub_service_account",
+        label: "Push service account",
+        type: "text",
+        help: "The service account email the push subscription signs as",
+        link: { label: "Service accounts", href: googleConsole("iam-admin/serviceaccounts") },
+      },
     ],
   },
   {

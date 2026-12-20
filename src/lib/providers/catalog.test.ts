@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { tenantIntegrations } from "./catalog";
+import { findProvider, providerCatalog, tenantIntegrations } from "./catalog";
 
 // A Connect button must lead somewhere: LinkedIn has no authorize route in marketflow-api yet, so
 // it is shown as coming soon instead of a 404. Google Ads connects since 2026-11-19.
@@ -21,5 +21,34 @@ describe("tenant integrations", () => {
     const comments = tenantIntegrations.find((i) => i.id === "tiktok_accounts");
     expect(comments?.authorizePath).toBe("/api/v1/integrations/tiktok-accounts/authorize");
     expect(comments?.requiresPlatformConfig).toBe("tiktok_accounts");
+  });
+});
+
+// Every Google Cloud console link opens on MarketFlow's own project, so a set-up step lands on the
+// right page in one click (owner, 2026-12-20: "ensure the integrations page all links these direct
+// set up links").
+describe("set-up links", () => {
+  it("lists the Business Profile steps, each on the MarketFlow project", () => {
+    const gbp = findProvider("google_business", "oauth");
+    const links = [...(gbp?.setupLinks ?? []), ...(gbp?.fields ?? []).flatMap((f) => (f.link ? [f.link] : []))];
+    expect(gbp?.setupLinks?.length).toBeGreaterThanOrEqual(7);
+    for (const l of links) expect(l.href).toMatch(/^https:\/\/console\.cloud\.google\.com\/.+[?&]project=marketflow-os$/);
+  });
+  it("opens every Google console docs link on the project", () => {
+    const google = providerCatalog.flatMap((c) => c.providers).filter((p) => p.docsUrl?.includes("console.cloud.google.com"));
+    expect(google.length).toBeGreaterThan(0);
+    for (const p of google) expect(p.docsUrl).toContain("project=marketflow-os");
+  });
+});
+
+describe("Google OAuth clients", () => {
+  it("share the same first steps and a prefilled MarketFlow redirect", () => {
+    for (const type of ["google_ads", "google_calendar", "youtube", "google_business"]) {
+      const p = providerCatalog.flatMap((c) => c.providers).find((x) => x.type === type);
+      expect(p?.setupLinks?.[0]?.href, type).toContain("apis/credentials");
+      const redirect = p?.fields.find((f) => f.key === "redirect_url");
+      expect(redirect?.default, type).toMatch(/^https:\/\/.+\/api\/v1\/integrations\/.+\/callback$/);
+      expect(redirect?.link?.href, type).toContain("apis/credentials");
+    }
   });
 });

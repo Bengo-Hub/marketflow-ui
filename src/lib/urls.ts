@@ -20,6 +20,13 @@ export const ACCOUNTS_URL = (
   (process.env.NEXT_PUBLIC_SSO_URL || "https://sso.codevertexafrica.com").replace("://sso.", "://accounts.")
 ).replace(/\/$/, "");
 
+/** The Google Cloud project holding MarketFlow's Google OAuth clients and the Business Profile approval. */
+export const GOOGLE_CLOUD_PROJECT = process.env.NEXT_PUBLIC_GOOGLE_CLOUD_PROJECT || "marketflow-os";
+
+/** A Google Cloud console page opened on MarketFlow's own project. */
+export const googleConsole = (path: string) =>
+  `https://console.cloud.google.com/${path.replace(/^\//, "")}${path.includes("?") ? "&" : "?"}project=${encodeURIComponent(GOOGLE_CLOUD_PROJECT)}`;
+
 /** The Codevertex ordering storefront; a tenant's store lives at /{slug} unless it has its own domain. */
 export const ORDERING_URL = (process.env.NEXT_PUBLIC_ORDERING_UI_URL || "https://ordering.codevertexafrica.com").replace(/\/$/, "");
 

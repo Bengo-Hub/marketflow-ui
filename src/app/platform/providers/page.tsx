@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { Suspense, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { apiClient } from "@/lib/api/client";
@@ -40,6 +41,15 @@ const TAB_LABEL: Record<string, string> = {
  * take a full row each, so short and tall cards never sit side by side.
  */
 export default function PlatformProvidersPage() {
+  // useSearchParams needs a Suspense boundary on a statically rendered route.
+  return (
+    <Suspense fallback={<Skeleton className="h-96 w-full" />}>
+      <ProvidersPage />
+    </Suspense>
+  );
+}
+
+function ProvidersPage() {
   const { data, isLoading, error } = useQuery({
     queryKey: ["admin-providers"],
     queryFn: async () => {
@@ -72,7 +82,16 @@ export default function PlatformProvidersPage() {
     onError: (e) => toast.error(`Could not set the default: ${(e as Error).message}`),
   });
 
-  const [tab, setTab] = useState<string>("ai");
+  // ?tab=publishing opens a tab directly, so set-up guides can link straight to a card.
+  const wanted = useSearchParams().get("tab");
+  const [picked, setPicked] = useState<string | null>(null);
+  const tab = picked ?? (wanted && (wanted === MESSAGING || providerCatalog.some((c) => c.id === wanted)) ? wanted : "ai");
+  function setTab(next: string) {
+    setPicked(next);
+    const url = new URL(window.location.href);
+    url.searchParams.set("tab", next);
+    window.history.replaceState(null, "", url);
+  }
 
   function rowFor(type: string, id: string) {
     return data?.find((p) => p.provider_type === type && p.provider_name === id);
