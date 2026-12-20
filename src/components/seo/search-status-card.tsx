@@ -1,23 +1,24 @@
 "use client";
 
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation } from "@tanstack/react-query";
 import { Search, Store } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { ToneBadge } from "@/components/ui-kit";
+import { GbpLocationPicker } from "@/components/integrations/gbp-location-picker";
 import { apiErrorMessage } from "@/lib/api/errors";
+import { integrationsApi } from "@/lib/api/integrations";
 import { seoApi, type ProfileStatus, type SearchInsights } from "@/lib/api/seo";
 
 const PROFILE_TONE = { connected: "success", not_connected: "neutral", waiting_google: "info", unavailable: "warning" } as const;
 const PROFILE_LABEL = { connected: "Connected", not_connected: "Not connected", waiting_google: "Waiting for Google access", unavailable: "Not read just now" } as const;
 
 /**
- * Search Console's connection with its Connect button, and the Business Profile line. The profile
- * is connected in ordering, which keeps the Google token; "Use in MarketFlow" only lets MarketFlow
- * read its reviews and numbers and post to it.
+ * Search Console's connection with its Connect button, and the Business Profile with its own
+ * Connect and location choice (owner 2026-12-20: MarketFlow holds the Business Profile connection
+ * for every tenant, ordering no longer does).
  */
-export function SearchStatusCard({ data }: { data: SearchInsights }) {
-  const qc = useQueryClient();
+export function SearchStatusCard({ data, canManage = true }: { data: SearchInsights; canManage?: boolean }) {
   const sc = data.search_console;
   const bp: ProfileStatus = data.business_profile;
   const connect = useMutation({
@@ -27,11 +28,15 @@ export function SearchStatusCard({ data }: { data: SearchInsights }) {
     },
     onError: (e) => toast.error(apiErrorMessage(e, "Could not start the connection. Try again.")),
   });
-  const link = useMutation({
-    mutationFn: (on: boolean) => (on ? seoApi.linkProfile().then(() => undefined) : seoApi.unlinkProfile()),
-    onSuccess: () => void qc.invalidateQueries({ queryKey: ["seo"] }),
-    onError: (e) => toast.error(apiErrorMessage(e, "Could not change this just now. Try again.")),
+  const connectProfile = useMutation({
+    mutationFn: () => integrationsApi.gbpAuthorizeURL(bp.connect_path || undefined),
+    onSuccess: (url) => {
+      window.location.href = url;
+    },
+    onError: (e) => toast.error(apiErrorMessage(e, "Could not start the connection. Try again.")),
   });
+  const canConnectProfile = canManage && bp.state !== "waiting_google" && bp.state !== "unavailable" &&
+    (bp.connection === "disconnected" || bp.connection === "reconnect" || !bp.connection) && bp.state !== "connected";
 
   return (
     <div className="grid gap-4 md:grid-cols-2">
@@ -59,17 +64,18 @@ export function SearchStatusCard({ data }: { data: SearchInsights }) {
           <ToneBadge tone={PROFILE_TONE[bp.state]}>{PROFILE_LABEL[bp.state]}</ToneBadge>
         </div>
         <p className="text-sm text-muted-foreground">{bp.message}</p>
-        {bp.state === "connected" && (
-          <div className="flex flex-wrap items-center gap-2">
-            <Button size="sm" variant={bp.linked ? "outline" : "default"} onClick={() => link.mutate(!bp.linked)} disabled={link.isPending}>
-              {bp.linked ? "Stop using in MarketFlow" : "Use in MarketFlow"}
+        {canConnectProfile && (
+          <div>
+            <Button size="sm" onClick={() => connectProfile.mutate()} disabled={connectProfile.isPending}>
+              {bp.connection === "reconnect" ? "Connect again" : "Connect Business Profile"}
             </Button>
-            {bp.review_url && (
-              <a className="text-sm text-primary underline" href={bp.review_url} target="_blank" rel="noreferrer">
-                Your review link
-              </a>
-            )}
           </div>
+        )}
+        {bp.connection === "needs_location" && <GbpLocationPicker canManage={canManage} />}
+        {bp.state === "connected" && bp.review_url && (
+          <a className="text-sm text-primary underline" href={bp.review_url} target="_blank" rel="noreferrer">
+            Your review link
+          </a>
         )}
       </section>
     </div>

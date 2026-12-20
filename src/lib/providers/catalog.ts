@@ -730,6 +730,38 @@ const publishingProviders: ProviderDef[] = [
     ],
   },
   {
+    // Owner 2026-12-20: MarketFlow holds the Business Profile connection (moved from ordering).
+    id: "oauth",
+    type: "google_business",
+    name: "Google Business Profile",
+    description:
+      "Google OAuth client for each business's Business Profile (business.manage only), from the Cloud project Google approved for the Business Profile APIs. Keep the client the existing connections were made with, so they keep working. The Pub/Sub values turn on new-review pushes; leave them empty and reviews are read every few hours instead.",
+    scope: "platform",
+    logoSlug: "googlemybusiness",
+    logoColor: "4285F4",
+    brandColor: "#4285F4",
+    docsUrl: "https://console.cloud.google.com/apis/credentials",
+    fields: [
+      { key: "client_id", label: "Client ID", type: "text", required: true, help: "OAuth 2.0 Client ID (…apps.googleusercontent.com)" },
+      { key: "client_secret", label: "Client secret", type: "password", secret: true, required: true },
+      {
+        key: "redirect_url",
+        label: "OAuth redirect URL",
+        type: "url",
+        required: true,
+        default: "https://marketflowapi.codevertexafrica.com/api/v1/integrations/google-business/callback",
+      },
+      { key: "pubsub_topic", label: "Pub/Sub topic", type: "text", help: "projects/<project>/topics/<topic>, where Google posts new reviews" },
+      {
+        key: "pubsub_audience",
+        label: "Push audience",
+        type: "url",
+        help: "The audience set on the push subscription: https://marketflowapi.codevertexafrica.com/api/v1/integrations/google-business/pubsub",
+      },
+      { key: "pubsub_service_account", label: "Push service account", type: "text", help: "The service account email the push subscription signs as" },
+    ],
+  },
+  {
     id: "oauth",
     type: "tiktok",
     name: "TikTok",
@@ -846,6 +878,17 @@ export const tenantIntegrations: {
     brandColor: "#458CF5",
     requiresPlatformConfig: "google_ads",
     authorizePath: "/api/v1/integrations/search-console/authorize",
+  },
+  {
+    // Owner 2026-12-20: MarketFlow holds the Business Profile connection for every tenant.
+    id: "google_business",
+    name: "Google Business Profile",
+    description: "Read and answer your Google reviews, keep your profile complete and post updates to Google Maps and Search.",
+    logoSlug: "googlemybusiness",
+    logoColor: "4285F4",
+    brandColor: "#4285F4",
+    requiresPlatformConfig: "google_business",
+    authorizePath: "/api/v1/integrations/google-business/authorize",
   },
   {
     id: "tiktok_ads",

@@ -11,7 +11,14 @@ import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ProviderLogo } from "@/components/providers/provider-logo";
 import { tenantIntegrations } from "@/lib/providers/catalog";
-import { connectErrorHelp, connectErrorText, connectProviders, googleAdsConnectedText } from "@/lib/integrations/connect-result";
+import {
+  connectErrorHelp,
+  connectErrorText,
+  connectProviders,
+  googleAdsConnectedText,
+  googleBusinessConnectedText,
+} from "@/lib/integrations/connect-result";
+import { GbpLocationSection } from "@/components/integrations/gbp-location-section";
 import { ConnectedAccounts } from "@/components/providers/connected-accounts";
 import { AlertTriangle, CheckCircle2, ExternalLink } from "lucide-react";
 import { useAdminLocked, useMyAccess } from "@/hooks/use-access";
@@ -138,6 +145,9 @@ export default function IntegrationsPage() {
           text={`TikTok comments connected${params.get("account") ? `: ${params.get("account")}` : ""}. New comments on your videos reach the inbox within 15 minutes.`}
         />
       )}
+      {googleBusinessConnectedText(params.get("google_business"), params.get("account")) && (
+        <Banner ok text={googleBusinessConnectedText(params.get("google_business"), params.get("account")) ?? ""} />
+      )}
       {/* Failure banners: the callback returns ?<provider>=error&reason=<code>. */}
       {connectProviders.map((p) => {
         const failed = params.get(p) === "error";
@@ -208,6 +218,12 @@ export default function IntegrationsPage() {
                     <p className="text-xs">Ask a MarketFlow admin to reconnect.</p>
                   )}
                 </div>
+              )}
+              {connected && it.id === "google_business" && (
+                <GbpLocationSection
+                  canManage={canConnect && !locked && !restricted}
+                  startOpen={params.get("google_business") === "choose_location"}
+                />
               )}
               {connected && existing?.accounts && existing.accounts.length > 0 && (
                 <ConnectedAccounts accounts={existing.accounts} canManage={canConnect && !locked && !restricted} />

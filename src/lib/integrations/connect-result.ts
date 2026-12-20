@@ -10,6 +10,7 @@ const providerNames: Record<string, string> = {
   tiktok_creator: "TikTok",
   tiktok_accounts: "TikTok comments",
   search_console: "Google Search Console",
+  google_business: "Google Business Profile",
 };
 
 const reasons: Record<string, (name: string) => string> = {
@@ -30,9 +31,13 @@ const reasons: Record<string, (name: string) => string> = {
       ? "MarketFlow needs the Google Ads permission ticked on Google's screen. Click Connect and leave every permission ticked."
       : n === "Google Search Console"
       ? "MarketFlow needs the Search Console permission ticked on Google's screen. Click Connect and leave it ticked."
+      : n === "Google Business Profile"
+      ? "MarketFlow needs the Business Profile permission ticked on Google's screen. Click Connect and leave it ticked."
       : `${n} needs both permissions on Google's screen: uploading videos, and managing the videos MarketFlow posts. Click Connect and leave both ticked.`,
   no_account: (n) =>
-    n === "Google Search Console"
+    n === "Google Business Profile"
+      ? "That Google account manages no Business Profile location. Sign in with the Google account that manages your business on Google Maps, or create your profile first, then connect again."
+      : n === "Google Search Console"
       ? "That Google account owns no verified site in Search Console. Add and verify your website in Search Console, or sign in with the Google account that did, then connect again."
       : n === "TikTok for Business"
       ? "That TikTok login has no TikTok ads account yet. Create one (it is free and takes a few minutes), then connect again with the same login."
@@ -46,7 +51,21 @@ const reasons: Record<string, (name: string) => string> = {
   no_channel: () =>
     "That Google account has no YouTube channel yet. Create the channel on YouTube, or pick the Google account or brand account that owns it, then connect again.",
   channel_read_failed: () => "YouTube did not say which channel you picked. Please connect again in a few minutes.",
+  gbp_not_approved: () =>
+    "Google has not opened Business Profile access to MarketFlow yet. Nothing to do on your side; connect again once we let you know.",
+  persist_failed: (n) => `${n} connected but MarketFlow could not save it. Please connect again; if it keeps failing, contact Codevertex support.`,
 };
+
+/** Text for a finished Business Profile connect; choose_location asks the business to pick one. */
+export function googleBusinessConnectedText(status: string | null, account: string | null): string | null {
+  if (status === "connected") {
+    return `Google Business Profile connected${account ? `: ${account}` : ""}. Reviews, the profile score and posts now show in MarketFlow, and your review link is set for your customers.`;
+  }
+  if (status === "choose_location") {
+    return "Google Business Profile connected. Your Google account manages more than one location: pick the one for this business below.";
+  }
+  return null;
+}
 
 /** Text for a failed connect, or null when the page did not come back with an error. */
 export function connectErrorText(provider: string, reason: string | null): string | null {
@@ -76,6 +95,7 @@ const helpLinks: Record<string, Record<string, { label: string; href: string }>>
   tiktok: { no_account: { label: "Create a TikTok ads account", href: "https://ads.tiktok.com/" } },
   youtube: { no_channel: { label: "Create a YouTube channel", href: "https://www.youtube.com/create_channel" } },
   search_console: { no_account: { label: "Open Search Console", href: "https://search.google.com/search-console" } },
+  google_business: { no_account: { label: "Create your Business Profile", href: "https://business.google.com/create" } },
 };
 
 /** A sign-up link to show next to a failed connect, or null. */

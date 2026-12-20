@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { connectErrorHelp, connectErrorText } from "./connect-result";
+import { connectErrorHelp, connectErrorText, googleBusinessConnectedText } from "./connect-result";
 
 describe("connectErrorText", () => {
   it("explains the reasons a Meta connect returns with", () => {
@@ -17,6 +17,15 @@ describe("connectErrorText", () => {
     expect(connectErrorText("google_ads", "account_read_failed")).toMatch(/^Google Ads did not list/);
     expect(connectErrorText("youtube", "no_channel")).toMatch(/no YouTube channel/);
     expect(connectErrorText("youtube", "token_exchange_failed")).toMatch(/YouTube could not be connected/);
+  });
+  it("explains the Business Profile connect results", () => {
+    expect(connectErrorText("google_business", "no_account")).toMatch(/manages no Business Profile location/);
+    expect(connectErrorText("google_business", "missing_scope")).toMatch(/Business Profile permission/);
+    expect(connectErrorText("google_business", "gbp_not_approved")).toMatch(/Nothing to do on your side/);
+    expect(connectErrorHelp("google_business", "no_account")?.href).toBe("https://business.google.com/create");
+    expect(googleBusinessConnectedText("connected", "The Nook")).toMatch(/connected: The Nook\./);
+    expect(googleBusinessConnectedText("choose_location", null)).toMatch(/pick the one/);
+    expect(googleBusinessConnectedText(null, null)).toBeNull();
   });
   it("returns null when there is no error", () => {
     expect(connectErrorText("meta", null)).toBeNull();

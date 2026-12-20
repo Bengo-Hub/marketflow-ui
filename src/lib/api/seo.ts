@@ -2,7 +2,7 @@ import { apiClient } from "./client";
 
 /**
  * Growth plan Phase 6 (marketflow-api seo module): search terms from Search Console, the Google
- * Business Profile read through ordering (which keeps the token), and Google reviews with Vera's
+ * Business Profile through MarketFlow's own connection (since 2026-12-20), and Google reviews with Vera's
  * reply drafts. Each route answers 403 feature_not_available when the plan lacks it.
  */
 export interface SearchTerm {
@@ -29,6 +29,11 @@ export interface ProfileStatus {
   message: string;
   location_name?: string;
   review_url?: string;
+  /** The MarketFlow connection: disconnected, needs_location, connected or reconnect. */
+  connection?: "disconnected" | "needs_location" | "connected" | "reconnect" | "";
+  /** Where Connect starts (GET returns Google's consent URL). */
+  connect_path?: string;
+  /** A location is connected. */
   linked: boolean;
   account_id?: string;
 }

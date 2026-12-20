@@ -28,8 +28,26 @@ export type Integration = {
   accounts?: ConnectedAccount[];
 };
 
+/** One Business Profile location the connected Google account manages. */
+export type GbpLocation = {
+  location: string; // accounts/{a}/locations/{l}
+  title: string;
+  address?: string;
+  place_id?: string;
+  current: boolean;
+};
+
+export const GBP_AUTHORIZE_PATH = "/api/v1/integrations/google-business/authorize";
+
 export const integrationsApi = {
   list: async () => (await apiClient.get<{ integrations: Integration[] }>("/api/v1/integrations")).data,
+  /** Starts the Business Profile connect; credentialed so the browser keeps the OAuth nonce cookie. */
+  gbpAuthorizeURL: async (path: string = GBP_AUTHORIZE_PATH) =>
+    (await apiClient.get<{ url: string }>(path, { withCredentials: true })).data.url,
+  gbpLocations: async () => (await apiClient.get<{ locations: GbpLocation[] }>("/api/v1/integrations/google-business/locations")).data.locations,
+  gbpChooseLocation: async (location: string) => {
+    await apiClient.put("/api/v1/integrations/google-business/location", { location });
+  },
 };
 
 export function needsReconnect(a: ConnectedAccount): boolean {

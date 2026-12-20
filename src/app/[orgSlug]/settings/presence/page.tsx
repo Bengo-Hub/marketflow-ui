@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { Switch } from "@/components/ui/switch";
 import { ErrorState, GlassPanel, PageHeader } from "@/components/ui-kit";
 import { BiosCard } from "@/components/presence/bios-card";
+import { GbpConnectPanel } from "@/components/integrations/gbp-connect-panel";
 import { GoogleCard } from "@/components/presence/google-card";
 import { PlacesCard } from "@/components/presence/places-card";
 import { PresenceProfileCard } from "@/components/presence/profile-card";
@@ -40,6 +41,7 @@ export default function PresencePage() {
       <PresenceProfileCard p={v.profile} accountUrl={`${ACCOUNTS_URL}/dashboard/my-tenant`} />
       <BiosCard bios={v.profile.bios} canManage={v.can_manage} />
       <PlacesCard places={v.places} canManage={v.can_manage} />
+      <GbpConnectPanel canManage={v.can_manage} />
       <GoogleCard />
 
       <GlassPanel
