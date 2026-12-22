@@ -112,6 +112,16 @@ export interface OSSettings {
   contact_enrichment?: boolean;
   /** Also read the public home page of a contact's company account (off unless switched on). */
   contact_enrichment_web?: boolean;
+  /** How Vera talks to visitors (svcconfig vera.voice): the platform's voice until the business picks its own. */
+  vera_voice?: VeraVoice;
+  /** The platform's voice, read only. */
+  vera_voice_platform?: VeraVoice;
+}
+
+/** Vera's chat voice: light humour or none, and whether she mixes English and Swahili as the visitor does. */
+export interface VeraVoice {
+  humour: "light" | "off";
+  mirror_language: boolean;
 }
 
 export interface ComplaintTheme {

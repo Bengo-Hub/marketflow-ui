@@ -1281,6 +1281,12 @@
       whatsapp_consent: data.whatsapp_consent === 'yes',
     };
     if (opts && opts.interest) payload.interest = opts.interest;
+    // What the visitor typed before the form, and the chat itself: marketflow-api reads both, so
+    // an applicant is never saved as a lead, and links a real lead to its chat.
+    var said = visitorTurns.join('\n');
+    if (said.length > VISITOR_TEXT_MAX) said = said.slice(said.length - VISITOR_TEXT_MAX);
+    if (said) payload.message = said;
+    if (sessionID) payload.session_id = sessionID;
     var from = visitAttribution();
     Object.keys(from).forEach(function (k) { payload[k] = from[k]; });
     postForm('/leads', payload).then(function (res) {
@@ -1458,6 +1464,15 @@
   // cannot reach it. They are a customer, never a lead: they get help, not a lead form (owner,
   // 7 December 2026: a registry owner asking for help was saved as a new lead).
   var lastVisitorText = '';
+  // The visitor's last turns go with a lead form, so marketflow-api can tell an applicant from a
+  // buyer even when the form says nothing (22 Dec 2026: an attachment seeker became a course lead).
+  var visitorTurns = [];
+  var VISITOR_TURNS = 3;
+  var VISITOR_TEXT_MAX = 1000;
+  // Someone asking for an attachment, an internship or a job never gets a form (owner, 22 Dec
+  // 2026): Vera says whether an intake is open and where to apply. The server's "applicant" intent
+  // decides; this catches the plain asks when no intent came back. "The attachment" stays a file.
+  var APPLICANT = /\b(industrial|student|school|college|ict|it|computer science|engineering) attachments?\b|\b(apply|applying|application|looking|seeking|searching|request(ing)?|need|want|get|offer|take)( for| an| a| any| my){0,3} attachments?\b|\battachments? (for|of) (\w+ )?(\d+|one|two|three|four|five|six|a few) (months?|weeks?)\b|\b(internships?|attachee)\b|\b(nataka|natafuta|naomba|nafasi ya) attachment/i;
   var ACCOUNT_HELP = /\b(can'?t|cannot|can not|unable to|not able to|couldn'?t|failing to|fail to)\s+(access|log ?in|sign ?in|open|see|find|reach|get into|edit|manage)\b|\b(problem|issue|trouble|stuck) (with|on|in) my (registry|account|order|reservation|gift ?list|wishlist|booking|subscription)\b|\bforgot (my )?(password|pin)\b|\blocked out\b|\b(log ?in|sign ?in) (problem|issue|error)\b/i;
 
   function maybeShowForm(text, meta) {
@@ -1466,6 +1481,7 @@
     // had only asked a question.
     var t = (lastVisitorText || '').toLowerCase();
     var intent = (meta && meta.intent) || '';
+    if (intent === 'applicant' || (!intent && APPLICANT.test(t))) return; // an applicant gets no form
     if (!intent && ACCOUNT_HELP.test(t)) intent = 'support_request';
     var serverForm = (meta && meta.form) || null;
     if (shadow.querySelector('.vera-form')) return; // only one form at a time
@@ -1624,9 +1640,10 @@
     }
 
     // Codevertex: course enrollment interest. A lead for the Digitika team, who confirm the
-    // cohort and payment; the enrollment itself is made on the website.
+    // cohort and payment; the enrollment itself is made on the website. "apply for" and
+    // "register" are not enrolling: "To apply for an attachment" opened this form (22 Dec 2026).
     if ((businessType === 'codevertex' || businessType === '') &&
-        (intent === 'course_inquiry' || t.includes('enroll') || t.includes('register') || t.includes('apply for') || t.includes('sign up for'))) {
+        (intent === 'course_inquiry' || t.includes('enroll') || t.includes('enrol ') || t.includes('sign up for'))) {
       buildForm({
         title: 'Course Enrollment',
         submitLabel: 'Submit Enrollment →',
@@ -2142,6 +2159,8 @@
     q = (q || '').trim();
     if (!q || sending) return;
     lastVisitorText = q;
+    visitorTurns.push(q);
+    if (visitorTurns.length > VISITOR_TURNS) visitorTurns.shift();
 
     // Client-side guards (message length + rate limit + injection)
     if (q.length > MAX_MSG_LENGTH) {

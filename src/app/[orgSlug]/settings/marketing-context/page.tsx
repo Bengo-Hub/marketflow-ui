@@ -5,7 +5,7 @@ import { useParams } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Check, Compass, Database, MessageSquareText, Plus, Trash2 } from "lucide-react";
-import { apiError, marketingOsApi, type BrandContext, type BrandSuggestion, type ReferenceAd, type ReferencePlatform } from "@/lib/api/marketing-os";
+import { apiError, marketingOsApi, type BrandContext, type BrandSuggestion, type ReferenceAd, type ReferencePlatform, type VeraVoice } from "@/lib/api/marketing-os";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -385,6 +385,17 @@ export default function MarketingContextPage() {
     },
     onError: (e) => toast.error(apiError(e, "Could not change the chat summaries")),
   });
+  // Vera's voice: the platform's until the business picks its own; picking the platform's again
+  // drops the business's own row (marketflow-api saveVoice).
+  const voice: VeraVoice = settingsQ.data?.vera_voice ?? settingsQ.data?.vera_voice_platform ?? { humour: "light", mirror_language: true };
+  const saveVoice = useMutation({
+    mutationFn: (v: VeraVoice) => marketingOsApi.saveSettings({ vera_voice: v }),
+    onSuccess: (saved) => {
+      qc.setQueryData(["os-settings", orgSlug], saved);
+      toast.success("Vera's voice saved");
+    },
+    onError: (e) => toast.error(apiError(e, "Could not change Vera's voice")),
+  });
 
   if (ctxQ.isLoading) {
     return (
@@ -433,6 +444,32 @@ export default function MarketingContextPage() {
             onCheckedChange={(v: boolean) => summaries.mutate(v)}
             aria-label="Vera chat summaries by email"
           />
+        </div>
+      </GlassPanel>
+      <GlassPanel>
+        <p className="text-sm font-medium">Vera&apos;s voice</p>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Vera follows each visitor&apos;s tone and never repeats her own lines. Choose whether she jokes back when a visitor is relaxed, and whether she mixes English and Swahili when they do.
+        </p>
+        <div className="mt-4 space-y-3">
+          <div className="flex items-center justify-between gap-6">
+            <p className="text-sm">Light humour</p>
+            <Switch
+              checked={voice.humour === "light"}
+              disabled={settingsQ.isLoading || saveVoice.isPending}
+              onCheckedChange={(v: boolean) => saveVoice.mutate({ ...voice, humour: v ? "light" : "off" })}
+              aria-label="Light humour"
+            />
+          </div>
+          <div className="flex items-center justify-between gap-6">
+            <p className="text-sm">Reply in the visitor&apos;s mix of English and Swahili</p>
+            <Switch
+              checked={voice.mirror_language}
+              disabled={settingsQ.isLoading || saveVoice.isPending}
+              onCheckedChange={(v: boolean) => saveVoice.mutate({ ...voice, mirror_language: v })}
+              aria-label="Reply in the visitor's mix of English and Swahili"
+            />
+          </div>
         </div>
       </GlassPanel>
       <ContactProfilesPanel settings={settingsQ.data} loading={settingsQ.isLoading} orgSlug={orgSlug} />

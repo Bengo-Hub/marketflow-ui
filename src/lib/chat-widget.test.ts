@@ -229,6 +229,64 @@ describe("chat widget forms", () => {
     expect(form!.textContent).not.toContain("Send a Message");
   });
 
+  // 22 Dec 2026: "To apply for an attachment" opened the course form and the applicant became a lead.
+  it("opens no form for someone asking for an attachment", async () => {
+    const shadow = loadWidget({ tenant: "codevertex", "business-type": "codevertex" });
+    await askAs(shadow, "To apply for an attachment", "Applications are closed right now.");
+    expect(shadow.querySelector(".vera-form")).toBeNull();
+  });
+
+  it("opens no form when the server says the visitor is an applicant", async () => {
+    const shadow = loadWidget({ tenant: "codevertex", "business-type": "codevertex" });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({
+        ok: true,
+        status: 200,
+        headers: new Headers({ "Content-Type": "application/json" }),
+        body: null,
+        json: async () => ({ result: { response: "Got it, January works.", intent: "applicant" } }),
+      })),
+    );
+    const input = shadow.getElementById("vera-input") as HTMLInputElement;
+    input.value = "I want to enroll from January";
+    shadow.getElementById("vera-form")!.dispatchEvent(new Event("submit", { cancelable: true }));
+    await vi.waitFor(() => expect(shadow.querySelector(".msg.bot")).not.toBeNull());
+    expect(shadow.querySelector(".vera-form")).toBeNull();
+  });
+
+  it("sends the visitor's words and the chat with an enrollment lead", async () => {
+    const shadow = loadWidget({ tenant: "codevertex", "business-type": "codevertex" });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({
+        ok: true,
+        status: 200,
+        headers: new Headers({ "Content-Type": "application/json" }),
+        body: null,
+        json: async () => ({ session_id: "5b0c1f4e-7d1e-4c55-9a51-3f3f0d0b7a10", result: { response: "Sure, the CCNA class runs part time." } }),
+      })),
+    );
+    const input = shadow.getElementById("vera-input") as HTMLInputElement;
+    input.value = "Hi, we can enroll but for part time";
+    shadow.getElementById("vera-form")!.dispatchEvent(new Event("submit", { cancelable: true }));
+    await vi.waitFor(() => expect(shadow.querySelector(".vera-form")).not.toBeNull());
+
+    const form = shadow.querySelector(".vera-form")!;
+    (form.querySelector("#vf-name") as HTMLInputElement).value = "David Otieno";
+    (form.querySelector("#vf-email") as HTMLInputElement).value = "david@example.com";
+    (form.querySelector("#vf-phone") as HTMLInputElement).value = "0712 345 678";
+    const posted = vi.fn<(url: string, init?: RequestInit) => Promise<unknown>>(async () => ({ ok: true, status: 201, json: async () => ({ id: "lead-1" }) }));
+    vi.stubGlobal("fetch", posted);
+    (form.querySelector(".vf-submit") as HTMLButtonElement).click();
+    await vi.waitFor(() => expect(posted).toHaveBeenCalled());
+    const [url, init] = posted.mock.calls[0];
+    expect(url).toContain("/api/v1/public/leads");
+    const body = JSON.parse(String(init?.body));
+    expect(body.message).toBe("Hi, we can enroll but for part time");
+    expect(body.session_id).toBe("5b0c1f4e-7d1e-4c55-9a51-3f3f0d0b7a10");
+  });
+
   it("still offers the message form when the visitor asks to talk to someone", async () => {
     const shadow = loadWidget({ tenant: "acme-shop" });
     await askAs(shadow, "Can I talk to someone about prices?", "Sure.");
