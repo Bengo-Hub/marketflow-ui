@@ -16,6 +16,7 @@ import { useMoveTestimonial, useRemoveTestimonial, useReviewTestimonial, useSave
 import { testimonialsApi, type Testimonial } from "@/lib/api/testimonials";
 import { UploadedVideoPicker } from "@/components/studio/uploaded-video-picker";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { FeatureLock, useFeature } from "@bengo-hub/shared-ui-lib/subscription";
 import { apiErrorMessage } from "@/lib/api/errors";
 import { testimonialLinkUrl } from "@/lib/urls";
 import { cn } from "@/lib/utils";
@@ -147,6 +148,9 @@ export default function TestimonialsSettingsPage() {
   const pending = all.filter((t) => t.status === "pending");
   const rows = view === "pending" ? pending : all;
   const shown = all.filter((t) => t.is_published).length;
+  // Adding and publishing testimonials is a Lite feature; existing ones stay editable.
+  const canAdd = useFeature("testimonials");
+  const addBtn = <Button onClick={() => setEditing({})}><Plus /> Add testimonial</Button>;
   const nextOrder = (all.reduce((m, t) => Math.max(m, t.display_order), 0) || 0) + 10;
 
   return (
@@ -155,7 +159,7 @@ export default function TestimonialsSettingsPage() {
         icon={<MessageSquareQuote />}
         title="Testimonials"
         description={all.length ? `${shown} of ${all.length} shown on your public page, in this order.` : "Customer stories shown on your public page."}
-        actions={<Button onClick={() => setEditing({})}><Plus /> Add testimonial</Button>}
+        actions={canAdd ? addBtn : <FeatureLock feature="testimonials" mode="block">{addBtn}</FeatureLock>}
       />
       {orgSlug && <ShareLink slug={orgSlug} />}
       {all.length > 0 && (
@@ -168,7 +172,7 @@ export default function TestimonialsSettingsPage() {
       {list.isLoading && <div className="space-y-3">{[0, 1].map((i) => <div key={i} className="glass h-32 animate-pulse rounded-[1.25rem]" />)}</div>}
       {!list.isLoading && !list.isError && rows.length === 0 && (
         <div className="glass rounded-[1.25rem]">
-          <EmptyState icon={<MessageSquareQuote />} title="No testimonials yet" description="A few words from a happy customer help visitors trust you. Ask for permission before you add one." action={<Button onClick={() => setEditing({})}><Plus /> Add the first one</Button>} />
+          <EmptyState icon={<MessageSquareQuote />} title="No testimonials yet" description="A few words from a happy customer help visitors trust you. Ask for permission before you add one." action={canAdd ? <Button onClick={() => setEditing({})}><Plus /> Add the first one</Button> : <FeatureLock feature="testimonials" mode="block">{addBtn}</FeatureLock>} />
         </div>
       )}
 

@@ -80,7 +80,7 @@ export const navGroups: NavGroup[] = [
     items: [
       { label: "All settings", icon: Settings, href: "/settings" },
       { label: "Public profile", icon: UserCircle, href: "/settings/profile" },
-      { label: "Testimonials", icon: Quote, href: "/settings/testimonials" },
+      { label: "Testimonials", icon: Quote, href: "/settings/testimonials", feature: "testimonials" },
       { label: "Brand context", icon: Palette, href: "/settings/marketing-context" },
       { label: "Team members", icon: UsersRound, href: "/settings/team" },
       { label: "Integrations", icon: PlugZap, href: "/settings/integrations" },
