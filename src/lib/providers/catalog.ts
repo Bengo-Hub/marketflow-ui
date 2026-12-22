@@ -765,6 +765,7 @@ const publishingProviders: ProviderDef[] = [
       onOff("tiktok_enabled", "TikTok"),
       onOff("youtube_enabled", "YouTube"),
       onOff("x_enabled", "X"),
+      onOff("google_business_enabled", "Google Business Profile"),
     ],
   },
   {

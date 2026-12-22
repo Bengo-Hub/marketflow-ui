@@ -67,3 +67,13 @@ describe("Google OAuth clients", () => {
     }
   });
 });
+
+describe("publishing switches", () => {
+  it("has a switch for every platform marketflow-api posts to", () => {
+    const sw = providerCatalog.flatMap((c) => c.providers).find((p) => p.type === "publishing" && p.id === "switches");
+    const keys = (sw?.fields ?? []).map((f) => f.key);
+    for (const platform of ["facebook", "instagram", "tiktok", "youtube", "google_business"]) {
+      expect(keys, platform).toContain(`${platform}_enabled`);
+    }
+  });
+});
