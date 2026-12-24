@@ -12,6 +12,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { Field, GlassPanel, ToneBadge } from "@/components/ui-kit";
 import { DiscardDialog } from "@/components/studio/discard-dialog";
 import { ChangeSceneDialog } from "@/components/studio/change-scene-dialog";
+import { VideoBudget } from "@/components/studio/video-budget";
+import { storedBudget } from "@/lib/studio/video-budget";
 import { RenderSteps, renderSteps } from "@/components/studio/render-steps";
 import { FacePicker } from "@/components/studio/face-picker";
 import { MusicMoodPicker } from "@/components/studio/music-mood-picker";
@@ -559,6 +561,7 @@ function ScriptReview({ briefId, version }: { briefId: string; version: Creative
                   credits than that, they are shown as they are, for {q.plain_credits} credits.
                 </p>
               )}
+              <VideoBudget briefId={briefId} versionId={version.id} quote={q} budgetUSD={storedBudget(version.metadata)} showUSD={showUSD} />
               {!q.enough && (
                 <BuyCreditsBadge
                   message={

@@ -77,6 +77,9 @@ export const useResetSettings = (briefId: string) =>
   );
 export const useApprovePlan = (briefId: string) =>
   useAction(briefId, videoAdsApi.approvePlan, "Generation plan approved", "Could not approve the plan");
+/** A new budget is a new plan: the quote is read again and the plan is approved again. */
+export const useVideoBudget = (briefId: string) =>
+  useAction(briefId, videoAdsApi.setBudget, "Budget changed. Check the new plan, then approve it.", "Could not change this video's budget");
 export const useRenderVideoAd = (briefId: string) =>
   useAction(briefId, videoAdsApi.render, "Video started. A presenter ad takes about 5 to 10 minutes.", "Could not start the video");
 export const useRetryVideoAd = (briefId: string) =>

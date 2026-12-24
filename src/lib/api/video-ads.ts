@@ -269,6 +269,12 @@ export interface VideoAdQuote {
   plan_approved?: boolean;
   /** The price with the photos and clips shown as they are, sent when the plan makes scenes from them. */
   plain_credits?: number;
+  /**
+   * Sent when the plan had to show scenes as pictures for this video's cost limit: the budget in USD
+   * that keeps every scene as planned (up to the platform's maximum), and what the ad then costs.
+   */
+  raise_budget_usd?: number;
+  full_quality_credits?: number;
 }
 
 /** Where a scene's first frame comes from, in the owner's words. */
@@ -396,6 +402,9 @@ export const videoAdsApi = {
   /** The end card's contacts as caption lines (marketflow-api creative.ContactLines). */
   captionContacts: (id: string) => apiClient.get<{ lines: string[] }>(`${base}/versions/${id}/caption-contacts`).then((r) => r.data.lines),
   quote: (id: string) => apiClient.get<VideoAdQuote>(`${base}/versions/${id}/quote`).then((r) => r.data),
+  /** One video's own budget in USD before its render (0 goes back to the standard limit). */
+  setBudget: ({ id, budgetUSD }: { id: string; budgetUSD: number }) =>
+    apiClient.post(`${base}/versions/${id}/budget`, { budget_usd: budgetUSD }).then(() => undefined),
   render: (id: string) => apiClient.post<CreativeVersion>(`${base}/versions/${id}/render`).then((r) => r.data),
   /** A failed video ad runs again from the step that failed (script or render), on the same version. */
   retry: (id: string) => apiClient.post<CreativeVersion>(`${base}/versions/${id}/retry`).then((r) => r.data),

@@ -1071,7 +1071,16 @@ const mediaProviders: ProviderDef[] = [
         default: "2",
         min: 0.1,
         max: 50,
-        help: "No video ad or poster is made above this provider cost, premium included. Quotes show it next to the plan.",
+        help: "No poster is made above this provider cost, and the premium budget stays under it. A video ad keeps full quality up to the maximum below and is charged its real cost in credits.",
+      },
+      {
+        key: "max_raised_budget_usd",
+        label: "Most one video may cost (USD)",
+        type: "number",
+        default: "25",
+        min: 1,
+        max: 100,
+        help: "The hard limit on any video ad, and the most a business owner can raise one video's budget to when a story episode's cap would show scenes as plain photos. The owner sees the extra credits and confirms first.",
       },
       onOff("premium_for_exempt", "Premium routes for the platform owner", "true"),
       {

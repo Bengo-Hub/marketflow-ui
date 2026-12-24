@@ -106,6 +106,11 @@ describe("settings cards", () => {
     const ceiling = findProvider("media", "routing")!.fields.find((f) => f.key === "max_video_budget_usd")!;
     expect(ceiling.type).toBe("number");
     expect(ceiling.default).toBe("2");
+    // The most an owner may raise one video to is the platform's to set (owner, 2026-12-24); it
+    // stays within marketflow-api's USD 100 bound.
+    const most = findProvider("media", "routing")!.fields.find((f) => f.key === "max_raised_budget_usd")!;
+    expect(most.default).toBe("25");
+    expect(most.max).toBe(100);
     const sw = findProvider("publishing", "switches")!.fields.map((f) => f.key);
     expect(sw).toContain("facebook_enabled");
     expect(findProvider("media", "review")!.fields.map((f) => f.key)).toContain("max_retries");
