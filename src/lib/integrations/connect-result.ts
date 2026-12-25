@@ -40,7 +40,7 @@ const reasons: Record<string, (name: string) => string> = {
       : n === "Google Search Console"
       ? "That Google account owns no verified site in Search Console. Add and verify your website in Search Console, or sign in with the Google account that did, then connect again."
       : n === "TikTok for Business"
-      ? "That TikTok login has no TikTok ads account yet. Create one (it is free and takes a few minutes), then connect again with the same login."
+      ? "TikTok shared no ads account with MarketFlow. If that TikTok for Business login has no ads account yet, create one (it is free and takes a few minutes). If it has one, connect again and tick the ads account on TikTok's page; an ads account in a Business Center shows there only when this login is an admin or operator of it."
       : "That Google account cannot reach a Google Ads account that runs ads. Create a Google Ads account on this Google account (it is free to open), or sign in with the Google account that already has one, then connect again.",
   account_not_enabled: () =>
     "Google Ads found your account but it is not set up yet. Finish the setup in Google Ads (confirm billing and submit your first campaign), wait a few minutes, then connect again. A cancelled account shows the same message.",

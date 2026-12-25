@@ -24,6 +24,7 @@ import { AlertTriangle, CheckCircle2, ExternalLink } from "lucide-react";
 import { useAdminLocked, useMyAccess } from "@/hooks/use-access";
 import { canConnectIntegration, isRestricted } from "@/lib/access/role-access";
 import { integrationsApi, needsReconnect } from "@/lib/api/integrations";
+import { joinNames, TIKTOK_ALL_AUTHORIZE_PATH, tiktokStepsLeft } from "@/lib/integrations/tiktok-connect-all";
 
 export default function IntegrationsPage() {
   const qc = useQueryClient();
@@ -79,9 +80,30 @@ export default function IntegrationsPage() {
     },
   });
 
+  // One click for every TikTok product: each TikTok consent page leads straight to the next.
+  const connectAllTikTok = useMutation({
+    mutationFn: async () =>
+      (await apiClient.get<{ url: string }>(TIKTOK_ALL_AUTHORIZE_PATH, { withCredentials: true })).data,
+    onSuccess: (r) => {
+      if (r.url) {
+        window.location.href = r.url;
+        return;
+      }
+      toast.success("Everything on TikTok is already connected.");
+      void qc.invalidateQueries({ queryKey: ["integrations"] });
+    },
+    onError: (e) => toast.error(apiErrorMessage(e, "Could not start connecting TikTok. Try again.")),
+  });
+
   function rowFor(providerType: string) {
     return data?.integrations.find((i) => i.provider === providerType);
   }
+
+  const visible = tenantIntegrations.filter((it) => availableTypes.has(it.requiresPlatformConfig));
+  const tiktokLeft =
+    !isLoading && canConnectIntegration(access, TIKTOK_ALL_AUTHORIZE_PATH)
+      ? tiktokStepsLeft(visible, (id) => !!rowFor(id)?.connected)
+      : [];
 
   return (
     <div className="space-y-6">
@@ -155,8 +177,27 @@ export default function IntegrationsPage() {
         return text ? <Banner key={p} text={text} help={connectErrorHelp(p, params.get("reason"))} /> : null;
       })}
 
+      {tiktokLeft.length > 0 && (
+        <div className="flex flex-col gap-3 rounded-xl border bg-card p-4 sm:flex-row sm:items-center">
+          <ProviderLogo slug="tiktok" color="000000" brandColor="#000000" name="TikTok" size={36} />
+          <p className="flex-1 text-sm">
+            Connect {joinNames(tiktokLeft.map((s) => s.name))} in one go. Sign in to TikTok once; each
+            TikTok page brings you to the next, then back here.
+          </p>
+          <Button
+            size="sm"
+            onClick={() => connectAllTikTok.mutate()}
+            disabled={connectAllTikTok.isPending}
+            className="bg-black text-white hover:opacity-90"
+          >
+            Connect all of TikTok
+            <ExternalLink className="ml-1.5 h-3.5 w-3.5" />
+          </Button>
+        </div>
+      )}
+
       <div className="grid gap-4 md:grid-cols-2">
-        {tenantIntegrations.filter((it) => availableTypes.has(it.requiresPlatformConfig)).map((it) => {
+        {visible.map((it) => {
           const existing = rowFor(it.id);
           const connected = !!existing?.connected;
           const canConnect = canConnectIntegration(access, it.authorizePath);

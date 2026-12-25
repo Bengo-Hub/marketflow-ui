@@ -34,7 +34,8 @@ describe("connectErrorText", () => {
   it("links laypeople to create the missing account", () => {
     expect(connectErrorHelp("google_ads", "no_account")?.href).toBe("https://ads.google.com/home/");
     expect(connectErrorHelp("tiktok", "no_account")?.href).toBe("https://ads.tiktok.com/");
-    expect(connectErrorText("tiktok", "no_account")).toContain("no TikTok ads account");
+    expect(connectErrorText("tiktok", "no_account")).toContain("shared no ads account");
+    expect(connectErrorText("tiktok", "no_account")).toContain("Business Center");
     expect(connectErrorHelp("meta", "no_pages")).toBeNull();
     expect(connectErrorHelp("google_ads", null)).toBeNull();
   });
