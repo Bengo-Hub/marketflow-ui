@@ -5,7 +5,7 @@ import { useParams } from "next/navigation";
 import { toast } from "sonner";
 import { isBrandImagesRequired } from "@/lib/api/brand-images";
 import { apiErrorMessage } from "@/lib/api/errors";
-import { videoAdsApi, type EndCard, type VideoAdInput, type VideoScript } from "@/lib/api/video-ads";
+import { videoAdsApi, type EndCard, type SoundChoice, type VideoAdInput, type VideoScript } from "@/lib/api/video-ads";
 
 /** The voices and deliveries a video ad can use; they change rarely. */
 export function useVoices() {
@@ -60,6 +60,9 @@ export const useSaveScript = (briefId: string) =>
     "Script saved",
     "Could not save the script",
   );
+/** The Sound panel's switches, saved on their own: the script and an approved plan stay as they are. */
+export const useSaveSound = (briefId: string) =>
+  useAction(briefId, ({ id, sound }: { id: string; sound: SoundChoice }) => videoAdsApi.saveScript(id, { sound }), "Sound saved", "Could not save the sound");
 export const useMakeStoryboard = (briefId: string) =>
   useAction(briefId, videoAdsApi.storyboard, "Making the storyboard. It takes about a minute.", "Could not start the storyboard");
 export const useApproveStoryboard = (briefId: string) =>

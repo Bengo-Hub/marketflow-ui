@@ -65,6 +65,28 @@ export const AUDIO_MODES: { value: AudioMode; label: string; hint: string }[] = 
 /** Transition sounds: the whoosh under each cut, the chime as the end card comes in and the opening sting. */
 export type TransitionSound = "auto" | "off";
 
+/**
+ * The Sound panel's switches on a script waiting for review (2026-12-24): transition sounds, and
+ * foley, the sound made from what each moving scene shows. A field left out keeps its value; a
+ * change keeps an approved generation plan.
+ */
+export interface SoundChoice {
+  transition_sounds?: TransitionSound;
+  foley?: TransitionSound;
+}
+
+/** The shared transition sounds the Sound panel plays; one the library has not made yet is missing. */
+export interface SoundSamples {
+  transition?: string;
+  reveal?: string;
+  intro?: string;
+}
+
+/** A version's sound switches as stored in its metadata ("off", or missing for auto). */
+export function soundChoices(meta: Record<string, unknown> | undefined): { transitionSounds: TransitionSound; foley: TransitionSound } {
+  return { transitionSounds: meta?.sound === "off" ? "off" : "auto", foley: meta?.foley === "off" ? "off" : "auto" };
+}
+
 /** The moods the generated music can take; empty is the writer's own mood for the script. */
 export const MUSIC_MOODS = ["upbeat", "calm", "warm", "dramatic", "playful", "inspiring"] as const;
 export type MusicMood = (typeof MUSIC_MOODS)[number];
@@ -261,6 +283,8 @@ export interface VideoAdQuote {
     enhance_dropped?: boolean;
     /** Scenes kept as photos so the rest fit the per-video limit. */
     plain_scenes?: string[];
+    /** The moving scenes' foley still to make, in USD. */
+    foley_usd?: number;
   };
   /** The per-video provider-cost ceiling in force (platform setting), in USD. */
   max_video_usd?: number;
@@ -275,6 +299,8 @@ export interface VideoAdQuote {
    */
   raise_budget_usd?: number;
   full_quality_credits?: number;
+  /** The part of the price that pays for the moving scenes' foley, charged after the render for what is made. */
+  foley_credits?: number;
 }
 
 /** Where a scene's first frame comes from, in the owner's words. */
@@ -381,7 +407,7 @@ export function videoParts(v: CreativeVersion) {
 export const videoAdsApi = {
   create: (briefId: string, data: VideoAdInput) =>
     apiClient.post<CreativeVersion>(`${base}/briefs/${briefId}/video-ads`, data).then((r) => r.data),
-  saveScript: (id: string, data: { script?: VideoScript; end_card?: EndCard }) =>
+  saveScript: (id: string, data: { script?: VideoScript; end_card?: EndCard; sound?: SoundChoice }) =>
     apiClient.put<CreativeVersion>(`${base}/versions/${id}/script`, data).then((r) => r.data),
   storyboard: (id: string) => apiClient.post<CreativeVersion>(`${base}/versions/${id}/storyboard`).then((r) => r.data),
   /** A new storyboard with a newly drawn presenter (optionally from a new description). */
@@ -428,7 +454,7 @@ export const videoAdsApi = {
       .post<SceneChangeResult>(`${base}/versions/${id}/scenes/${encodeURIComponent(sceneId)}/change`, body, { timeout: SCENE_CHANGE_TIMEOUT_MS })
       .then((r) => r.data),
   voices: () =>
-    aiClient.get<{ voices: Voice[]; deliveries: DeliveryOption[] }>("/api/v1/os/creative/voices").then((r) => r.data),
+    aiClient.get<{ voices: Voice[]; deliveries: DeliveryOption[]; sound_samples?: SoundSamples }>("/api/v1/os/creative/voices").then((r) => r.data),
   /** The size a new video ad gets when the owner leaves it alone (the business's, else the platform's). */
   videoDefaults: (objective?: string) =>
     apiClient

@@ -33,6 +33,8 @@ type Meta = Pick<
   business_city?: string;
   /** The business's own privacy policy, shown on its Meta lead forms. */
   privacy_url?: string;
+  /** Private: how the business name is said aloud, so its ad voice-overs say it right. */
+  brand_say?: string;
 };
 
 const SOCIALS: Array<{ key: keyof Socials; label: string }> = [
@@ -79,6 +81,7 @@ function initialMeta(data: TenantProfile): Meta {
     business_address: m.business_address as string | undefined,
     business_city: m.business_city as string | undefined,
     privacy_url: m.privacy_url as string | undefined,
+    brand_say: m.brand_say as string | undefined,
     socials: (m.socials as Socials) ?? {},
     offerings: Array.isArray(m.offerings) ? (m.offerings as Offering[]) : [],
   };
@@ -227,6 +230,9 @@ function ProfileForm({ data, draft }: { data: TenantProfile; draft?: BrandDraft 
         <div className="grid gap-5 md:grid-cols-2">
           <Field label="Business name" required error={errors.name} htmlFor="pf-name">
             <Input id="pf-name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+          </Field>
+          <Field label="How to say your business name" hint="Spell it the way it sounds, so your video ads say it right. Leave it empty if it reads plainly." htmlFor="pf-brand-say">
+            <Input id="pf-brand-say" maxLength={60} value={meta.brand_say ?? ""} onChange={(e) => setM({ brand_say: e.target.value })} placeholder="For example: Code-ver-tex" />
           </Field>
           <Field label="Tagline" hint="A few words under your name." htmlFor="pf-tagline" action={<AIFieldButton field="tagline" form={profileValues} onResult={(s) => s.text && setM({ tagline: s.text })} />}>
             <Input id="pf-tagline" maxLength={80} value={meta.tagline ?? ""} onChange={(e) => setM({ tagline: e.target.value })} placeholder={isFLP ? "For example: Forever Business Owner" : "For example: Bridal and events makeup in Nairobi"} />

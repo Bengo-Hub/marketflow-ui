@@ -17,6 +17,7 @@ import { storedBudget } from "@/lib/studio/video-budget";
 import { RenderSteps, renderSteps } from "@/components/studio/render-steps";
 import { FacePicker } from "@/components/studio/face-picker";
 import { MusicMoodPicker } from "@/components/studio/music-mood-picker";
+import { SoundPanel } from "@/components/studio/sound-panel";
 import { moodFor } from "@/lib/studio/music-mood";
 import { BoostDialog } from "@/components/studio/boost-dialog";
 import { RunAdsDialog } from "@/components/studio/run-ads-dialog";
@@ -425,14 +426,16 @@ function ScriptReview({ briefId, version }: { briefId: string; version: Creative
         <Plus /> Add a scene
       </Button>
 
-      <MusicMoodPicker
-        value={mood}
-        writers={parts.script?.mood}
-        onChange={(choice) => {
-          setMood(moodFor(choice, parts.script?.mood));
-          setDirty(true);
-        }}
-      />
+      <SoundPanel briefId={briefId} version={version} quote={q} showUSD={showUSD}>
+        <MusicMoodPicker
+          value={mood}
+          writers={parts.script?.mood}
+          onChange={(choice) => {
+            setMood(moodFor(choice, parts.script?.mood));
+            setDirty(true);
+          }}
+        />
+      </SoundPanel>
 
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         {(["headline", "subline", "price", "cta"] as const).map((k) => (
