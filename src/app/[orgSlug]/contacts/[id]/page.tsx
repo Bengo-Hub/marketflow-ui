@@ -12,6 +12,7 @@ import { WhatsAppIcon } from "@/components/public-profile/whatsapp-icon";
 import { ActivityTimeline } from "@/components/crm/activity-timeline";
 import { CustomFieldsPanel } from "@/components/crm/custom-fields-panel";
 import { ContactProfilePanel } from "@/components/crm/contact-profile-panel";
+import { ContactYearInReview } from "@/components/crm/contact-year-in-review";
 import { CapsuleTabs, ConfirmDialog, ErrorState, Field, GlassPanel, StatCard, StatusBadge, ToneBadge, humanize } from "@/components/ui-kit";
 import { useAdminLocked } from "@/hooks/use-access";
 import { useContact360, useDeleteContact, useUpdateContact } from "@/hooks/use-contacts";
@@ -184,6 +185,7 @@ export default function ContactDetailPage() {
           <div className="grid gap-6 lg:grid-cols-[1fr_1.4fr]">
             <div className="space-y-6">
               <ContactProfilePanel metadata={c.metadata} />
+              <ContactYearInReview contactId={id} />
               <GlassPanel title="Purchases" description="From POS and online orders">
                 <SummaryList data={d.order_summary} />
               </GlassPanel>

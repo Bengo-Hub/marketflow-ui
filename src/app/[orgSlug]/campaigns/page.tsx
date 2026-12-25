@@ -24,6 +24,7 @@ import { UnifiedCampaigns } from "@/components/campaigns/unified-campaigns";
 import { RunAdsDialog } from "@/components/studio/run-ads-dialog";
 import { adPreferencesKey } from "@/components/ads/ad-automation-card";
 import { adAutomationApi } from "@/lib/api/ad-automation";
+import { YearInReviewSendBanner } from "./year-in-review-send-banner";
 
 // A new campaign starts in the tenant's currency (the form fills it when currency is empty).
 const empty: CampaignInput = { name: "", campaign_type: "lead_gen", platform: "meta", channel: "whatsapp", currency: "" };
@@ -192,6 +193,8 @@ export default function CampaignsPage() {
         actions={restricted ? undefined : actions}
       />
       {runGoogle && <RunAdsDialog open={runGoogle} onOpenChange={setRunGoogle} versionId="" />}
+
+      {!restricted && <YearInReviewSendBanner />}
 
       <UnifiedCampaigns orgSlug={orgSlug} isAdmin={!locked} restricted={restricted} />
 

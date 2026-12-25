@@ -12,6 +12,7 @@ import { apiErrorMessage } from "@/lib/api/errors";
 import { LeadTrendChart, SourceBars } from "@/components/dashboard/charts";
 import { CampaignROIPanel } from "@/components/dashboard/campaign-roi";
 import { ReportDownload } from "@/components/dashboard/report-download";
+import { YearInReviewBanner } from "@/components/dashboard/year-in-review-banner";
 import { SetupCard } from "@/components/onboarding/setup-card";
 import { useDashboard, useProfileMetrics } from "@/hooks/use-analytics";
 import { useTenantProfile } from "@/hooks/use-tenant-profile";
@@ -69,6 +70,8 @@ export default function DashboardPage() {
           </>
         }
       />
+
+      {partAllowed("dashboard.year_in_review", access) && <YearInReviewBanner orgSlug={orgSlug} />}
 
       <SetupCard orgSlug={orgSlug} />
 

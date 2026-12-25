@@ -49,8 +49,9 @@ export function provisionalAccess(access: Access, ssoRoles: string[] | undefined
  * call routes outside the role's allow-list. Mirrors marketflow-api's restrictedRoleCapabilities.
  */
 const RESTRICTED_PARTS: Record<string, string[]> = {
-  // The report download (GET /analytics/report) is not part of what Meta's reviewers test.
-  [APP_REVIEWER]: ["dashboard.report"],
+  // The report download (GET /analytics/report) and the Year in Review banner
+  // (GET /analytics/year-in-review) are not part of what Meta's reviewers test.
+  [APP_REVIEWER]: ["dashboard.report", "dashboard.year_in_review"],
 };
 
 /** Whether the caller sees a named part of a page (see RESTRICTED_PARTS). */

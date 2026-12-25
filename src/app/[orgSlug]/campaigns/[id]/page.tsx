@@ -3,7 +3,9 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { ArrowLeft, Coins, Eye, MousePointerClick, Pause, Play, RotateCcw, Target } from "lucide-react";
+import { ArrowLeft, CalendarRange, Coins, Eye, MousePointerClick, Pause, Play, RotateCcw, Target } from "lucide-react";
+import { useRecapSeason } from "@bengo-hub/shared-ui-lib/recap";
+import { useFeature } from "@bengo-hub/shared-ui-lib/subscription";
 import { Button } from "@/components/ui/button";
 import { LeadTrendChart } from "@/components/dashboard/charts";
 import type { DataTableColumn } from "@bengo-hub/shared-ui-lib/data-table";
@@ -18,6 +20,7 @@ import { isUuid } from "@/lib/utils";
 
 type Point = CampaignMetrics["series"][number];
 import { SendSMSDialog } from "./send-sms-dialog";
+import { SendRecapDialog } from "../send-recap-dialog";
 
 const nf = new Intl.NumberFormat("en-KE");
 const dayFmt = new Intl.DateTimeFormat("en-KE", { day: "numeric", month: "short" });
@@ -38,6 +41,12 @@ export default function CampaignDetailPage() {
   const review = c ? metaReviewLabel(c) : null;
   const credits = useCredits();
   const smsAvailable = creditCards(credits.data ?? []).smsAvailable;
+  // The customers' Year in Review from a manual SMS or email campaign, in its season.
+  const recapYear = useRecapSeason();
+  const hasRecapSends = useFeature("customer_year_recap");
+  const [recapOpen, setRecapOpen] = useState(false);
+  const canSendRecap =
+    !restricted && !!recapYear && hasRecapSends && !!c && !runsOnAdPlatform(c) && (c.channel === "sms" || c.channel === "email");
   const t = metrics.data?.totals;
   const currency = metrics.data?.series[0]?.currency || c?.currency || "KES";
   const series = metrics.data?.series ?? [];
@@ -100,6 +109,14 @@ export default function CampaignDetailPage() {
             </Button>
           )}
           {!restricted && canSendSMS(c, smsAvailable) && <SendSMSDialog campaignId={id} campaignName={c?.name} />}
+          {canSendRecap && (
+            <Button variant="outline" onClick={() => setRecapOpen(true)}>
+              <CalendarRange /> Send Year in Review
+            </Button>
+          )}
+          {canSendRecap && recapOpen && recapYear && (
+            <SendRecapDialog year={recapYear} campaignId={id} open={recapOpen} onOpenChange={setRecapOpen} />
+          )}
         </div>
       </div>
 

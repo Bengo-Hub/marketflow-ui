@@ -32,7 +32,7 @@ const groups = [
   {
     label: "Marketing",
     items: [
-      "/dashboard", "/team", "/leads", "/contacts", "/campaigns", "/studio", "/inbox", "/funnels",
+      "/dashboard", "/year-in-review", "/team", "/leads", "/contacts", "/campaigns", "/studio", "/inbox", "/funnels",
       "/sequences", "/chat", "/meetings", "/short-links", "/knowledge",
     ].map((href) => ({ href })),
   },
@@ -78,7 +78,7 @@ describe("pageAllowed", () => {
     for (const p of [
       "/team", "/contacts", "/contacts/abc", "/chat", "/funnels", "/crm/deals", "/settings", "/settings/team",
       "/settings/billing", "/settings/audit", "/settings/agents", "/settings/custom-fields", "/studio/autopilot",
-      "/studio/research", "/onboarding", "/leadsx", "/dashboardx",
+      "/studio/research", "/onboarding", "/leadsx", "/dashboardx", "/year-in-review",
     ]) {
       expect(pageAllowed(p, reviewer), p).toBe(false);
     }
@@ -144,5 +144,8 @@ describe("menus, child links and page parts by role", () => {
     expect(partAllowed("dashboard.report", reviewer)).toBe(false);
     expect(partAllowed("dashboard.report", admin)).toBe(true);
     expect(partAllowed("dashboard.report", undefined)).toBe(true);
+    // The Year in Review banner reads /analytics/year-in-review, outside the reviewer's list.
+    expect(partAllowed("dashboard.year_in_review", reviewer)).toBe(false);
+    expect(partAllowed("dashboard.year_in_review", admin)).toBe(true);
   });
 });

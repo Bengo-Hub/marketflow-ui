@@ -8,8 +8,9 @@ import {
   Settings, Megaphone, Globe, Mail, Calendar, Shield, Building2,
   Briefcase, Activity, CheckSquare, UsersRound, Filter,
   SlidersHorizontal, Workflow, Palette, UserCircle, CreditCard, PlugZap, Quote,
-  ScrollText, Gauge, KeyRound, Cog, Receipt, ImageIcon, Inbox, Plug, Gift, ShieldCheck, Scale,
+  ScrollText, Gauge, KeyRound, Cog, Receipt, ImageIcon, Inbox, Plug, Gift, ShieldCheck, Scale, CalendarRange,
 } from "lucide-react";
+import { useRecapNavBadge, useRecapSeason } from "@bengo-hub/shared-ui-lib/recap";
 import { TenantAppSidebar } from "@bengo-hub/shared-ui-lib/tenant";
 import {
   AppSidebar as SharedAppSidebar,
@@ -34,6 +35,8 @@ interface NavItem {
   feature?: string;
   /** Shown only to this business type (business-type-nav.ts). */
   businessType?: string;
+  /** Shown only in the Year in Review season (1 December to the end of January). */
+  season?: boolean;
 }
 
 interface NavGroup {
@@ -47,6 +50,8 @@ export const navGroups: NavGroup[] = [
     label: "Marketing",
     items: [
       { label: "Dashboard", icon: LayoutDashboard, href: "/dashboard" },
+      // The business's year in store and online, near the top while the season runs.
+      { label: "Your year", icon: CalendarRange, href: "/year-in-review", feature: "year_recap", season: true },
       { label: "Marketing team", icon: UsersRound, href: "/team" },
       { label: "Leads", icon: Users, href: "/leads", feature: "lead_management" },
       { label: "Contacts", icon: UserCheck, href: "/contacts", feature: "contact_management" },
@@ -158,13 +163,18 @@ export function AppSidebar() {
   // Pharmacy-only items (PPB approvals) show once the profile says the business is a pharmacy.
   const profile = useTenantProfile();
   const visible = filterByBusinessType(filterNavGroups(navGroups, access), profile.data?.business_type);
+  // Season items show from 1 December to the end of January, with "New" until the page is opened.
+  const season = useRecapSeason();
+  const recapBadge = useRecapNavBadge("marketflow");
 
   const groups: AppSidebarGroup[] = [
     ...visible.map((g) => ({
       key: g.label,
       label: g.label,
       defaultOpen: !g.defaultCollapsed,
-      items: g.items.map((i) => toItem(i, `/${orgSlug}${i.href}`)),
+      items: g.items
+        .filter((i) => !i.season || season !== null)
+        .map((i) => ({ ...toItem(i, `/${orgSlug}${i.href}`), badge: i.season ? recapBadge : undefined })),
     })),
     platformGroup(!user?.isPlatformOwner),
   ];
