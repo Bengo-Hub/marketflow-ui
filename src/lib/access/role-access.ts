@@ -106,6 +106,8 @@ export function pageAllowed(path: string, access: Access): boolean {
 export const PAGE_WRITES: Record<string, "form" | "admin" | "member" | "any"> = {
   "/": "any",
   "/dashboard": "any",
+  // Read only: the business's combined year (the refresh lives in each app).
+  "/year-in-review": "any",
   "/onboarding": "any",
   "/team": "member",
   "/leads": "member",
