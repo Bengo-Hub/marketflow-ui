@@ -3,9 +3,9 @@
 import { useAuthStore } from '@/store/auth-store';
 import { attachOutletIdGetter, currentAccessToken } from '@/lib/api/client';
 import { useOutletFilterStore } from '@/store/outlet-filter';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Check, ChevronDown, Store, X } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { cn } from '@/lib/utils';
 import { AUTH_API_URL } from '@/lib/urls';
 
@@ -37,7 +37,21 @@ export function OutletFilter({ className }: { className?: string }) {
   const user = useAuthStore((s) => s.user);
   const session = useAuthStore((s) => s.session);
 
+  // Someone limited to certain outlets switches among theirs, with no All Outlets choice since the
+  // API answers with one outlet only. Reading the claim only shapes this picker.
+  const accessToken = session?.accessToken;
+  const outletLimit = useMemo<string[]>(() => {
+    try {
+      const claims = JSON.parse(atob((accessToken ?? '').split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+      return Array.isArray(claims.outlet_ids) ? claims.outlet_ids : [];
+    } catch {
+      return [];
+    }
+  }, [accessToken]);
+  const limited = outletLimit.length > 0;
+
   const canFilter = !!(
+    limited ||
     user?.isPlatformOwner ||
     user?.isSuperUser ||
     (user?.roles as string[])?.some((r) => ['admin', 'superuser', 'manager'].includes(r))
@@ -71,6 +85,33 @@ export function OutletFilter({ className }: { className?: string }) {
     }
   }, [fetched, setOutlets]);
 
+  // The outlet restored after a reload carries only its id: take its details from the list.
+  useEffect(() => {
+    if (!selectedOutlet || selectedOutlet.name) return;
+    const full = outlets.find((o) => o.id === selectedOutlet.id);
+    if (full) selectOutlet(full);
+  }, [outlets, selectedOutlet, selectOutlet]);
+
+  // With no All Outlets for them, always have one of their outlets chosen so the label is true.
+  useEffect(() => {
+    if (!limited || (selectedOutlet && outletLimit.includes(selectedOutlet.id))) return;
+    const first = outlets.find((o) => outletLimit.includes(o.id));
+    if (first) selectOutlet(first);
+  }, [limited, outletLimit, outlets, selectedOutlet, selectOutlet]);
+
+  // Query keys do not carry the outlet (it travels in a header), so a switch reloads everything.
+  const queryClient = useQueryClient();
+  const appliedOutlet = useRef(selectedOutlet?.id ?? null);
+  useEffect(() => {
+    const id = selectedOutlet?.id ?? null;
+    if (appliedOutlet.current === id) return;
+    appliedOutlet.current = id;
+    // The API client falls back to the stored outlet, so All Outlets must remove it.
+    if (id) localStorage.setItem('marketflow-selected-outlet-id', id);
+    else localStorage.removeItem('marketflow-selected-outlet-id');
+    void queryClient.resetQueries();
+  }, [selectedOutlet, queryClient]);
+
   // Register outlet ID getter so API interceptors always send X-Outlet-ID
   useEffect(() => {
     attachOutletIdGetter(outletIdHeader);
@@ -87,7 +128,8 @@ export function OutletFilter({ className }: { className?: string }) {
       )
     : outlets;
 
-  const label = selectedOutlet ? selectedOutlet.name : 'All Outlets';
+  const label = selectedOutlet ? selectedOutlet.name : limited ? 'Select outlet' : 'All Outlets';
+  const choices = limited ? filtered.filter((o) => outletLimit.includes(o.id)) : filtered;
 
   return (
     <div className={cn('relative', className)} ref={ref}>
@@ -100,7 +142,7 @@ export function OutletFilter({ className }: { className?: string }) {
       >
         <Store className="size-4 text-muted-foreground shrink-0" />
         <span className="truncate flex-1 text-left">{label}</span>
-        {selectedOutlet && (
+        {selectedOutlet && !limited && (
           <button
             type="button"
             onClick={(e) => { e.stopPropagation(); clearOutlet(); }}
@@ -129,7 +171,7 @@ export function OutletFilter({ className }: { className?: string }) {
               </div>
             )}
 
-            <button
+            {!limited && <button
               type="button"
               onClick={() => { clearOutlet(); setOpen(false); setSearch(''); }}
               className={cn(
@@ -139,10 +181,10 @@ export function OutletFilter({ className }: { className?: string }) {
             >
               {!selectedOutlet ? <Check className="size-3.5 shrink-0" /> : <span className="size-3.5 shrink-0" />}
               All Outlets
-            </button>
+            </button>}
 
             <div className="max-h-56 overflow-y-auto">
-              {filtered.map((o) => {
+              {choices.map((o) => {
                 const selected = selectedOutlet?.id === o.id;
                 return (
                   <button
@@ -169,7 +211,7 @@ export function OutletFilter({ className }: { className?: string }) {
                   </button>
                 );
               })}
-              {filtered.length === 0 && (
+              {choices.length === 0 && (
                 <div className="px-3 py-4 text-xs text-muted-foreground text-center">No outlets found</div>
               )}
             </div>
