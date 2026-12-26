@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { TikTokCreatorInfo } from "@/lib/api/publishing";
-import { emptyTikTokDraft, tiktokDisclosureLabel, tiktokOptions, tiktokProblem } from "./tiktok-post";
+import { emptyTikTokDraft, tiktokDisclosureLabel, tiktokOptions, tiktokProblem, withTikTokDefaults } from "./tiktok-post";
 
 const info: TikTokCreatorInfo = {
   nickname: "Duka",
@@ -13,8 +13,30 @@ const info: TikTokCreatorInfo = {
   max_video_post_duration_sec: 60,
 };
 
+describe("withTikTokDefaults", () => {
+  it("starts on Everyone with comments ticked, duet and stitch off", () => {
+    expect(withTikTokDefaults(emptyTikTokDraft, info)).toMatchObject({
+      privacy: "PUBLIC_TO_EVERYONE",
+      allowComment: true,
+      allowDuet: false,
+      allowStitch: false,
+      disclose: false,
+    });
+  });
+  it("takes the account's first audience when Everyone is not offered", () => {
+    expect(withTikTokDefaults(emptyTikTokDraft, { ...info, privacy_level_options: ["SELF_ONLY"] }).privacy).toBe("SELF_ONLY");
+  });
+  it("keeps what the person chose", () => {
+    const d = withTikTokDefaults({ ...emptyTikTokDraft, privacy: "SELF_ONLY", allowComment: false }, info);
+    expect(d).toMatchObject({ privacy: "SELF_ONLY", allowComment: false });
+  });
+  it("leaves the audience empty until the account has loaded", () => {
+    expect(withTikTokDefaults(emptyTikTokDraft, undefined).privacy).toBe("");
+  });
+});
+
 describe("tiktokProblem", () => {
-  it("has no default audience", () => {
+  it("needs an audience", () => {
     expect(tiktokProblem(emptyTikTokDraft, info, 20, true)).toMatch(/Choose who can see/);
   });
   it("waits for the creator info", () => {

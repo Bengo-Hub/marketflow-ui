@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { TikTokPostOptions } from "@/components/studio/tiktok-post-options";
-import { emptyTikTokDraft, tiktokOptions, tiktokProblem, type TikTokDraft } from "@/lib/studio/tiktok-post";
+import { emptyTikTokDraft, tiktokOptions, tiktokProblem, withTikTokDefaults, type TikTokDraft } from "@/lib/studio/tiktok-post";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -121,7 +121,8 @@ export function PublishDialog({
     enabled: open && !!tiktokAccount,
     staleTime: 0, // TikTok asks for fresh creator info each time the options are shown
   });
-  const tiktokBlock = tiktokAccount ? tiktokProblem(tiktokDraft, creator.data, videoSeconds, tiktokConsent) : null;
+  const tiktok = withTikTokDefaults(tiktokDraft, creator.data);
+  const tiktokBlock = tiktokAccount ? tiktokProblem(tiktok, creator.data, videoSeconds, tiktokConsent) : null;
   // The posting plan's best times for the picked platforms (marketflow-api postingplan).
   const plan = useBestTimes(open);
   const [bestTimeTick, setBestTime] = useState<boolean | null>(null);
@@ -167,7 +168,7 @@ export function PublishDialog({
         allow_comments: comments,
         ai_generated: ai,
         ...(tiktokAccount && creator.data
-          ? { tiktok: tiktokOptions(tiktokDraft, creator.data), tiktok_consent: tiktokConsent }
+          ? { tiktok: tiktokOptions(tiktok, creator.data), tiktok_consent: tiktokConsent }
           : {}),
       },
       {
@@ -352,7 +353,7 @@ export function PublishDialog({
                 Allow comments
                 <span className="block text-xs text-muted-foreground">
                   {tiktokAccount
-                    ? "On for Facebook, Instagram and YouTube. TikTok's rules ask you to tick Comment yourself below."
+                    ? "For Facebook, Instagram and YouTube. TikTok has its own Comment box below."
                     : "People can comment on the post. Untick to turn comments off."}
                 </span>
               </span>
@@ -386,7 +387,7 @@ export function PublishDialog({
               info={creator.data}
               loading={creator.isLoading}
               error={creator.isError ? apiErrorMessage(creator.error, "Could not load your TikTok account") : null}
-              draft={tiktokDraft}
+              draft={tiktok}
               onChange={setTikTokDraft}
               consent={tiktokConsent}
               onConsent={setTikTokConsent}

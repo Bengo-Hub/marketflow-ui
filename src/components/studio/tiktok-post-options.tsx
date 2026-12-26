@@ -13,9 +13,9 @@ import {
 
 /**
  * TikTok's posting options in the publish dialog (TikTok content sharing guidelines): who will
- * post, the audience with no preset choice, comments, duets and stitches unticked and greyed out
- * where the creator turned them off in TikTok, the commercial content disclosure, and the
- * consent line. The server checks the same rules again.
+ * post, the audience, comments, duets and stitches (greyed out where the creator turned them off
+ * in TikTok), the commercial content disclosure, and the consent line. The starting choices are
+ * in lib/studio/tiktok-post. The server checks the same rules again.
  */
 export function TikTokPostOptions({
   info,

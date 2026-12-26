@@ -1,11 +1,12 @@
 import type { TikTokCreatorInfo, TikTokOptions, TikTokPrivacy } from "@/lib/api/publishing";
 
 /**
- * The TikTok part of the publish dialog follows TikTok's content sharing guidelines: the privacy
- * level has no default, comments, duets and stitches start off and stay off where the creator
- * turned them off, commercial content is disclosed only when the person says so, and the
- * consent line names TikTok's Music Usage Confirmation (plus the Branded Content Policy for
- * branded content).
+ * The TikTok part of the publish dialog. It starts on the recommended choices: audience Everyone
+ * and comments on (owner, 2026-12-26). TikTok's content sharing guidelines ask for no preset on
+ * either, so change these back if TikTok's app review asks. Duets and stitches start off,
+ * interactions the creator turned off stay off, commercial content is disclosed only when the
+ * person says so, and the person ticks the consent line themselves (Music Usage Confirmation,
+ * plus the Branded Content Policy for branded content).
  */
 
 export interface TikTokDraft {
@@ -20,13 +21,23 @@ export interface TikTokDraft {
 
 export const emptyTikTokDraft: TikTokDraft = {
   privacy: "",
-  allowComment: false,
+  allowComment: true,
   allowDuet: false,
   allowStitch: false,
   disclose: false,
   brandOrganic: false,
   brandContent: false,
 };
+
+/**
+ * The draft with the audience filled in once the account's choices are known: Everyone, or the
+ * account's first choice when Everyone is not offered (before TikTok's review, only Only me).
+ */
+export function withTikTokDefaults(d: TikTokDraft, info: TikTokCreatorInfo | undefined): TikTokDraft {
+  if (d.privacy || !info) return d;
+  const options = info.privacy_level_options;
+  return { ...d, privacy: options.includes("PUBLIC_TO_EVERYONE") ? "PUBLIC_TO_EVERYONE" : (options[0] ?? "") };
+}
 
 export const MUSIC_USAGE_URL = "https://www.tiktok.com/legal/page/global/music-usage-confirmation/en";
 export const BRANDED_CONTENT_URL = "https://www.tiktok.com/legal/page/global/bc-policy/en";
