@@ -6,7 +6,7 @@
  * total_cap); it refuses any other key.
  */
 import { formatBudget } from "@/lib/money";
-import type { PlatformChoice, RunAdsView, RunArea, RunChoice, RunEstimate, RunPlatform } from "@/lib/api/ads";
+import type { Objective, PlatformChoice, RunAdsView, RunArea, RunChoice, RunEstimate, RunPlatform } from "@/lib/api/ads";
 
 export const RUN_PLATFORMS: RunPlatform[] = ["meta", "google", "tiktok"];
 
@@ -91,6 +91,8 @@ export interface PlatformForm {
   daily?: number;
   /** TikTok in api mode: Smart Creative switched on or off. */
   smartCreative?: boolean;
+  /** Meta: what the ad is for. */
+  goal?: Objective;
 }
 
 export interface RunAdsForm {
@@ -125,6 +127,7 @@ export function buildChoice(form: RunAdsForm): RunChoice {
     if (f.daily !== undefined && f.daily > 0) c.daily = Math.round(f.daily);
     else if (f.tier && f.tier !== "custom") c.tier = f.tier;
     if (p === "tiktok" && f.smartCreative !== undefined) c.smart_creative = f.smartCreative;
+    if (p === "meta" && f.goal) c.goal = f.goal;
     if (Object.keys(c).length > 1) platforms.push(c);
   }
   if (platforms.length) out.platforms = platforms;

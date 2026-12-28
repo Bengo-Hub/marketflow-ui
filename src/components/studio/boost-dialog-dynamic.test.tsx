@@ -85,7 +85,7 @@ describe("BoostDialog Test my hooks and videos", () => {
     dynamicAllowed = true;
     show({ hooks: ["A", "B"] });
     expect(toggle()).not.toBeNull();
-    fireEvent.click(screen.getByRole("tab", { name: "Message on WhatsApp" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Sales" }));
     expect(toggle()).toBeNull();
   });
 });

@@ -39,6 +39,7 @@ import {
 import { apiErrorMessage } from "@/lib/api/errors";
 import { ACCOUNTS_URL } from "@/lib/urls";
 import { AUDIENCE_PRESETS, audienceFor } from "@/lib/studio/audience-presets";
+import { AdGoal } from "./ad-goal";
 import { BoostArea, areaText, type BoostAreaMode } from "./boost-area";
 import { BoostInterests } from "./boost-interests";
 
@@ -86,7 +87,7 @@ export function BoostDialog({
   /** The video's hook variants (script.hooks); two or more can be tested in one dynamic ad. */
   hooks?: string[];
   defaultText?: string;
-  /** The ad's lead page with UTM tags; the "Visit a link" objective starts with it. */
+  /** The ad's lead page with UTM tags; the "Website visits" goal starts with it. */
   defaultLink?: string;
 }) {
   const { orgSlug } = useParams<{ orgSlug: string }>();
@@ -117,7 +118,8 @@ export function BoostDialog({
   const [noEndDate, setNoEndDate] = useState(false);
   const [confirmNoEnd, setConfirmNoEnd] = useState(false);
   const days = daysTyped ?? p?.days ?? 7;
-  // "Fill a form" is chosen from the start (owner, 2026-12-28); the business's own setting wins.
+  // Leads is chosen from the start (owner, 2026-12-28); the business's own setting wins, and Sales
+  // stands in while Meta would refuse a form (goal_note).
   const objective = objectivePicked ?? p?.objective ?? "leads";
   const message = messageTyped ?? (p?.message || defaultText || "");
   const link = linkTyped ?? (p?.link || defaultLink || "");
@@ -352,6 +354,12 @@ export function BoostDialog({
                 </Link>
               </p>
             )}
+            <AdGoal
+              value={objective}
+              onChange={setObjective}
+              note={objectivePicked === null ? p?.goal_note : undefined}
+              termsURL={objective === "leads" || p?.goal_note ? p?.lead_terms_url : undefined}
+            />
             {otherVideos.length > 0 && (
               <fieldset className="space-y-2 rounded-lg border border-border p-3">
                 <legend className="px-1 text-sm font-medium">Also run (optional, up to 2)</legend>
@@ -443,16 +451,6 @@ export function BoostDialog({
                 ))}
               </select>
             </Field>
-            <CapsuleTabs
-              label="What the ad asks people to do"
-              value={objective}
-              onChange={setObjective}
-              options={[
-                { value: "leads" as const, label: "Fill a form" },
-                { value: "whatsapp" as const, label: "Message on WhatsApp" },
-                { value: "traffic" as const, label: "Visit a link" },
-              ]}
-            />
             {objective === "traffic" && (
               <Field label="Link" htmlFor="boost-link" hint={link && link === (p?.link || defaultLink) ? "This ad's own lead page, tagged so you can see which leads it brings." : undefined}>
                 <Input id="boost-link" type="url" placeholder="https://" value={link} onChange={(e) => setLink(e.target.value)} />

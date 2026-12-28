@@ -59,13 +59,14 @@ describe("a campaign whose launch is not finished", () => {
     expect(screen.getByRole("button", { name: "End campaign" })).toBeTruthy();
   });
 
-  it("offers neither while MarketFlow is setting it up", async () => {
+  it("offers neither while MarketFlow is setting it up, only another goal", async () => {
+    getBoost.mockResolvedValue({ id: record, retryable: true, goal: "sales" });
     row = { ...base, status: "in_review", status_codes: ["LAUNCH_RUNNING"] };
     mount();
-    await screen.findByText("Toothgel");
+    expect(await screen.findByRole("button", { name: "Change goal" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Resume" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
-    expect(getBoost).not.toHaveBeenCalled();
+    expect(getBoost).toHaveBeenCalledTimes(1);
   });
 
   it("keeps Resume for one that ran and was paused", async () => {

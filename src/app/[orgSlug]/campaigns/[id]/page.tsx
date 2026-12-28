@@ -14,7 +14,8 @@ import { useBoostRetry, useBoostRetryable, useCampaign, useCampaignAction, useCa
 import { useCredits } from "@/hooks/use-billing";
 import { creditCards } from "@/lib/api/billing";
 import { canSendSMS, formatMoney, runsOnAdPlatform, type CampaignMetrics } from "@/lib/api/campaigns";
-import { useIsRestricted } from "@/hooks/use-access";
+import { useAdminLocked, useIsRestricted } from "@/hooks/use-access";
+import { ChangeGoal } from "@/components/campaigns/change-goal";
 import { metaReviewLabel } from "@/lib/campaigns/review";
 import { isUuid } from "@/lib/utils";
 
@@ -37,6 +38,7 @@ export default function CampaignDetailPage() {
   const retry = useBoostRetry();
   // The app reviewer pauses and resumes a boost (an ad-platform campaign) only; no SMS.
   const restricted = useIsRestricted();
+  const locked = useAdminLocked();
   const canAct = !restricted || runsOnAdPlatform(c);
   const review = c ? metaReviewLabel(c) : null;
   const credits = useCredits();
@@ -108,6 +110,7 @@ export default function CampaignDetailPage() {
               <RotateCcw /> {retry.isPending ? "Trying again..." : "Try again"}
             </Button>
           )}
+          {!restricted && !locked && c?.platform === "meta" && runsOnAdPlatform(c) && <ChangeGoal campaignId={id} status={c.status} />}
           {!restricted && canSendSMS(c, smsAvailable) && <SendSMSDialog campaignId={id} campaignName={c?.name} />}
           {canSendRecap && (
             <Button variant="outline" onClick={() => setRecapOpen(true)}>

@@ -13,6 +13,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { CapsuleTabs, Field, ToneBadge, type Tone } from "@/components/ui-kit";
+import { AdGoal } from "@/components/studio/ad-goal";
 import { codeErrorText } from "@/components/studio/boost-dialog";
 import { BuyCreditsBadge, useAiCreditsOut } from "@/components/billing/buy-credits-badge";
 import {
@@ -613,6 +614,9 @@ function PlatformCard({
             <p>
               Shown in <strong>{pp.area}</strong>
             </p>
+          )}
+          {pp.platform === "meta" && pp.goal_key && (
+            <AdGoal value={form.goal ?? pp.goal_key} onChange={(goal) => onChange({ goal })} disabled={disabled} />
           )}
           {(typed || pp.tier === "custom") && pp.estimates.length > 0 && (
             <ul className="space-y-0.5 text-xs text-muted-foreground">

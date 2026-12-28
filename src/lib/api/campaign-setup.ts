@@ -18,7 +18,20 @@ export interface CampaignSetup {
   items: CampaignSetupItem[];
 }
 
+/** The lead page's item in the list; "Make and link a lead page" stands on it while it is not done. */
+export const LEAD_PAGE_ITEM = "campaign.lead_page";
+
+/** What "Make and link a lead page" did: the page, how many asset groups open it, Google's refusals. */
+export interface LeadPageResult {
+  page: string;
+  linked: number;
+  refused: string[] | null;
+}
+
 export const campaignSetupApi = {
+  /** Makes the campaign's lead page when it has none and sends its ads there. */
+  linkLeadPage: (accountId: string, campaignId: string) =>
+    apiClient.post<LeadPageResult>(`/api/v1/ads-setup/${encodeURIComponent(accountId)}/campaigns/${encodeURIComponent(campaignId)}/lead-page`).then((r) => r.data),
   /** Null when the API does not offer the list yet (404). */
   get: (accountId: string, campaignId: string) =>
     apiClient

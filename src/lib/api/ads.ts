@@ -9,7 +9,8 @@ import { apiClient } from "./client";
 const base = "/api/v1/ads";
 
 export type Funding = "card" | "prepaid" | "needs_funds" | "unknown";
-export type Objective = "whatsapp" | "leads" | "traffic";
+/** The goal of a Meta ad (lib/ads/goals.ts). */
+export type Objective = "leads" | "sales" | "traffic" | "whatsapp";
 
 export interface AdAccount {
   connected_account_id: string;
@@ -129,7 +130,11 @@ export interface Optimisation {
 export interface BoostPreset {
   ad_account_connected_id?: string;
   page_connected_id?: string;
+  /** The goal the form starts with: Leads, or Sales when Meta would refuse a form (goal_note says why). */
   objective: Objective;
+  goal_note?: string;
+  /** Set when the owner of the Page must accept Meta's lead ads terms first. */
+  lead_terms_url?: string;
   days: number;
   /** The default budget per ad account, in its own currency; missing when no rate could be read. */
   budgets: Record<string, number>;
@@ -230,6 +235,12 @@ export function otpRequired(e: unknown): number | null {
   return typeof r.threshold_kes === "number" ? r.threshold_kes : 0;
 }
 
+/** Where the Page's owner accepts Meta's lead ads terms, when the API refused a form ad for them. */
+export function leadTermsNeeded(e: unknown): string | undefined {
+  const d = (e as { response?: { data?: { code?: unknown; details?: { url?: unknown } } } })?.response?.data;
+  return d?.code === "lead_terms_required" && typeof d.details?.url === "string" ? d.details.url : undefined;
+}
+
 /** True when the owner has no verified WhatsApp number to send the code to. */
 export function noVerifiedPhone(e: unknown): boolean {
   const r = errorOf(e);
@@ -258,11 +269,34 @@ export interface Boost {
     funding_seen?: { funding: Funding; balance: number; shortfall: number; currency?: string; at: string };
   };
   quote?: AdQuote;
+  /** What the ad is for now, with what it needs for that goal. Missing on an older server. */
+  goal?: Objective;
+  message?: string;
+  link?: string;
+  privacy_url?: string;
+  /** Says what the owner must still do after a change of goal. */
+  warning?: string;
   /**
    * True when the boost failed while launching at a step it can resume from, so "Try again"
    * (POST /boosts/{id}/retry) carries on there. Missing on an older server.
    */
   retryable?: boolean;
+}
+
+/**
+ * POST /boosts/{id}/goal. An ad that never went live starts again for the new goal; a live one is
+ * made again with the budget and days it has left, and the old one is paused. Empty fields keep what
+ * the ad has.
+ */
+export interface GoalInput {
+  objective: Objective;
+  /** Start the ad once the goal is changed. */
+  start?: boolean;
+  message?: string;
+  privacy_url?: string;
+  link?: string;
+  otp_id?: string;
+  otp_code?: string;
 }
 
 export const adsApi = {
@@ -289,6 +323,8 @@ export const adsApi = {
   resume: (id: string) => apiClient.post<Boost>(`${base}/boosts/${id}/resume`).then((r) => r.data),
   /** Starts a failed boost again at the step it stopped at; Meta's objects are not made twice. */
   retry: (id: string) => apiClient.post<Boost>(`${base}/boosts/${id}/retry`).then((r) => r.data),
+  /** Changes what the ad is for. */
+  changeGoal: (id: string, b: GoalInput) => apiClient.post<Boost>(`${base}/boosts/${id}/goal`, b).then((r) => r.data),
 };
 
 /**
@@ -408,6 +444,8 @@ export interface PlatformPlan {
   smart_creative?: boolean;
   /** Where these ads show, in words ("Kisumu and 45 km around it"). */
   area?: string;
+  /** Meta only: what the ad is for. */
+  goal_key?: Objective;
 }
 
 /** Where a plan's ads show: near the business's head office city, or the whole country. */
@@ -452,6 +490,8 @@ export interface PlatformChoice {
   tier?: string;
   /** TikTok in api mode: Smart Creative on or off for this plan (left out keeps the setting). */
   smart_creative?: boolean;
+  /** Meta: what the ad is for (left out keeps the default). */
+  goal?: Objective;
 }
 
 /** The owner's changes to the default plan; anything left out keeps the default. */

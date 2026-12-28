@@ -1,0 +1,100 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import type { ReactElement } from "react";
+import type { Boost } from "@/lib/api/ads";
+
+const push = vi.fn();
+const get = vi.fn();
+const changeGoal = vi.fn();
+const setup = vi.fn();
+const linkLeadPage = vi.fn();
+
+vi.mock("next/navigation", () => ({ useParams: () => ({ orgSlug: "shop" }), useRouter: () => ({ push }) }));
+vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn() } }));
+vi.mock("@/lib/api/ads", async (orig) => {
+  const real = await orig<typeof import("@/lib/api/ads")>();
+  return { ...real, adsApi: { ...real.adsApi, get: (id: string) => get(id), changeGoal: (id: string, b: unknown) => changeGoal(id, b) } };
+});
+vi.mock("@/lib/api/campaign-setup", async (orig) => ({
+  ...(await orig<typeof import("@/lib/api/campaign-setup")>()),
+  campaignSetupApi: { get: () => setup(), linkLeadPage: (a: string, c: string) => linkLeadPage(a, c) },
+}));
+
+import { ChangeGoal } from "./change-goal";
+import { CampaignSetupPanel } from "./campaign-setup-panel";
+
+const show = (ui: ReactElement) =>
+  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{ui}</QueryClientProvider>);
+
+const failed: Boost = {
+  id: "c1", name: "Toothgel", status: "failed", budget: 3250, currency: "KES", goal: "whatsapp", message: "Send us a WhatsApp message", launch: { stage: "failed" },
+};
+
+beforeEach(() => {
+  for (const f of [push, get, changeGoal, setup, linkLeadPage]) f.mockReset();
+});
+afterEach(cleanup);
+
+describe("ChangeGoal", () => {
+  it("changes a failed engagement ad to leads and opens its record", async () => {
+    get.mockResolvedValue(failed);
+    changeGoal.mockResolvedValue({ ...failed, status: "launching", goal: "leads" });
+    show(<ChangeGoal campaignId="c1" status="failed" />);
+    fireEvent.click(await screen.findByRole("button", { name: "Change goal" }));
+    expect(screen.getByText("WhatsApp chats", { selector: "strong" })).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: "Leads" })).toBeChecked();
+    fireEvent.change(screen.getByLabelText("Ad text"), { target: { value: "Fill the form" } });
+    fireEvent.click(screen.getAllByRole("button", { name: "Change goal" }).at(-1)!);
+    await waitFor(() => expect(changeGoal).toHaveBeenCalledWith("c1", { objective: "leads", start: true, message: "Fill the form" }));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/shop/campaigns/c1"));
+  });
+
+  it("shows where to accept Meta's terms when a form is refused, and offers Sales", async () => {
+    get.mockResolvedValue({ ...failed, status: "paused" });
+    const url = "https://www.facebook.com/ads/leadgen/tos";
+    changeGoal.mockRejectedValueOnce({ response: { status: 409, data: { error: "Accept the terms first.", code: "lead_terms_required", details: { url } } } });
+    show(<ChangeGoal campaignId="c1" status="paused" />);
+    fireEvent.click(await screen.findByRole("button", { name: "Change goal" }));
+    const go = () => fireEvent.click(screen.getAllByRole("button", { name: "Change goal" }).at(-1)!);
+    go();
+    expect(await screen.findByRole("alert")).toHaveTextContent("Accept the terms first.");
+    expect(screen.getByRole("link", { name: "Accept Meta's lead ads terms" })).toHaveAttribute("href", url);
+    changeGoal.mockResolvedValue(failed);
+    fireEvent.click(screen.getByRole("radio", { name: "Sales" }));
+    go();
+    // A paused ad waits for the owner's Resume.
+    await waitFor(() => expect(changeGoal).toHaveBeenLastCalledWith("c1", expect.objectContaining({ objective: "sales", start: false })));
+  });
+
+  it("is not offered for an ended ad or one MarketFlow did not launch", async () => {
+    show(<ChangeGoal campaignId="c1" status="completed" />);
+    expect(get).not.toHaveBeenCalled();
+    get.mockResolvedValue({ ...failed, goal: undefined });
+    show(<ChangeGoal campaignId="c2" status="paused" />);
+    await waitFor(() => expect(get).toHaveBeenCalled());
+    expect(screen.queryByRole("button", { name: "Change goal" })).toBeNull();
+  });
+});
+
+describe("Make and link a lead page", () => {
+  const items = [{ key: "campaign.lead_page", title: "Lead page or funnel", status: "action", detail: "No lead page yet." }];
+
+  it("makes the page, shows it and what Google refused", async () => {
+    setup.mockResolvedValue({ campaign_id: "7", items });
+    linkLeadPage.mockResolvedValue({ page: "https://app.example/f/toothgel", linked: 1, refused: ["Second group: not eligible"] });
+    show(<CampaignSetupPanel accountId="a1" campaignId="7" canEdit />);
+    fireEvent.click(await screen.findByRole("button", { name: "Make and link a lead page" }));
+    expect(await screen.findByRole("link", { name: "https://app.example/f/toothgel" })).toBeInTheDocument();
+    expect(screen.getByText("Second group: not eligible")).toBeInTheDocument();
+    expect(linkLeadPage).toHaveBeenCalledWith("a1", "7");
+    expect(screen.queryByRole("button", { name: "Make and link a lead page" })).toBeNull();
+  });
+
+  it("is hidden from people who cannot change ads and once the page is linked", async () => {
+    setup.mockResolvedValue({ campaign_id: "7", items });
+    show(<CampaignSetupPanel accountId="a1" campaignId="7" />);
+    expect(await screen.findByText("No lead page yet.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Make and link a lead page" })).toBeNull();
+  });
+});

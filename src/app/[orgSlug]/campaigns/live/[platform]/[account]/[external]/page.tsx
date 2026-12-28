@@ -18,6 +18,7 @@ import { CampaignSetupPanel } from "@/components/campaigns/campaign-setup-panel"
 import { GoogleAssetsPanel } from "@/components/campaigns/google-assets-panel";
 import { SearchThemesPanel } from "@/components/campaigns/search-themes-panel";
 import { BudgetCard } from "@/components/campaigns/budget-card";
+import { ChangeGoal } from "@/components/campaigns/change-goal";
 
 const num = new Intl.NumberFormat();
 // A campaign that may still serve can be ended, and one whose launch failed can be cleared away;
@@ -155,6 +156,7 @@ export default function LiveCampaignPage() {
                     <RotateCcw /> {retry.isPending ? "Trying again..." : "Try again"}
                   </Button>
                 )}
+                {!locked && !restricted && platform === "meta" && r.campaign_id && <ChangeGoal campaignId={r.campaign_id} status={r.status} />}
                 {!locked && !restricted && r.can_toggle && endable && (
                   <Button variant="outline" className="text-destructive" onClick={() => setEnding(true)}>
                     <CircleStop /> End campaign
@@ -196,7 +198,7 @@ export default function LiveCampaignPage() {
           {!restricted && (r.status === "active" || r.status === "paused" || r.status === "not_delivering" || r.status === "in_review") && (
             <BudgetCard platform={platform} accountId={account} campaignId={ext} campaignName={r.name} canEdit={!locked} />
           )}
-          {platform === "google" && !restricted && <CampaignSetupPanel accountId={account} campaignId={ext} />}
+          {platform === "google" && !restricted && <CampaignSetupPanel accountId={account} campaignId={ext} canEdit={!locked} />}
           {(platform === "google" || platform === "meta" || platform === "tiktok") && !restricted && (
             <div id="improvements" className="scroll-mt-24">
               <OptimiserPanel accountId={account} campaignId={ext} platform={platform} />

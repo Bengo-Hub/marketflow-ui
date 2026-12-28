@@ -47,6 +47,7 @@ describe("buildChoice", () => {
   it("sends the TikTok Smart Creative switch only for TikTok", () => {
     expect(buildChoice({ platforms: { tiktok: { smartCreative: false } } })).toEqual({ platforms: [{ platform: "tiktok", smart_creative: false }] });
     expect(buildChoice({ platforms: { meta: { smartCreative: true } } })).toEqual({});
+    expect(buildChoice({ platforms: { meta: { goal: "sales" }, google: { goal: "sales" } } })).toEqual({ platforms: [{ platform: "meta", goal: "sales" }] });
   });
 
   it("sends the area only when the owner chose one", () => {

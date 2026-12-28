@@ -1,4 +1,5 @@
 import { apiClient } from "./client";
+import type { Objective } from "./ads";
 
 /**
  * Ad autopilot (Sprint 20): agents that draft ads on a schedule, inside limits the owner sets. A
@@ -10,7 +11,7 @@ const base = "/api/v1/agents";
 
 export interface AutopilotConfig {
   offering_ids: string[];
-  objective: "whatsapp" | "leads" | "traffic";
+  objective: Objective;
   languages: string[];
   video_tiers: string[];
   cadence: "daily" | "weekly";

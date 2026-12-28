@@ -41,6 +41,7 @@ import {
 } from "@/lib/api/autopilot";
 import type { Offering } from "@/lib/api/creative";
 import { apiErrorMessage } from "@/lib/api/errors";
+import { AD_GOALS } from "@/lib/ads/goals";
 import { canCreateAgents, canSwitchOn, planSummary, refusalText, showUpgrade, upgradeHref } from "@/lib/studio/autopilot-plan";
 import {
   canOfferVetoWindow,
@@ -518,7 +519,7 @@ function Settings({ agent, onDone }: { agent: AutopilotAgent; onDone: () => void
   const [followCadence, setFollowCadence] = useState(cfg ? cfg.follow_cadence === true : true);
   const [useToday, setUseToday] = useState(cfg?.use_today_suggestions === true);
   const postingPlan = useBestTimes();
-  const [objective, setObjective] = useState<AutopilotConfig["objective"]>(cfg?.objective ?? "whatsapp");
+  const [objective, setObjective] = useState<AutopilotConfig["objective"]>(cfg?.objective ?? "leads");
   const [credits, setCredits] = useState(cfg?.monthly_credit_ceiling ?? 100);
   const [triggers, setTriggers] = useState(() => ruleTriggers(cfg));
   // The CPL stop (Sprint 20): 0 is off.
@@ -709,11 +710,13 @@ function Settings({ agent, onDone }: { agent: AutopilotAgent; onDone: () => void
         </label>
 
         <div className="grid gap-3 sm:grid-cols-2">
-          <Field label="What the ads ask people to do" htmlFor="ap-objective">
+          <Field label="Goal of the ads" htmlFor="ap-objective" hint={AD_GOALS.find((g) => g.value === objective)?.what}>
             <select id="ap-objective" className={inputClass} value={objective} onChange={(e) => setObjective(e.target.value as AutopilotConfig["objective"])}>
-              <option value="whatsapp">Message on WhatsApp</option>
-              <option value="leads">Fill a form</option>
-              <option value="traffic">Visit a link</option>
+              {AD_GOALS.map((g) => (
+                <option key={g.value} value={g.value}>
+                  {g.label}
+                </option>
+              ))}
             </select>
           </Field>
           <Field label="Most AI credits a month" htmlFor="ap-credits" required error={creditProblem} hint="The agent stops drafting for the month once it reaches this.">

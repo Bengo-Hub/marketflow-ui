@@ -11,7 +11,8 @@ const retry = vi.fn();
 
 vi.mock("next/navigation", () => ({ useParams: () => ({ orgSlug: "acme", id }) }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
-vi.mock("@/hooks/use-access", () => ({ useIsRestricted: () => false }));
+// Locked for admins only, so "Change goal", which reads the boost too, stays out of these tests.
+vi.mock("@/hooks/use-access", () => ({ useIsRestricted: () => false, useAdminLocked: () => true }));
 vi.mock("@/hooks/use-billing", () => ({ useCredits: () => ({ data: [] }) }));
 vi.mock("@/components/dashboard/charts", () => ({ LeadTrendChart: () => null }));
 vi.mock("@/lib/api/campaigns", async (orig) => ({

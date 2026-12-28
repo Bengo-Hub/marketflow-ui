@@ -228,10 +228,26 @@ describe("BoostDialog area and goal", () => {
     expect(screen.getByRole("tab", { name: "Whole country" })).toHaveAttribute("aria-selected", "true");
   });
 
-  it("starts on Fill a form and says when the privacy link is not the business's own", () => {
+  it("starts on Sales with the reason while Meta would refuse a form, and the owner can still switch", () => {
+    const terms = "https://www.facebook.com/ads/leadgen/tos";
+    presetMore = { objective: "sales", goal_note: "Meta runs form ads only after its terms are accepted.", lead_terms_url: terms };
+    show();
+    expect(screen.getByText("Goal of this ad")).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: "Sales" })).toBeChecked();
+    expect(screen.getByText(/only after its terms are accepted/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Accept Meta's lead ads terms" })).toHaveAttribute("href", terms);
+    go();
+    expect(launch.mock.calls[0][0]).toMatchObject({ objective: "sales" });
+    fireEvent.click(screen.getByRole("radio", { name: "Website visits" }));
+    fireEvent.change(screen.getByLabelText("Link"), { target: { value: "https://shop.example" } });
+    go();
+    expect(launch.mock.calls[1][0]).toMatchObject({ objective: "traffic", link: "https://shop.example" });
+  });
+
+  it("starts on Leads and says when the privacy link is not the business's own", () => {
     presetMore = { objective: undefined, privacy_url: "https://platform.example/privacy", privacy_prompt: "Add your own privacy policy link." };
     show();
-    expect(screen.getByRole("tab", { name: "Fill a form" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("radio", { name: "Leads" })).toBeChecked();
     expect(screen.getByText(/Add your own privacy policy link/)).toBeInTheDocument();
     go();
     expect(launch.mock.calls[0][0]).toMatchObject({ objective: "leads", privacy_url: "https://platform.example/privacy" });
