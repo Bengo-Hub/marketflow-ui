@@ -79,6 +79,18 @@ export const AD_STATUSES = ["active", "in_review", "not_delivering", "paused", "
 export const AD_DAYS = [7, 14, 30, 90] as const;
 export const PLATFORM_LABEL: Record<string, string> = { google: "Google Ads", meta: "Meta", tiktok: "TikTok", marketflow: "MarketFlow" };
 
+/**
+ * What ending or deleting a campaign did. kept is true when the platform refused to delete it, so
+ * it was archived or paused there instead; message says so with the platform's own reason.
+ */
+export interface EndResult {
+  status: string;
+  kept?: boolean;
+  paused_instead?: boolean;
+  message?: string;
+  reason?: string;
+}
+
 export const adCampaignsApi = {
   list: (days: number, refresh = false) =>
     apiClient.get<AdCampaignList>("/api/v1/ads/campaigns", { params: { days, refresh: refresh ? 1 : undefined } }).then((r) => r.data),
@@ -93,12 +105,12 @@ export const adCampaignsApi = {
   /** Ends the campaign for good on its platform (admins; audit logged; no undo on any platform). */
   end: (platform: string, account: string, external: string, name: string) =>
     apiClient
-      .post<{ status: string }>(`/api/v1/ads/campaigns/${platform}/${account}/${encodeURIComponent(external)}/end`, { name })
+      .post<EndResult>(`/api/v1/ads/campaigns/${platform}/${account}/${encodeURIComponent(external)}/end`, { name })
       .then((r) => r.data),
   /** Deletes the campaign on its platform and MarketFlow's record of it; its leads stay (admins; no undo). */
   remove: (platform: string, account: string, external: string, name: string) =>
     apiClient
-      .post<{ status: string }>(`/api/v1/ads/campaigns/${platform}/${account}/${encodeURIComponent(external)}/end`, { name, delete: true })
+      .post<EndResult>(`/api/v1/ads/campaigns/${platform}/${account}/${encodeURIComponent(external)}/end`, { name, delete: true })
       .then((r) => r.data),
 };
 

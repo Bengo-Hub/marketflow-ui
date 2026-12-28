@@ -68,10 +68,12 @@ export function UnifiedCampaigns({ orgSlug, isAdmin, restricted }: { orgSlug: st
   });
   const del = useMutation({
     mutationFn: (r: AdCampaignRow) => adCampaignsApi.remove(r.platform, r.account_id!, r.external_id!, r.name),
-    onSuccess: (_d, r) => {
+    onSuccess: (d, r) => {
       setDeleting(null);
-      done(`Campaign deleted on ${PLATFORM_LABEL[r.platform]} and in MarketFlow`);
-      // The platform list is cached; read it again so the row goes at once.
+      // A campaign the platform kept was not deleted, so it must not be reported as deleted.
+      if (d?.kept) toast.warning(d.message || `${PLATFORM_LABEL[r.platform]} did not delete the campaign`, { duration: 15_000 });
+      else done(`Campaign deleted on ${PLATFORM_LABEL[r.platform]} and in MarketFlow`);
+      // The platform list is cached; read it again so the row shows what the platform has now.
       refresh.mutate();
     },
     onError: (e) => toast.error(apiErrorMessage(e, "The platform did not delete the campaign")),

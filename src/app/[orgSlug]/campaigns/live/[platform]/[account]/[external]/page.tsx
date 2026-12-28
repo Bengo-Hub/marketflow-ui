@@ -47,14 +47,16 @@ export default function LiveCampaignPage() {
     },
     onError: (e) => toast.error(apiErrorMessage(e, "The platform did not accept the change")),
   });
-  // End for good (item 25): Google removes it, Meta archives it, TikTok deletes it; none can be
-  // undone, so the confirm offers Pause instead. Its archived videos can then be deleted forever.
+  // End for good (item 25): the campaign is deleted on its platform, which cannot be undone, so the
+  // confirm offers Pause instead. Its archived videos can then be deleted forever. When the
+  // platform refuses, the answer says what happened instead (archived or paused) and why.
   const [ending, setEnding] = useState(false);
   const end = useMutation({
     mutationFn: () => adCampaignsApi.end(platform, account, ext, r?.name ?? ""),
-    onSuccess: () => {
+    onSuccess: (d) => {
       setEnding(false);
-      toast.success("Campaign ended. Its archived videos can now be deleted forever.");
+      if (d?.kept) toast.warning(d.message || "The platform did not end the campaign", { duration: 15_000 });
+      else toast.success("Campaign ended. Its archived videos can now be deleted forever.");
       void qc.invalidateQueries({ queryKey: ["ad-campaign"] });
       void qc.invalidateQueries({ queryKey: ["ad-campaigns"] });
       void qc.invalidateQueries({ queryKey: ["campaigns"] });
