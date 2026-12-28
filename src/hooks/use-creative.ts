@@ -220,8 +220,6 @@ export function useDeleteBrief() {
   });
 }
 
-export const useDeleteVersion = (briefId: string) =>
-  useVersionAction(briefId, creativeApi.deleteVersion, "Deleted for good.", "Could not delete it");
 export const useRestoreVersion = (briefId: string) =>
   useVersionAction(briefId, creativeApi.restoreVersion, "Restored", "Could not restore it");
 export const useRedraw = (briefId: string) =>

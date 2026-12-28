@@ -10,7 +10,7 @@ import { MAX_SCENES, addScene, canMoveScene, canRemoveScene, moveScene, removeSc
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Field, GlassPanel, ToneBadge } from "@/components/ui-kit";
-import { DiscardDialog } from "@/components/studio/discard-dialog";
+import { DeleteForeverDialog, DiscardDialog } from "@/components/studio/discard-dialog";
 import { ChangeSceneDialog } from "@/components/studio/change-scene-dialog";
 import { VideoBudget } from "@/components/studio/video-budget";
 import { storedBudget } from "@/lib/studio/video-budget";
@@ -803,6 +803,7 @@ function Finished({
   const tenant = useTenantProfile();
   const flpSlug = tenant.data?.business_type === "flp" ? tenant.data.slug : null;
   const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [posting, setPosting] = useState(false);
   const [boosting, setBoosting] = useState(false);
   const [running, setRunning] = useState(false);
@@ -924,6 +925,12 @@ function Finished({
               <Trash2 /> Discard
             </Button>
           )}
+          {/* A posted video is deleted for good like a poster (owner, 2026-12-28); the calendar keeps its posts. */}
+          {version.status === "approved" && canApprove && !restricted && (
+            <Button variant="ghost" className="text-destructive" onClick={() => setDeleting(true)}>
+              <Trash2 /> Delete for good
+            </Button>
+          )}
         </div>
       )}
       {video && posting && (
@@ -959,6 +966,7 @@ function Finished({
         what="video"
         canDeleteForever={canApprove}
       />
+      <DeleteForeverDialog open={deleting} onOpenChange={setDeleting} briefId={briefId} versionId={version.id} what="video" />
     </div>
   );
 }

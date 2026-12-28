@@ -23,7 +23,7 @@ export function DeleteForeverDialog({
   onOpenChange: (open: boolean) => void;
   briefId: string;
   versionId: string;
-  /** "poster", "moving poster" */
+  /** "poster", "moving poster", "video" */
   what: string;
 }) {
   const forever = useDiscardForever(briefId);
@@ -35,9 +35,9 @@ export function DeleteForeverDialog({
         <DialogHeader>
           <DialogTitle>Delete this {what} for good?</DialogTitle>
           <DialogDescription>
-            Its picture files and the entry are deleted now, and the ad too if this is its last version. This cannot be undone.
-            A live ad or a scheduled post that uses it keeps it until you end or cancel it. Posts already on Facebook,
-            Instagram or TikTok stay there.
+            Its files and the entry are deleted now, and the ad too when nothing else finished is left in it. This cannot be
+            undone. A live ad or a scheduled post that uses it keeps it until you end or cancel it. Posts already on Facebook,
+            Instagram, YouTube or TikTok stay there, and your calendar keeps each one with its link.
           </DialogDescription>
         </DialogHeader>
         <DialogFooter className="flex-col gap-2 sm:flex-row">

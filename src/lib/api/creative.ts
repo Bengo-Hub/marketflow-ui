@@ -192,8 +192,6 @@ export const creativeApi = {
       .then((r) => r.data),
   /** Deletes an archived ad for good with every version and file (admins). 409 while a campaign or post still uses it. */
   deleteBrief: (id: string) => apiClient.delete(`${base}/briefs/${id}`).then(() => undefined),
-  /** Deletes a never-approved version for good, files included (admins). */
-  deleteVersion: (id: string) => apiClient.delete(`${base}/versions/${id}`).then(() => undefined),
   /** Brings back a discarded version while its files are still stored (admins). */
   restoreVersion: (id: string) => apiClient.post<CreativeVersion>(`${base}/versions/${id}/restore`).then((r) => r.data),
   /** Tells the API an approved video was downloaded (starts its 48-hour removal countdown). */
