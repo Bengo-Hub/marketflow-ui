@@ -62,6 +62,8 @@ export interface CreditSnapshot {
   overage_cap_kes: number;
   unit_price_kes: number;
   bundles: CreditBundle[];
+  /** What a purchase of another WhatsApp kind fills this kind up to; absent when credits do not move between kinds. */
+  starting_units?: number;
   /**
    * The current UTC month from the same ledger sums as the platform billing "used this month"
    * column: used is spends less refunds, added is bundles bought, grants and positive

@@ -293,6 +293,11 @@ export function WhatsAppPanel({ snaps, focused, onBuy, buying }: {
                 ))}
               </select>
               {chosen.explainer && <p className="text-xs text-muted-foreground">{chosen.explainer}</p>}
+              {snaps.some((s) => s.starting_units) && (
+                <p className="text-xs text-muted-foreground">
+                  Your bundle also tops up any kind that has run low. When a kind runs out, its messages use credits from the others.
+                </p>
+              )}
               <div className="grid grid-cols-2 gap-2">
                 {chosen.bundles.map((b) => {
                   const key = `${chosen.service}:${b.code}`;

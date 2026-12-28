@@ -40,7 +40,7 @@ vi.mock("@/components/billing/add-credits", () => ({
 vi.mock("@/components/billing/usage-card", () => ({ UsageCard: () => <div>usage card</div> }));
 
 import { CreditsSummaryCard, creditsRingState } from "./credits-ring";
-import { CreditHistory, CreditPanel } from "./credit-panels";
+import { CreditHistory, CreditPanel, WhatsAppPanel } from "./credit-panels";
 import BillingPage from "@/app/[orgSlug]/settings/billing/page";
 
 afterEach(cleanup);
@@ -74,6 +74,14 @@ describe("AI credits everywhere", () => {
     cleanup();
     render(<CreditPanel snap={hadia} onBuy={vi.fn()} buying={null} />);
     expect(screen.queryByText(/owed for work/)).toBeNull();
+  });
+
+  it("the WhatsApp card says a bundle tops up the other kinds, only when the server does that", () => {
+    const updates = { ...hadia, service: "whatsapp_utility", label: "WhatsApp updates", group: "whatsapp", bundles: [{ code: "bundle_500", units: 500, price_kes: 500 }] };
+    const { rerender } = render(<WhatsAppPanel snaps={[{ ...updates, starting_units: 20 }]} onBuy={vi.fn()} buying={null} />);
+    expect(screen.getByText(/also tops up any kind that has run low/)).toBeInTheDocument();
+    rerender(<WhatsAppPanel snaps={[updates]} onBuy={vi.fn()} buying={null} />);
+    expect(screen.queryByText(/also tops up any kind/)).toBeNull();
   });
 
   it("the billing page says when a paid purchase is still being added or gave up", () => {
