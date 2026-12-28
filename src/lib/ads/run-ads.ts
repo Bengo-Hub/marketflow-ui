@@ -102,6 +102,8 @@ export interface RunAdsForm {
   platforms: Partial<Record<string, PlatformForm>>;
   /** Where the ads show; undefined keeps the default (near the business's city). */
   area?: RunArea;
+  /** How far around the city, in km; undefined keeps the default. */
+  radiusKm?: number;
 }
 
 export const EMPTY_FORM: RunAdsForm = { platforms: {} };
@@ -127,6 +129,7 @@ export function buildChoice(form: RunAdsForm): RunChoice {
   }
   if (platforms.length) out.platforms = platforms;
   if (form.area) out.area = form.area;
+  if (form.radiusKm && form.area !== "country") out.radius_km = Math.round(form.radiusKm);
   if (form.currency && (out.total_cap !== undefined || platforms.some((c) => c.daily))) out.currency = form.currency;
   return out;
 }

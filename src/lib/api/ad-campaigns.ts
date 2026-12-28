@@ -75,17 +75,22 @@ export interface AdCampaignDetail {
   source: AdCampaignSource;
 }
 
-export const AD_STATUSES = ["active", "in_review", "not_delivering", "paused", "draft", "completed", "failed", "removed"] as const;
+/** The status code of a boost MarketFlow is still setting up: its row changes by itself. */
+export const LAUNCH_RUNNING = "LAUNCH_RUNNING";
+/** A campaign the owner deleted and the platform has not removed yet; MarketFlow keeps asking. */
+export const AD_DELETING = "deleting";
+export const AD_STATUSES = ["active", "in_review", "not_delivering", "paused", "draft", "completed", "failed", AD_DELETING, "removed"] as const;
 export const AD_DAYS = [7, 14, 30, 90] as const;
 export const PLATFORM_LABEL: Record<string, string> = { google: "Google Ads", meta: "Meta", tiktok: "TikTok", marketflow: "MarketFlow" };
 
 /**
- * What ending or deleting a campaign did. kept is true when the platform refused to delete it, so
- * it was archived or paused there instead; message says so with the platform's own reason.
+ * What ending or deleting a campaign did. kept is true when the platform still has it; message says
+ * so with the platform's own reason. asked says MarketFlow goes on asking for the delete itself.
  */
 export interface EndResult {
   status: string;
   kept?: boolean;
+  asked?: boolean;
   paused_instead?: boolean;
   message?: string;
   reason?: string;
@@ -123,12 +128,15 @@ export interface AdCampaignFilters {
   made?: string;
 }
 
-/** The rows that match every set filter; an empty or "all" filter matches everything. */
+/**
+ * The rows that match every set filter; an empty or "all" filter matches everything, except that a
+ * campaign being deleted shows only under its own status.
+ */
 export function filterAdCampaigns(rows: AdCampaignRow[], f: AdCampaignFilters): AdCampaignRow[] {
   const words = (f.q ?? "").toLowerCase().split(/\s+/).filter(Boolean);
   return rows.filter((r) => {
     if (f.platform && f.platform !== "all" && r.platform !== f.platform) return false;
-    if (f.status && f.status !== "all" && r.status !== f.status) return false;
+    if (f.status && f.status !== "all" ? r.status !== f.status : r.status === AD_DELETING) return false;
     if (f.made === "yes" && !r.made_in_marketflow) return false;
     if (f.made === "no" && r.made_in_marketflow) return false;
     if (words.length) {

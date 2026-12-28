@@ -50,6 +50,7 @@ import {
   type RunAdsForm,
 } from "@/lib/ads/run-ads";
 import { applyRecommendation, includeOptimisation, needsChange, recommendationText } from "@/lib/ads/budget-check";
+import { DEFAULT_RADIUS_KM, radiusOptions } from "@/lib/ads/radius";
 import { cn } from "@/lib/utils";
 
 const RESULT_TONE: Record<string, Tone> = { created: "success", guided: "info", failed: "danger", skipped: "neutral" };
@@ -304,7 +305,13 @@ export function RunAdsDialog({ open, onOpenChange, versionId }: { open: boolean;
                 />
               </Field>
             </div>
-            <AreaChoice plan={p} value={form.area} onChange={(area) => setForm((f) => ({ ...f, area }))} />
+            <AreaChoice
+              plan={p}
+              value={form.area}
+              onChange={(area) => setForm((f) => ({ ...f, area }))}
+              radius={form.radiusKm}
+              onRadius={(radiusKm) => setForm((f) => ({ ...f, radiusKm }))}
+            />
 
             {p.platforms.map((pp) => (
               <PlatformCard
@@ -457,7 +464,22 @@ export function FundingLine({ pp }: { pp: PlatformPlan }) {
  * and the plan showed no area). Near the business's city is the default; each platform's card says
  * the area it really uses, because Google and TikTok take no kilometres.
  */
-export function AreaChoice({ plan, value, onChange }: { plan: Pick<RunPlan, "area" | "area_city">; value?: RunArea; onChange: (a: RunArea) => void }) {
+export function AreaChoice({
+  plan,
+  value,
+  onChange,
+  radius,
+  onRadius,
+}: {
+  plan: Pick<RunPlan, "area" | "area_city" | "radius_km">;
+  value?: RunArea;
+  onChange: (a: RunArea) => void;
+  /** The distance the owner chose; undefined keeps the plan's. */
+  radius?: number;
+  onRadius?: (km: number) => void;
+}) {
+  const near = (value ?? plan.area) === "near";
+  const km = radius ?? plan.radius_km ?? DEFAULT_RADIUS_KM;
   if (!plan.area) return null; // an API from before the area existed
   if (!plan.area_city) {
     return (
@@ -478,6 +500,22 @@ export function AreaChoice({ plan, value, onChange }: { plan: Pick<RunPlan, "are
           { value: "country" as const, label: "Whole country" },
         ]}
       />
+      {near && onRadius && (
+        <Field label={`How far around ${plan.area_city}`} htmlFor="run-radius" hint="For Facebook and Instagram. Google Ads takes the county and TikTok its own list of places.">
+          <select
+            id="run-radius"
+            className="min-h-11 w-full rounded-lg border border-input bg-background px-3 text-sm"
+            value={km}
+            onChange={(e) => onRadius(Number(e.target.value))}
+          >
+            {radiusOptions(undefined, km).map((n) => (
+              <option key={n} value={n}>
+                {n} km
+              </option>
+            ))}
+          </select>
+        </Field>
+      )}
       <p className="text-xs text-muted-foreground">Near you suits classes, shops and visits. Choose the whole country when you deliver or work online.</p>
     </div>
   );

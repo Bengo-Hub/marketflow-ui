@@ -8,12 +8,11 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
 import { CapsuleTabs, Field, ToneBadge, humanize, type Tone } from "@/components/ui-kit";
 import { DeleteForeverDialog, DiscardDialog } from "@/components/studio/discard-dialog";
-import { BuyCreditsBadge, useAiCreditsOut } from "@/components/billing/buy-credits-badge";
 import { DeleteVersionButton, RestoreVersionButton } from "@/components/studio/delete-version-button";
-import { useApprove, useExtend, useMotion, useRevise, useDownloadAsset } from "@/hooks/use-creative";
+import { MotionForm } from "@/components/studio/motion-form";
+import { useApprove, useExtend, useRevise, useDownloadAsset } from "@/hooks/use-creative";
 import { useCanPublish, useIsRestricted } from "@/hooks/use-access";
 import { PublishDialog } from "@/components/studio/publish-dialog";
 import { BoostDialog } from "@/components/studio/boost-dialog";
@@ -21,7 +20,7 @@ import { RunAdsDialog } from "@/components/studio/run-ads-dialog";
 import { RedrawDialog, canRedraw } from "@/components/studio/redraw-dialog";
 import { adWords } from "@/lib/studio/post-caption";
 import { apiErrorMessage } from "@/lib/api/errors";
-import { creativeApi, expiresAt, IN_PROGRESS, mainAsset, posterFrame, STATUS_LABEL, type CreativeVersion, type Tier, type VersionStatus } from "@/lib/api/creative";
+import { creativeApi, expiresAt, IN_PROGRESS, mainAsset, posterFrame, STATUS_LABEL, type CreativeVersion, type VersionStatus } from "@/lib/api/creative";
 import { uploadDeletedAfterPost } from "@/lib/studio/upload-post";
 import { API_URL } from "@/lib/urls";
 import { cn } from "@/lib/utils";
@@ -37,7 +36,7 @@ const TONE: Record<VersionStatus, Tone> = {
   superseded: "neutral",
 };
 
-const ASPECT: Record<string, string> = { "1080x1080": "aspect-square", "1080x1350": "aspect-[4/5]", "1080x1920": "aspect-[9/16]" };
+const ASPECT: Record<string, string> = { "1080x1080": "aspect-square", "1080x1350": "aspect-[4/5]", "1080x1920": "aspect-[9/16]", "1920x1080": "aspect-video" };
 const when = new Intl.DateTimeFormat("en-KE", { dateStyle: "medium", timeStyle: "short" });
 
 type Open = "revise" | "motion" | "share" | "discard" | "post" | "redraw" | "runads" | "boost" | "forever" | null;
@@ -347,37 +346,6 @@ function ReviseForm({ briefId, version: v, onDone }: { briefId: string; version:
           onClick={() => revise.mutate({ id: v.id, data: Object.fromEntries(Object.entries(words).map(([k, s]) => [k, s.trim()])) }, { onSuccess: onDone })}
         >
           {revise.isPending ? "Saving..." : "Make new version"}
-        </Button>
-      </DialogFooter>
-    </>
-  );
-}
-
-function MotionForm({ briefId, version: v, onDone }: { briefId: string; version: CreativeVersion; onDone: () => void }) {
-  const motion = useMotion(briefId);
-  const [prompt, setPrompt] = useState("");
-  const [seconds, setSeconds] = useState("5");
-  const [tier, setTier] = useState<Tier>("standard");
-  const credits = useAiCreditsOut();
-  return (
-    <>
-      <div className="space-y-4">
-        <p className="text-sm text-muted-foreground">A short clip of version {v.version_no} for Reels, Stories and Status. It takes a few minutes and uses AI credits.</p>
-        {credits.out && <BuyCreditsBadge />}
-        <Field label="Movement" htmlFor="mo-p" hint="Optional. For example: slow push in, steam rising from the cup.">
-          <Textarea id="mo-p" rows={2} value={prompt} maxLength={500} onChange={(e) => setPrompt(e.target.value)} />
-        </Field>
-        <Field label="Length">
-          <CapsuleTabs label="Length in seconds" value={seconds} onChange={setSeconds} options={["4", "5", "8", "10"].map((s) => ({ value: s, label: `${s} s` }))} />
-        </Field>
-        <Field label="Quality">
-          <CapsuleTabs label="Quality" value={tier} onChange={setTier} options={[{ value: "standard", label: "Standard" }, { value: "premium", label: "Premium" }]} />
-        </Field>
-      </div>
-      <DialogFooter>
-        <Button variant="outline" onClick={onDone}>Cancel</Button>
-        <Button disabled={motion.isPending || credits.out} onClick={() => motion.mutate({ id: v.id, data: { prompt: prompt.trim() || undefined, seconds: Number(seconds), tier } }, { onSuccess: onDone })}>
-          {motion.isPending ? "Starting..." : "Make motion poster"}
         </Button>
       </DialogFooter>
     </>

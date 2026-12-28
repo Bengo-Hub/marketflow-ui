@@ -14,7 +14,7 @@ import { CapsuleTabs, ConfirmDialog, EmptyState, ListFilterBar, ListSearchInput,
 import { apiErrorMessage } from "@/lib/api/errors";
 import { campaignsApi, formatMoney } from "@/lib/api/campaigns";
 import { LIST_PAGE_SIZE } from "@/lib/api/types";
-import { AD_DAYS, AD_STATUSES, PLATFORM_LABEL, adCampaignsApi, pageAdCampaigns, rowHref, type AdCampaignRow } from "@/lib/api/ad-campaigns";
+import { AD_DAYS, AD_DELETING, AD_STATUSES, PLATFORM_LABEL, adCampaignsApi, pageAdCampaigns, rowHref, type AdCampaignRow } from "@/lib/api/ad-campaigns";
 
 const timeFmt = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
 const num = new Intl.NumberFormat();
@@ -208,6 +208,7 @@ export function UnifiedCampaigns({ orgSlug, isAdmin, restricted }: { orgSlug: st
   ];
   const oldest = (data?.sources ?? []).map((s) => s.read_at).filter((t) => t && !t.startsWith("0001")).sort()[0];
   const failed = (data?.sources ?? []).filter((s) => s.error);
+  const beingDeleted = (data?.data ?? []).filter((r) => r.status === AD_DELETING).length;
 
   return (
     <div className="space-y-4">
@@ -224,7 +225,10 @@ export function UnifiedCampaigns({ orgSlug, isAdmin, restricted }: { orgSlug: st
         label="Status"
         value={status}
         onChange={set(setStatus)}
-        options={[{ value: "all", label: "All" }, ...AD_STATUSES.map((s) => ({ value: s, label: humanize(s) }))]}
+        options={[
+          { value: "all", label: "All" },
+          ...AD_STATUSES.filter((s) => s !== AD_DELETING || beingDeleted > 0 || status === s).map((s) => ({ value: s, label: s === AD_DELETING ? "Being deleted" : humanize(s) })),
+        ]}
       />
       <ListFilterBar active={hasFilters} onClear={reset}>
         <ListSearchInput search={search} label="Search campaigns" placeholder="Search name, account or goal" />
@@ -248,6 +252,14 @@ export function UnifiedCampaigns({ orgSlug, isAdmin, restricted }: { orgSlug: st
               <RefreshCw className={refresh.isPending ? "animate-spin" : undefined} /> {refresh.isPending ? "Reading..." : "Refresh now"}
             </Button>
           )}
+        </div>
+      )}
+      {beingDeleted > 0 && status !== AD_DELETING && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-border bg-background/60 px-4 py-2.5 text-sm text-muted-foreground" role="status">
+          <span>
+            {beingDeleted === 1 ? "1 campaign is" : `${beingDeleted} campaigns are`} waiting to be deleted by the platform. MarketFlow keeps asking until they are gone, and they spend nothing.
+          </span>
+          <Button size="sm" variant="outline" onClick={() => set(setStatus)(AD_DELETING)}>Show</Button>
         </div>
       )}
       {failed.map((s) => (

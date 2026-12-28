@@ -128,6 +128,14 @@ export interface MotionInput {
   tier?: Tier;
 }
 
+/** What the "Make it move" box starts with (POST /creative/versions/{id}/motion-idea). */
+export interface MotionIdea {
+  prompt: string;
+  seconds: number;
+  /** The poster was uploaded with its own words, which stay as printed. */
+  keeps_words: boolean;
+}
+
 /** GET /api/v1/os/creative/quote on marketflow-ai. balance -1 means unlimited or unknown. */
 export interface CreativeQuote {
   /** The tier the poster is made and charged at (the platform's premium default included). */
@@ -206,6 +214,8 @@ export const creativeApi = {
   redraw: (id: string) => apiClient.post<CreativeVersion>(`${base}/versions/${id}/redraw`).then((r) => r.data),
   revise: (id: string, data: ReviseInput) => apiClient.post<CreativeVersion>(`${base}/versions/${id}/revise`, data).then((r) => r.data),
   extend: (id: string) => apiClient.post<CreativeVersion>(`${base}/versions/${id}/extend`).then((r) => r.data),
+  /** The movement suggested for a poster, read from the poster itself; the first reading takes some seconds. */
+  motionIdea: (id: string) => apiClient.post<MotionIdea>(`${base}/versions/${id}/motion-idea`, undefined, { timeout: 58_000 }).then((r) => r.data),
   motion: (id: string, data: MotionInput) => apiClient.post<CreativeVersion>(`${base}/versions/${id}/motion`, data).then((r) => r.data),
   reviewLink: (id: string, hours: number) => apiClient.post<ReviewLink>(`${base}/versions/${id}/review-link`, { hours }).then((r) => r.data),
   revokeReviewLinks: (id: string) => apiClient.delete(`${base}/versions/${id}/review-link`).then(() => undefined),

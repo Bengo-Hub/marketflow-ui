@@ -52,6 +52,19 @@ describe("AreaChoice", () => {
     expect(onChange).toHaveBeenCalledWith("country");
   });
 
+  it("offers 25 to 65 km around the town, 45 to start with", () => {
+    const onRadius = vi.fn();
+    const plan = { area: "near" as const, area_city: "Nairobi", radius_km: 45 };
+    const { rerender } = render(<AreaChoice plan={plan} onChange={vi.fn()} onRadius={onRadius} />);
+    const select = screen.getByLabelText("How far around Nairobi") as HTMLSelectElement;
+    expect(select.value).toBe("45");
+    expect(Array.from(select.options).map((o) => Number(o.value))).toEqual([25, 30, 35, 40, 45, 50, 55, 60, 65]);
+    fireEvent.change(select, { target: { value: "30" } });
+    expect(onRadius).toHaveBeenCalledWith(30);
+    rerender(<AreaChoice plan={plan} value="country" onChange={vi.fn()} onRadius={onRadius} />);
+    expect(screen.queryByLabelText("How far around Nairobi")).toBeNull();
+  });
+
   it("says how to get the choice without a city, and stays away on an older API", () => {
     const { container, rerender } = render(<AreaChoice plan={{ area: "country" }} onChange={vi.fn()} />);
     expect(screen.getByText(/Add your head office city/)).toBeTruthy();

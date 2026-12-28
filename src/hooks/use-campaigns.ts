@@ -57,7 +57,9 @@ export function useSaveCampaign() {
  * Whether a failed Meta boost can be tried again (the boost GET's retryable). Asked only for a
  * failed boost, so other campaigns make no extra call.
  */
-export function useBoostRetryable(c: Campaign | undefined) {
+export function useBoostRetryable(
+  c: (Pick<Campaign, "id" | "status" | "platform"> & Partial<Pick<Campaign, "connected_account_id" | "meta_campaign_id">>) | undefined,
+) {
   const failedBoost = !!c && c.status === "failed" && c.platform === "meta" && runsOnAdPlatform(c);
   return useQuery({
     queryKey: ["boost", c?.id, "retryable"],
@@ -77,6 +79,8 @@ export function useBoostRetry() {
       toast.success("Trying the boost again. It carries on from where it stopped.");
       invalidate(id);
       void qc.invalidateQueries({ queryKey: ["boost", id] });
+      void qc.invalidateQueries({ queryKey: ["ad-campaign"] });
+      void qc.invalidateQueries({ queryKey: ["ad-campaigns"] });
     },
     onError: (e) => toast.error(apiErrorMessage(e, "Could not try the boost again")),
   });

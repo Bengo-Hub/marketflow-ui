@@ -14,6 +14,17 @@ export function useBoostPreset(versionId: string | undefined, enabled = true) {
   return useQuery({ queryKey: ["boost-preset", versionId], queryFn: () => adsApi.boostPreset(versionId!), enabled: enabled && !!versionId, staleTime: 60_000, retry: false });
 }
 
+/** The interests a boost's audience starts from; finding them the first time takes some seconds. */
+export function useBoostAudience(versionId: string | undefined, accountID: string, enabled = true) {
+  return useQuery({
+    queryKey: ["boost-audience", versionId, accountID],
+    queryFn: () => adsApi.boostAudience(versionId!, accountID),
+    enabled: enabled && !!versionId && !!accountID,
+    staleTime: 300_000,
+    retry: false,
+  });
+}
+
 /**
  * The live quote; it refreshes when the account, budget, days or budget mode change. With mode
  * "daily", budget is the amount for each day.

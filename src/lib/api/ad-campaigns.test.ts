@@ -43,6 +43,13 @@ describe("pageAdCampaigns", () => {
     expect(pageAdCampaigns(rows, { q: "aloe shop" }, null, 1, 20).data.map((r) => r.key)).toEqual(["Aloe December"]);
   });
 
+  it("shows a campaign being deleted only under its own status", () => {
+    const more = [...rows, row("Old post", { status: "deleting" })];
+    expect(pageAdCampaigns(more, {}, null, 1, 20).total).toBe(4);
+    expect(pageAdCampaigns(more, { status: "all", q: "old" }, null, 1, 20).total).toBe(0);
+    expect(pageAdCampaigns(more, { status: "deleting" }, null, 1, 20).data.map((r) => r.key)).toEqual(["Old post"]);
+  });
+
   it("sorts numbers and names over the whole list before paging", () => {
     expect(pageAdCampaigns(rows, {}, { key: "spend", dir: "desc" }, 1, 1).data[0].key).toBe("Gel promo");
     expect(pageAdCampaigns(rows, {}, { key: "name", dir: "asc" }, 1, 2).data.map((r) => r.key)).toEqual(["Aloe December", "Aloe January"]);

@@ -9,6 +9,9 @@ const sendOtp = vi.fn<(body: Record<string, unknown>, o: Opts) => void>();
 let reviewTips: { code: string; message: string; apply?: Record<string, unknown> }[] = [];
 // What the preset adds or replaces (the business's own city, the goal, the privacy link).
 let presetMore: Record<string, unknown> = {};
+// What the interests request answers, and what a connected ad account adds.
+let audience: { applies: boolean; interests: { id: string; name: string }[] | null } | undefined;
+let accountMore: Record<string, unknown> = {};
 const findCities = vi.fn(async () => [{ key: "99", name: "Kakamega", region: "Kakamega County", country_code: "KE" }]);
 
 vi.mock("next/navigation", () => ({ useParams: () => ({ orgSlug: "shop" }) }));
@@ -20,7 +23,7 @@ vi.mock("@/hooks/use-publishing", () => ({
   usePublishAccounts: () => ({ data: [{ id: "pg1", platform: "facebook", display_name: "Shop Page" }] }),
 }));
 vi.mock("@/hooks/use-ads", () => ({
-  useAdAccounts: () => ({ isSuccess: true, data: [{ connected_account_id: "a1", name: "Shop Ads", currency: "KES", active: true }] }),
+  useAdAccounts: () => ({ isSuccess: true, data: [{ connected_account_id: "a1", name: "Shop Ads", currency: "KES", active: true, ...accountMore }] }),
   useBoostPreset: () => ({
     data: { objective: "whatsapp", days: 7, budgets: { a1: 60000 }, message: "Fresh bread daily", link: "", privacy_url: "", ...presetMore },
   }),
@@ -33,6 +36,7 @@ vi.mock("@/hooks/use-ads", () => ({
   useLaunchBoost: () => ({ mutate: launch, isPending: false }),
   useBoostOtp: () => ({ mutate: sendOtp, isPending: false }),
   useBoostReview: () => ({ data: reviewTips }),
+  useBoostAudience: () => ({ isLoading: false, data: audience }),
 }));
 
 import { adsApi } from "@/lib/api/ads";
@@ -55,6 +59,8 @@ beforeEach(() => {
   launch.mockReset();
   sendOtp.mockReset();
   presetMore = {};
+  audience = undefined;
+  accountMore = {};
 });
 // This project runs vitest without globals, so Testing Library cannot unmount on its own.
 afterEach(cleanup);
@@ -133,18 +139,23 @@ describe("BoostDialog review tips", () => {
     reviewTips = [];
   });
 
-  it("fills the headline from its tip and sends it with the boost", () => {
+  it("has the written headline in the form from the start and keeps what the owner types", () => {
     reviewTips = [{ code: "headline", message: "Add a headline", apply: { headline: "Coding class for kids 6-10 in Kisumu" } }];
     render(
       <QueryClientProvider client={new QueryClient()}>
         <BoostDialog open onOpenChange={() => {}} assetId="v1" defaultText="Fresh bread daily" />
       </QueryClientProvider>,
     );
-    fireEvent.click(screen.getByRole("button", { name: "Use this" }));
-    expect(screen.getByLabelText("Headline")).toHaveValue("Coding class for kids 6-10 in Kisumu");
-    launch.mockImplementationOnce(() => {});
+    const headline = screen.getByLabelText("Headline");
+    expect(headline).toHaveValue("Coding class for kids 6-10 in Kisumu");
     fireEvent.click(screen.getByRole("button", { name: "Confirm and launch" }));
     expect(launch.mock.calls[0][0]).toMatchObject({ headline: "Coding class for kids 6-10 in Kisumu" });
+
+    // Emptied by the owner, it stays empty until they take the tip again.
+    fireEvent.change(headline, { target: { value: "" } });
+    expect(headline).toHaveValue("");
+    fireEvent.click(screen.getByRole("button", { name: "Use this" }));
+    expect(headline).toHaveValue("Coding class for kids 6-10 in Kisumu");
     reviewTips = [];
   });
 });
@@ -192,6 +203,26 @@ describe("BoostDialog area and goal", () => {
     expect(screen.getByRole("button", { name: "Confirm and launch" })).toBeDisabled();
   });
 
+  it("offers 25 to 65 km", () => {
+    presetMore = { cities: [kisumu], radius_km: 45, radius_min_km: 25, radius_max_km: 65 };
+    show();
+    const select = screen.getByLabelText("How far around") as HTMLSelectElement;
+    expect(select.value).toBe("45");
+    expect(Array.from(select.options).map((o) => Number(o.value))).toEqual([25, 30, 35, 40, 45, 50, 55, 60, 65]);
+  });
+
+  it("starts near a town Meta gave no answer for, with the town already searched", async () => {
+    presetMore = { cities: [], place: "Kakamega" };
+    show();
+    expect(screen.getByRole("tab", { name: "Near my places" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByLabelText("Add a town or city")).toHaveValue("Kakamega");
+    expect(screen.getByRole("button", { name: "Confirm and launch" })).toBeDisabled();
+    fireEvent.change(screen.getByLabelText("How far around"), { target: { value: "30" } });
+    fireEvent.click(await screen.findByRole("button", { name: /Kakamega, Kakamega County/ }));
+    go();
+    expect(launch.mock.calls[0][0]).toMatchObject({ cities: [{ key: "99", radius_km: 30 }] });
+  });
+
   it("covers the whole country when the business has no city", () => {
     show();
     expect(screen.getByRole("tab", { name: "Whole country" })).toHaveAttribute("aria-selected", "true");
@@ -204,6 +235,52 @@ describe("BoostDialog area and goal", () => {
     expect(screen.getByText(/Add your own privacy policy link/)).toBeInTheDocument();
     go();
     expect(launch.mock.calls[0][0]).toMatchObject({ objective: "leads", privacy_url: "https://platform.example/privacy" });
+  });
+});
+
+describe("BoostDialog interests and account login", () => {
+  const show = () =>
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <BoostDialog open onOpenChange={() => {}} assetId="v1" versionId="ver1" defaultText="Fresh bread daily" />
+      </QueryClientProvider>,
+    );
+  const sent = () => {
+    launch.mockReset();
+    fireEvent.click(screen.getByRole("button", { name: "Confirm and launch" }));
+    return launch.mock.calls[0][0];
+  };
+
+  it("shows the interests found, sends them and lets the owner remove them", () => {
+    audience = { applies: true, interests: [{ id: "1", name: "Baking" }, { id: "2", name: "Bread" }] };
+    show();
+    expect(sent()).toMatchObject({ interests: [{ id: "1", name: "Baking" }, { id: "2", name: "Bread" }] });
+    fireEvent.click(screen.getByRole("button", { name: "Remove the interest Baking" }));
+    expect(sent()).toMatchObject({ interests: [{ id: "2", name: "Bread" }] });
+    fireEvent.click(screen.getByRole("button", { name: "Remove the interest Bread" }));
+    expect(sent()).toMatchObject({ interests: [] });
+    expect(screen.getByText(/Meta finds the people itself/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Put back what MarketFlow found" }));
+    expect(sent()).toMatchObject({ interests: [{ id: "1" }, { id: "2" }] });
+  });
+
+  it("leaves the interests to the launch when they were not found now or do not apply", () => {
+    audience = { applies: true, interests: null };
+    show();
+    expect(screen.getByText(/looks again when you launch/)).toBeInTheDocument();
+    expect(sent()).not.toHaveProperty("interests");
+    cleanup();
+    audience = { applies: false, interests: null };
+    show();
+    expect(screen.queryByText("Interests to start from")).toBeNull();
+    expect(sent()).not.toHaveProperty("interests");
+  });
+
+  it("links to connecting Meta again when Meta ended the login", () => {
+    accountMore = { active: false, reconnect: true, problem: "Meta ended this login." };
+    show();
+    expect(screen.getByText(/Meta ended the login behind Shop Ads/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Connect Meta again" })).toHaveAttribute("href", "/shop/settings/integrations");
   });
 });
 

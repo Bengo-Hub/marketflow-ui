@@ -32,6 +32,7 @@ vi.mock("@/hooks/use-ads", () => ({
   useLaunchBoost: () => ({ mutate: launch, isPending: false }),
   useBoostOtp: () => ({ mutate: vi.fn(), isPending: false }),
   useBoostReview: () => ({ data: [] }),
+  useBoostAudience: () => ({ isLoading: false, data: undefined }),
 }));
 
 import { BoostDialog } from "./boost-dialog";

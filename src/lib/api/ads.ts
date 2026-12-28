@@ -18,6 +18,8 @@ export interface AdAccount {
   currency?: string;
   active: boolean;
   problem?: string;
+  /** Only connecting Meta again clears the problem (its login ended). */
+  reconnect?: boolean;
   funding?: Funding;
 }
 
@@ -139,7 +141,28 @@ export interface BoostPreset {
   privacy_prompt?: string;
   /** Where the ad shows from the start: the business's city with a radius. Missing on an older server. */
   cities?: GeoCity[];
+  /** The business's town; with no cities the ad platform could not be asked or does not know it. */
+  place?: string;
+  /** The distance a place starts with and its limits, in km. */
+  radius_km?: number;
+  radius_min_km?: number;
+  radius_max_km?: number;
   age_min?: number;
+}
+
+/** One interest Meta's ad targeting knows. */
+export interface AdInterest {
+  id: string;
+  name: string;
+}
+
+/**
+ * GET /ads/boost-audience: the interests a boost's audience starts from. applies is false when they
+ * are switched off or not in the plan; interests is null when they could not be found now.
+ */
+export interface BoostAudience {
+  applies: boolean;
+  interests: AdInterest[] | null;
 }
 
 export interface BoostInput {
@@ -165,6 +188,8 @@ export interface BoostInput {
   countries?: string[];
   /** Places with a radius; when set they replace the countries (a local business). */
   cities?: GeoCity[];
+  /** Where Meta starts looking. Left out: found at launch; an empty list: none. */
+  interests?: AdInterest[];
   age_min?: number;
   age_max?: number;
   /** Sent with the code when a boost needs WhatsApp confirmation (see BoostOtp). */
@@ -242,6 +267,8 @@ export interface Boost {
 
 export const adsApi = {
   boostPreset: (versionId: string) => apiClient.get<BoostPreset>(`${base}/boost-preset`, { params: { version_id: versionId } }).then((r) => r.data),
+  boostAudience: (versionId: string, accountID: string) =>
+    apiClient.get<BoostAudience>(`${base}/boost-audience`, { params: { version_id: versionId, ad_account_id: accountID } }).then((r) => r.data),
   accounts: () => apiClient.get<{ data: AdAccount[] }>(`${base}/accounts`).then((r) => r.data.data),
   /** A KES ad account (Nairobi time) in the client's business portfolio, so Meta offers M-Pesa. */
   createKES: (b: { page_connected_id?: string; business_id?: string; name?: string }) =>
@@ -414,6 +441,8 @@ export interface RunPlan {
   area?: RunArea;
   /** The city "near" means; absent when the business has no head office city, so there is no choice. */
   area_city?: string;
+  /** How far around it the Meta ad shows (Google and TikTok take no kilometres). */
+  radius_km?: number;
 }
 
 export interface PlatformChoice {
@@ -433,6 +462,8 @@ export interface RunChoice {
   total_cap?: number;
   platforms?: PlatformChoice[];
   area?: RunArea;
+  /** The distance around the town for "near", 25 to 65 km. */
+  radius_km?: number;
 }
 
 export interface RunAdsInput extends RunChoice {

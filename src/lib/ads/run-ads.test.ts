@@ -52,6 +52,12 @@ describe("buildChoice", () => {
   it("sends the area only when the owner chose one", () => {
     expect(buildChoice({ area: "country", platforms: {} })).toEqual({ area: "country" });
   });
+
+  it("sends the distance around the town, and none for the whole country", () => {
+    expect(buildChoice({ radiusKm: 30, platforms: {} })).toEqual({ radius_km: 30 });
+    expect(buildChoice({ area: "near", radiusKm: 65, platforms: {} })).toEqual({ area: "near", radius_km: 65 });
+    expect(buildChoice({ area: "country", radiusKm: 30, platforms: {} })).toEqual({ area: "country" });
+  });
 });
 
 describe("estimates", () => {

@@ -5,13 +5,14 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { AlertTriangle, ArrowLeft, CircleStop, ExternalLink, Eye, Pause, Play } from "lucide-react";
+import { AlertTriangle, ArrowLeft, CircleStop, ExternalLink, Eye, Pause, Play, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { CapsuleTabs, ConfirmDialog, ErrorState, GlassPanel, StatusBadge, ToneBadge } from "@/components/ui-kit";
 import { useAdminLocked, useIsRestricted } from "@/hooks/use-access";
+import { useBoostRetry, useBoostRetryable } from "@/hooks/use-campaigns";
 import { apiErrorMessage } from "@/lib/api/errors";
 import { formatMoney } from "@/lib/api/campaigns";
-import { AD_DAYS, PLATFORM_LABEL, adCampaignsApi } from "@/lib/api/ad-campaigns";
+import { AD_DAYS, LAUNCH_RUNNING, PLATFORM_LABEL, adCampaignsApi } from "@/lib/api/ad-campaigns";
 import { OptimiserPanel } from "@/components/campaigns/optimiser-panel";
 import { CampaignSetupPanel } from "@/components/campaigns/campaign-setup-panel";
 import { GoogleAssetsPanel } from "@/components/campaigns/google-assets-panel";
@@ -19,8 +20,9 @@ import { SearchThemesPanel } from "@/components/campaigns/search-themes-panel";
 import { BudgetCard } from "@/components/campaigns/budget-card";
 
 const num = new Intl.NumberFormat();
-// A campaign that may still serve can be ended; completed or removed ones have nothing to end.
-const ENDABLE = new Set(["active", "paused", "not_delivering", "in_review"]);
+// A campaign that may still serve can be ended, and one whose launch failed can be cleared away;
+// completed or removed ones have nothing to end.
+const ENDABLE = new Set(["active", "paused", "not_delivering", "in_review", "failed"]);
 const dayFmt = new Intl.DateTimeFormat(undefined, { weekday: "short", day: "numeric", month: "short" });
 
 /**
@@ -35,8 +37,16 @@ export default function LiveCampaignPage() {
   const qc = useQueryClient();
   const locked = useAdminLocked();
   const restricted = useIsRestricted();
-  const q = useQuery({ queryKey: ["ad-campaign", platform, account, ext, days], queryFn: () => adCampaignsApi.get(platform, account, ext, days) });
+  const q = useQuery({
+    queryKey: ["ad-campaign", platform, account, ext, days],
+    queryFn: () => adCampaignsApi.get(platform, account, ext, days),
+    // An ad being set up changes by itself: review, then money, then running.
+    refetchInterval: (s) => (s.state.data?.row.status_codes?.includes(LAUNCH_RUNNING) ? 60_000 : false),
+  });
   const r = q.data?.row;
+  // An ad MarketFlow could not finish setting up: Meta shows it as paused, but only Try again helps.
+  const retryable = useBoostRetryable(r?.campaign_id ? { id: r.campaign_id, status: r.status, platform, meta_campaign_id: ext } : undefined);
+  const retry = useBoostRetry();
   const toggle = useMutation({
     mutationFn: () => adCampaignsApi.setActive(platform, account, ext, r?.status !== "active"),
     onSuccess: () => {
@@ -138,6 +148,11 @@ export default function LiveCampaignPage() {
                 {!locked && !restricted && r.can_toggle && (r.status === "active" || r.status === "paused" || r.status === "not_delivering") && (
                   <Button variant="outline" onClick={() => setConfirm(true)}>
                     {r.status === "paused" ? <Play /> : <Pause />} {r.status === "paused" ? "Resume" : "Pause"}
+                  </Button>
+                )}
+                {!locked && !restricted && retryable.data === true && r.campaign_id && (
+                  <Button disabled={retry.isPending} onClick={() => retry.mutate(r.campaign_id!)}>
+                    <RotateCcw /> {retry.isPending ? "Trying again..." : "Try again"}
                   </Button>
                 )}
                 {!locked && !restricted && r.can_toggle && endable && (

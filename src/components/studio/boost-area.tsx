@@ -7,11 +7,8 @@ import { useDebouncedValue } from "@bengo-hub/shared-ui-lib/search";
 import { Input } from "@/components/ui/input";
 import { CapsuleTabs, Field } from "@/components/ui-kit";
 import { adsApi, type GeoCity } from "@/lib/api/ads";
+import { DEFAULT_RADIUS_KM, radiusOptions, type RadiusLimits } from "@/lib/ads/radius";
 import { apiErrorMessage } from "@/lib/api/errors";
-
-/** The radius a place starts with, and the ones Meta accepts (10 to 80 km). */
-export const DEFAULT_RADIUS_KM = 45;
-const RADII = [10, 15, 25, 35, 45, 60, 80];
 
 export type BoostAreaMode = "near" | "country";
 
@@ -23,7 +20,8 @@ export function areaText(places: GeoCity[]): string {
 /**
  * Where a boost shows (owner, 2026-12-28: the class ad that brought good leads ran in Kisumu and
  * 45 km around it, and the dialog no longer showed any area). It starts near the business's own
- * city; the owner can change the radius, add or remove places, or choose the whole country.
+ * town; the owner can change the radius (25 to 65 km), add or remove places, or choose the whole
+ * country. A town the ad platform could not be asked about is already typed in the search.
  */
 export function BoostArea({
   accountId,
@@ -32,6 +30,8 @@ export function BoostArea({
   onMode,
   places,
   onPlaces,
+  town,
+  limits,
 }: {
   accountId: string;
   /** Two-letter country the place search stays in. */
@@ -40,8 +40,13 @@ export function BoostArea({
   onMode: (m: BoostAreaMode) => void;
   places: GeoCity[];
   onPlaces: (p: GeoCity[]) => void;
+  /** The business's town from its profile or head office. */
+  town?: string;
+  limits?: RadiusLimits;
 }) {
-  const [term, setTerm] = useState("");
+  // Nothing typed yet: search for the business's own town while no place is chosen.
+  const [typed, setTerm] = useState<string | null>(null);
+  const term = typed ?? (places.length === 0 ? (town ?? "") : "");
   const q = useDebouncedValue(term.trim(), 400);
   const found = useQuery({
     queryKey: ["boost-cities", accountId, country, q],
@@ -50,8 +55,9 @@ export function BoostArea({
     staleTime: 300_000,
     retry: false,
   });
-  const radius = places[0]?.radius_km ?? DEFAULT_RADIUS_KM;
-  const radii = RADII.includes(radius) ? RADII : [...RADII, radius].sort((a, b) => a - b);
+  // A distance chosen before the first place counts for it.
+  const [picked, setPicked] = useState<number | null>(null);
+  const radius = places[0]?.radius_km ?? picked ?? limits?.start ?? DEFAULT_RADIUS_KM;
   const add = (c: GeoCity) => {
     if (!places.some((x) => x.key === c.key)) onPlaces([...places, { ...c, radius_km: radius }]);
     setTerm("");
@@ -89,17 +95,22 @@ export function BoostArea({
               ))}
             </ul>
           ) : (
-            <p className="text-sm text-muted-foreground">Add the town your customers come from.</p>
+            <p className="text-sm text-muted-foreground">
+              {town ? `Choose ${town} in the list below, or add another town your customers come from.` : "Add the town your customers come from."}
+            </p>
           )}
           <Field label="How far around" htmlFor="boost-radius" hint="Wide enough for people to reach you, narrow enough that you do not pay for people who cannot.">
             <select
               id="boost-radius"
               className="min-h-11 w-full rounded-lg border border-input bg-background px-3 text-sm"
               value={radius}
-              disabled={places.length === 0}
-              onChange={(e) => onPlaces(places.map((c) => ({ ...c, radius_km: Number(e.target.value) })))}
+              onChange={(e) => {
+                const km = Number(e.target.value);
+                setPicked(km);
+                if (places.length) onPlaces(places.map((c) => ({ ...c, radius_km: km })));
+              }}
             >
-              {radii.map((n) => (
+              {radiusOptions(limits, radius).map((n) => (
                 <option key={n} value={n}>
                   {n} km
                 </option>

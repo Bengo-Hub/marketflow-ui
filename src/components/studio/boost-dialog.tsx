@@ -11,7 +11,7 @@ import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { CapsuleTabs, Field, ToneBadge } from "@/components/ui-kit";
 import { toast } from "sonner";
-import { useAdAccounts, useAdQuote, useBoost, useBoostAction, useBoostOtp, useBoostPreset, useBoostReview, useLaunchBoost } from "@/hooks/use-ads";
+import { useAdAccounts, useAdQuote, useBoost, useBoostAction, useBoostAudience, useBoostOtp, useBoostPreset, useBoostReview, useLaunchBoost } from "@/hooks/use-ads";
 import { useAdminLocked, useIsRestricted } from "@/hooks/use-access";
 import { BuyCreditsBadge, useAiCreditsOut } from "@/components/billing/buy-credits-badge";
 import { useTenantCurrency } from "@/hooks/use-tenant-profile";
@@ -29,6 +29,7 @@ import {
   otpRequired,
   STAGE_LABEL,
   timeAgo,
+  type AdInterest,
   type BoostInput,
   type BoostTip,
   type BudgetMode,
@@ -39,6 +40,7 @@ import { apiErrorMessage } from "@/lib/api/errors";
 import { ACCOUNTS_URL } from "@/lib/urls";
 import { AUDIENCE_PRESETS, audienceFor } from "@/lib/studio/audience-presets";
 import { BoostArea, areaText, type BoostAreaMode } from "./boost-area";
+import { BoostInterests } from "./boost-interests";
 
 // Boost amounts in prose carry the currency code: "KES 3,000" (shared-ui-lib's formatter).
 const money = (n: number, cur: string) => formatMoneyText(n, cur);
@@ -105,8 +107,10 @@ export function BoostDialog({
   const [messageTyped, setMessage] = useState<string | null>(null);
   const [linkTyped, setLink] = useState<string | null>(null);
   const [privacyTyped, setPrivacy] = useState<string | null>(null);
-  // The headline under the video; empty is written for the owner at launch (or from the tip).
-  const [headline, setHeadline] = useState("");
+  // The headline under the video: the one written for this ad until the owner types; emptied, it is
+  // written at launch.
+  const [headlineTyped, setHeadline] = useState<string | null>(null);
+  const headline = headlineTyped ?? "";
   // "Total for the dates" (a lifetime budget) or "Per day" (owner, 2026-12-08). Per day may run
   // with no end date, which the owner confirms.
   const [budgetMode, setBudgetMode] = useState<BudgetMode>("total");
@@ -120,11 +124,12 @@ export function BoostDialog({
   const privacy = privacyTyped ?? p?.privacy_url ?? "";
   const [extras, setExtras] = useState<string[]>([]);
   const [audience, setAudience] = useState<string>("ke-all");
-  // Where it shows: the business's own city and a radius from the start, else the whole country.
+  // Where it shows: the business's own town and a radius from the start; the whole country only when
+  // no town is known.
   const [areaPicked, setArea] = useState<BoostAreaMode | null>(null);
   const [placesPicked, setPlaces] = useState<GeoCity[] | null>(null);
   const places = placesPicked ?? p?.cities ?? [];
-  const near = (areaPicked ?? (places.length ? "near" : "country")) === "near";
+  const near = (areaPicked ?? (places.length || p?.place ? "near" : "country")) === "near";
   const cities = near ? places : [];
   // An applied tip can raise the age floor for a lead form.
   const [ageMin, setAgeMin] = useState<number | null>(null);
@@ -134,6 +139,13 @@ export function BoostDialog({
   const [boostID, setBoostID] = useState<string | null>(null);
 
   const acct = account || accounts.data?.find((a) => a.active)?.connected_account_id || "";
+  // Meta ends a login after a password change or a security check: its accounts then stay grey until
+  // Meta is connected again.
+  const loginEnded = (accounts.data ?? []).filter((a) => a.reconnect);
+  // The interests the audience starts from, found for this ad; the owner can remove some.
+  const signals = useBoostAudience(versionId, acct, open);
+  const [interestsPicked, setInterests] = useState<AdInterest[] | null>(null);
+  const interests = signals.data?.applies ? (interestsPicked ?? signals.data.interests) : null;
   const pg = page || fbPages.find((x) => x.id === p?.page_connected_id)?.id || fbPages[0]?.id || "";
   // The default is in the chosen account's own currency; without a rate the owner types an amount.
   const budget = budgetTyped ?? p?.budgets[acct] ?? 0;
@@ -170,6 +182,9 @@ export function BoostDialog({
     600,
   );
   const review = useBoostReview(reviewInput);
+  // The headline the review wrote goes straight into the form while the owner has typed none.
+  const written = review.data?.find((t) => t.code === "headline")?.apply?.headline;
+  if (headlineTyped === null && written) setHeadline(written);
   const applyTip = (t: BoostTip) => {
     if (t.apply?.cities) {
       setPlaces(t.apply.cities);
@@ -240,6 +255,7 @@ export function BoostDialog({
       ...(daily ? { budget_mode: "daily" as const, no_end_date: noEndDate, confirm_no_end: noEndDate && confirmNoEnd } : {}),
       ...(ageMin ? { age_min: ageMin } : {}),
       ...(cities.length ? { cities } : {}),
+      ...(interests ? { interests } : {}),
       ...(dynamic ? { dynamic: true } : {}),
     };
     launch.mutate(body, {
@@ -328,6 +344,14 @@ export function BoostDialog({
           </p>
         ) : (
           <div className="space-y-4">
+            {loginEnded.length > 0 && (
+              <p role="status" className="rounded-lg border border-amber-200 bg-amber-50/60 p-3 text-sm dark:border-amber-900 dark:bg-amber-950/30">
+                Meta ended the login behind {loginEnded.map((a) => a.name).join(" and ")}. A changed password or a security check does that.{" "}
+                <Link href={`/${orgSlug}/settings/integrations`} className="font-medium text-primary hover:underline">
+                  Connect Meta again
+                </Link>
+              </p>
+            )}
             {otherVideos.length > 0 && (
               <fieldset className="space-y-2 rounded-lg border border-border p-3">
                 <legend className="px-1 text-sm font-medium">Also run (optional, up to 2)</legend>
@@ -358,6 +382,8 @@ export function BoostDialog({
                 setPlaces(next);
                 setArea("near");
               }}
+              town={p?.place}
+              limits={{ min: p?.radius_min_km, max: p?.radius_max_km, start: p?.radius_km }}
             />
             <Field label="Who sees it" htmlFor="boost-audience">
               <select id="boost-audience" className="min-h-11 w-full rounded-lg border border-input bg-background px-3 text-sm" value={audience} onChange={(e) => setAudience(e.target.value)}>
@@ -381,6 +407,9 @@ export function BoostDialog({
                 </p>
               )}
             </Field>
+            {(signals.isLoading || signals.data?.applies) && (
+              <BoostInterests loading={signals.isLoading} found={signals.data?.interests ?? null} value={interestsPicked} onChange={setInterests} />
+            )}
             {(review.data?.length ?? 0) > 0 && (
               <div className="space-y-2 rounded-lg border border-amber-200 bg-amber-50/60 p-3 dark:border-amber-900 dark:bg-amber-950/30" aria-live="polite">
                 <p className="text-sm font-medium">Before you boost</p>
@@ -516,7 +545,7 @@ export function BoostDialog({
                 )}
               </div>
             )}
-            <Field label="Headline" htmlFor="boost-headline" hint="The bold line under the video: what it is and where, in under 40 characters. Left empty, one is written for you.">
+            <Field label="Headline" htmlFor="boost-headline" hint="The bold line under the video: what it is and where, in under 40 characters. It is written for you; change it as you like.">
               <Input id="boost-headline" maxLength={60} value={headline} placeholder="Coding class for kids 6 to 10 in Kisumu" onChange={(e) => setHeadline(e.target.value)} />
             </Field>
             <Field label="Ad text" htmlFor="boost-text">
@@ -572,7 +601,7 @@ export function BoostDialog({
             <details className="rounded-lg border border-border p-3 text-sm">
               <summary className="min-h-6 cursor-pointer font-medium">What MarketFlow improves, and when</summary>
               <ul className="mt-2 list-disc space-y-1.5 pl-5 text-muted-foreground">
-                <li><strong className="text-foreground">Before you launch:</strong> the area, the budget Meta needs to learn, the age, the headline and the first line. Each suggestion shows above with its fix.</li>
+                <li><strong className="text-foreground">Before you launch:</strong> the area around your town, the interests to start from, the budget Meta needs to learn, the headline and the ad text are filled in. What else would help shows above with its fix.</li>
                 <li><strong className="text-foreground">At launch:</strong> an empty headline is written for you, and Meta&apos;s automatic improvements your plan includes are switched on. The ad waits until Meta approves it and the budget is in place.</li>
                 <li><strong className="text-foreground">While it runs:</strong> results are read every hour, a video that costs twice as much per result as the best one is paused after 48 hours, and a daily check improves the campaign. You see every change on the campaign page and can undo it.</li>
               </ul>
