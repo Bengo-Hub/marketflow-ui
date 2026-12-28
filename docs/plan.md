@@ -335,7 +335,7 @@ Only `components/contacts/import-dialog.tsx` still renders a plain table: per-ro
 ### Flagged, not yet fixed
 
 - **Subscription proxy, fleet-wide.** Ten other UI repos have the same `/api/subscription` route that looks up any tenant with the platform service key and no caller check. pos-ui's `/api/subscription/overage` also accepts an unauthenticated POST that turns overage billing on or off for any tenant. Fixed only in marketflow-ui; the others need the same token-forwarding change, and the owner has to decide whether this session rolls it out.
-- **auth-api public tenant lookup leaks metadata.** `GET /api/v1/tenants/by-slug/{slug}` needs no sign-in and returns the whole tenant `metadata`, including backup object keys and the list of services. It should allow-list fields as MarketFlow's public profile does.
+- **auth-api public tenant lookup leaked metadata (fixed, checked live 2026-12-28).** `GET /api/v1/tenants/by-slug/{slug}` needs no sign-in and once returned the whole tenant `metadata`, including backup object keys and the list of services. It now leaves the internal keys out (`publicMetadata` in auth-api).
 - **Campaign payment.** MarketFlow never debited a wallet, and that flow is retired. Launching a paid ad (fund the client's own ad account, then launch) is Sprint 18 work.
 - **Dependabot.** GitHub reports 17 alerts on inventory-api (11 high) and 1 on marketflow-api.
 

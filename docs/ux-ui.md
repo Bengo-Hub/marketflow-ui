@@ -6,6 +6,7 @@ These rules apply to every screen in marketflow-ui. Read them before you add a p
 
 - **Default brand colour.** The default is Codevertex purple `#9100B0`. The tenant's own SSO brand colour replaces it at runtime.
   - `src/components/brand/brand-theme.tsx` wraps shared-ui-lib `TenantBrandingProvider` with `applyCssVariables={false}`.
+  - With an outlet picked, that outlet's own logo, colours and name are shown when it has them (`outletId`).
   - It writes a light and a dark variant through `brandCss()` in `src/lib/brand.ts`. The provider's own writer puts the light colour on `<html>`, which also wins in dark mode.
 - **Tokens.** Colours are HSL triplets in `src/app/globals.css`, used as `hsl(var(--x))`.
   - Use the semantic classes: `bg-primary`, `text-muted-foreground`, `bg-success/10`, `text-warning`, `text-info`, `bg-tint`.
