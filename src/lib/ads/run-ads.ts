@@ -6,7 +6,7 @@
  * total_cap); it refuses any other key.
  */
 import { formatBudget } from "@/lib/money";
-import type { PlatformChoice, RunAdsView, RunChoice, RunEstimate, RunPlatform } from "@/lib/api/ads";
+import type { PlatformChoice, RunAdsView, RunArea, RunChoice, RunEstimate, RunPlatform } from "@/lib/api/ads";
 
 export const RUN_PLATFORMS: RunPlatform[] = ["meta", "google", "tiktok"];
 
@@ -100,6 +100,8 @@ export interface RunAdsForm {
   /** 0 is no cap; undefined keeps the default. */
   totalCap?: number;
   platforms: Partial<Record<string, PlatformForm>>;
+  /** Where the ads show; undefined keeps the default (near the business's city). */
+  area?: RunArea;
 }
 
 export const EMPTY_FORM: RunAdsForm = { platforms: {} };
@@ -124,6 +126,7 @@ export function buildChoice(form: RunAdsForm): RunChoice {
     if (Object.keys(c).length > 1) platforms.push(c);
   }
   if (platforms.length) out.platforms = platforms;
+  if (form.area) out.area = form.area;
   if (form.currency && (out.total_cap !== undefined || platforms.some((c) => c.daily))) out.currency = form.currency;
   return out;
 }

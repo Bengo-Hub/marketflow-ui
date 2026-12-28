@@ -55,7 +55,7 @@ afterEach(cleanup);
 describe("BoostDialog Test my hooks and videos", () => {
   it("offers it on a website ad with two hooks and sends dynamic once on", () => {
     show({ hooks: ["Still buying stale bread?", "Smell that crust?"] });
-    expect(screen.getByText(/ending it pauses it/)).toBeInTheDocument();
+    expect(screen.getByText(/One ad mixes your hooks and videos/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Confirm and launch" }));
     expect(launch.mock.calls[0][0]).not.toHaveProperty("dynamic");
 

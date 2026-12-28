@@ -134,9 +134,12 @@ export interface BoostPreset {
   message: string;
   /** The ad's lead page. */
   link: string;
-  /** The business's own privacy policy; empty with a prompt when it has none. */
+  /** The business's own privacy policy, else the platform's (then privacy_prompt says so). */
   privacy_url: string;
   privacy_prompt?: string;
+  /** Where the ad shows from the start: the business's city with a radius. Missing on an older server. */
+  cities?: GeoCity[];
+  age_min?: number;
 }
 
 export interface BoostInput {
@@ -376,7 +379,12 @@ export interface PlatformPlan {
   checklist?: Optimisation[];
   /** TikTok through the Marketing API only: whether the new ad group's ad is a Smart Creative ad. */
   smart_creative?: boolean;
+  /** Where these ads show, in words ("Kisumu and 45 km around it"). */
+  area?: string;
 }
+
+/** Where a plan's ads show: near the business's head office city, or the whole country. */
+export type RunArea = "near" | "country";
 
 export interface DaysHint {
   days: number;
@@ -403,6 +411,9 @@ export interface RunPlan {
   fingerprint: string;
   /** The shared budget check over the platforms switched on. */
   budget?: BudgetCheck;
+  area?: RunArea;
+  /** The city "near" means; absent when the business has no head office city, so there is no choice. */
+  area_city?: string;
 }
 
 export interface PlatformChoice {
@@ -421,6 +432,7 @@ export interface RunChoice {
   days?: number;
   total_cap?: number;
   platforms?: PlatformChoice[];
+  area?: RunArea;
 }
 
 export interface RunAdsInput extends RunChoice {

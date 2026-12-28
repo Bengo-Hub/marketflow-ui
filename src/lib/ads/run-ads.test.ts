@@ -48,6 +48,10 @@ describe("buildChoice", () => {
     expect(buildChoice({ platforms: { tiktok: { smartCreative: false } } })).toEqual({ platforms: [{ platform: "tiktok", smart_creative: false }] });
     expect(buildChoice({ platforms: { meta: { smartCreative: true } } })).toEqual({});
   });
+
+  it("sends the area only when the owner chose one", () => {
+    expect(buildChoice({ area: "country", platforms: {} })).toEqual({ area: "country" });
+  });
 });
 
 describe("estimates", () => {

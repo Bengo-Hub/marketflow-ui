@@ -1,10 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 
 vi.mock("next/navigation", () => ({ useParams: () => ({ orgSlug: "shop" }) }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
-import { FundingLine } from "./run-ads-dialog";
+import { AreaChoice, FundingLine } from "./run-ads-dialog";
 import type { PlatformPlan } from "@/lib/api/ads";
 
 afterEach(cleanup);
@@ -40,5 +40,22 @@ describe("FundingLine", () => {
     expect(screen.getByText("Can spend")).toBeTruthy();
     expect(screen.getByRole("link", { name: /Add money or a payment method/ })).toBeTruthy();
     expect(screen.queryByText(/GlobalPay/)).toBeNull();
+  });
+});
+
+describe("AreaChoice", () => {
+  it("names the city and lets the owner choose the whole country", () => {
+    const onChange = vi.fn();
+    render(<AreaChoice plan={{ area: "near", area_city: "Kisumu" }} onChange={onChange} />);
+    expect(screen.getByText("Near Kisumu")).toBeTruthy();
+    fireEvent.click(screen.getByText("Whole country"));
+    expect(onChange).toHaveBeenCalledWith("country");
+  });
+
+  it("says how to get the choice without a city, and stays away on an older API", () => {
+    const { container, rerender } = render(<AreaChoice plan={{ area: "country" }} onChange={vi.fn()} />);
+    expect(screen.getByText(/Add your head office city/)).toBeTruthy();
+    rerender(<AreaChoice plan={{}} onChange={vi.fn()} />);
+    expect(container.textContent).toBe("");
   });
 });

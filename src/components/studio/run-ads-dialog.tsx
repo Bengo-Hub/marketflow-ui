@@ -12,7 +12,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
-import { Field, ToneBadge, type Tone } from "@/components/ui-kit";
+import { CapsuleTabs, Field, ToneBadge, type Tone } from "@/components/ui-kit";
 import { codeErrorText } from "@/components/studio/boost-dialog";
 import { BuyCreditsBadge, useAiCreditsOut } from "@/components/billing/buy-credits-badge";
 import {
@@ -28,6 +28,7 @@ import {
   type PlatformPlan,
   type PlatformResult,
   type RunAdsInput,
+  type RunArea,
   type RunChoice,
   type RunOutcome,
   type RunPlan,
@@ -303,6 +304,7 @@ export function RunAdsDialog({ open, onOpenChange, versionId }: { open: boolean;
                 />
               </Field>
             </div>
+            <AreaChoice plan={p} value={form.area} onChange={(area) => setForm((f) => ({ ...f, area }))} />
 
             {p.platforms.map((pp) => (
               <PlatformCard
@@ -450,6 +452,37 @@ export function FundingLine({ pp }: { pp: PlatformPlan }) {
   );
 }
 
+/**
+ * Where every platform's ads show (owner, 2026-12-28: the Kisumu ad that brought good leads was local,
+ * and the plan showed no area). Near the business's city is the default; each platform's card says
+ * the area it really uses, because Google and TikTok take no kilometres.
+ */
+export function AreaChoice({ plan, value, onChange }: { plan: Pick<RunPlan, "area" | "area_city">; value?: RunArea; onChange: (a: RunArea) => void }) {
+  if (!plan.area) return null; // an API from before the area existed
+  if (!plan.area_city) {
+    return (
+      <p className="text-sm text-muted-foreground">
+        The ads show in the whole country. Add your head office city to your business details to show them near you.
+      </p>
+    );
+  }
+  return (
+    <div className="space-y-2">
+      <p className="text-sm font-medium">Where the ads show</p>
+      <CapsuleTabs
+        label="Where the ads show"
+        value={value ?? plan.area}
+        onChange={onChange}
+        options={[
+          { value: "near" as const, label: `Near ${plan.area_city}` },
+          { value: "country" as const, label: "Whole country" },
+        ]}
+      />
+      <p className="text-xs text-muted-foreground">Near you suits classes, shops and visits. Choose the whole country when you deliver or work online.</p>
+    </div>
+  );
+}
+
 /** One platform of the plan: on or off, the budget, what it buys and what is still to do. */
 function PlatformCard({
   pp,
@@ -538,6 +571,11 @@ function PlatformCard({
               ? `. Sent to ${label} as ${formatBudget(pp.account_daily, pp.account.currency)} per day (${formatBudget(pp.account_total ?? 0, pp.account.currency)} in total).`
               : "."}
           </p>
+          {pp.area && (
+            <p>
+              Shown in <strong>{pp.area}</strong>
+            </p>
+          )}
           {(typed || pp.tier === "custom") && pp.estimates.length > 0 && (
             <ul className="space-y-0.5 text-xs text-muted-foreground">
               {pp.estimates.map((e, i) => (

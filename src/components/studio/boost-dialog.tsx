@@ -38,6 +38,7 @@ import {
 import { apiErrorMessage } from "@/lib/api/errors";
 import { ACCOUNTS_URL } from "@/lib/urls";
 import { AUDIENCE_PRESETS, audienceFor } from "@/lib/studio/audience-presets";
+import { BoostArea, areaText, type BoostAreaMode } from "./boost-area";
 
 // Boost amounts in prose carry the currency code: "KES 3,000" (shared-ui-lib's formatter).
 const money = (n: number, cur: string) => formatMoneyText(n, cur);
@@ -112,14 +113,20 @@ export function BoostDialog({
   const [noEndDate, setNoEndDate] = useState(false);
   const [confirmNoEnd, setConfirmNoEnd] = useState(false);
   const days = daysTyped ?? p?.days ?? 7;
-  const objective = objectivePicked ?? p?.objective ?? "whatsapp";
+  // "Fill a form" is chosen from the start (owner, 2026-12-28); the business's own setting wins.
+  const objective = objectivePicked ?? p?.objective ?? "leads";
   const message = messageTyped ?? (p?.message || defaultText || "");
   const link = linkTyped ?? (p?.link || defaultLink || "");
   const privacy = privacyTyped ?? p?.privacy_url ?? "";
   const [extras, setExtras] = useState<string[]>([]);
   const [audience, setAudience] = useState<string>("ke-all");
-  // Applied review tips (boost-review): places with a radius, and an age floor for a lead form.
-  const [cities, setCities] = useState<GeoCity[] | null>(null);
+  // Where it shows: the business's own city and a radius from the start, else the whole country.
+  const [areaPicked, setArea] = useState<BoostAreaMode | null>(null);
+  const [placesPicked, setPlaces] = useState<GeoCity[] | null>(null);
+  const places = placesPicked ?? p?.cities ?? [];
+  const near = (areaPicked ?? (places.length ? "near" : "country")) === "near";
+  const cities = near ? places : [];
+  // An applied tip can raise the age floor for a lead form.
   const [ageMin, setAgeMin] = useState<number | null>(null);
   const toggleExtra = (id: string) =>
     setExtras((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : cur.length < 2 ? [...cur, id] : cur));
@@ -156,7 +163,7 @@ export function BoostDialog({
   // The boost review (owner, 2026-12-08): tips with their fix for where it shows, the budget, the age and the text above the fold.
   const reviewInput = useDebouncedValue(
     acct && budget > 0
-      ? { ad_account_id: acct, objective, countries: audienceFor(audience).countries, cities: cities ?? undefined,
+      ? { ad_account_id: acct, objective, countries: audienceFor(audience).countries, cities: cities.length ? cities : undefined,
           age_min: ageMin ?? audienceFor(audience).age_min, days, budget: totalForDays, currency: budgetCurrency, message: message.trim(),
           headline: headline.trim() || undefined, asset_id: assetId }
       : null,
@@ -164,7 +171,10 @@ export function BoostDialog({
   );
   const review = useBoostReview(reviewInput);
   const applyTip = (t: BoostTip) => {
-    if (t.apply?.cities) setCities(t.apply.cities);
+    if (t.apply?.cities) {
+      setPlaces(t.apply.cities);
+      setArea("near");
+    }
     // The budget tip is a total for the days; per day it is that total spread over them.
     if (typeof t.apply?.budget === "number") setBudget(daily ? Math.ceil(t.apply.budget / Math.max(1, days)) : t.apply.budget);
     if (typeof t.apply?.age_min === "number") setAgeMin(t.apply.age_min);
@@ -191,7 +201,9 @@ export function BoostDialog({
   const credits = useAiCreditsOut();
   const noCredits = !!q && q.launch_credits > 0 && credits.out;
   // No end date means no ceiling on Meta's side: the owner ticks the confirmation first.
-  const blocked = !q || (q.blockers?.length ?? 0) > 0 || noCredits || (openEnded && !confirmNoEnd);
+  // "Near my places" with no place would quietly go to the whole country, so it waits for one.
+  const noPlace = near && places.length === 0;
+  const blocked = !q || (q.blockers?.length ?? 0) > 0 || noCredits || (openEnded && !confirmNoEnd) || noPlace;
 
   const requestCode = (body: BoostInput, limit: number) => {
     setOtpError(null);
@@ -227,7 +239,7 @@ export function BoostDialog({
       ...(headline.trim() ? { headline: headline.trim() } : {}),
       ...(daily ? { budget_mode: "daily" as const, no_end_date: noEndDate, confirm_no_end: noEndDate && confirmNoEnd } : {}),
       ...(ageMin ? { age_min: ageMin } : {}),
-      ...(cities?.length ? { cities } : {}),
+      ...(cities.length ? { cities } : {}),
       ...(dynamic ? { dynamic: true } : {}),
     };
     launch.mutate(body, {
@@ -332,22 +344,40 @@ export function BoostDialog({
                 ))}
               </fieldset>
             )}
+            <BoostArea
+              accountId={acct}
+              country={audienceFor(audience).countries[0]}
+              mode={near ? "near" : "country"}
+              onMode={(m) => {
+                setArea(m);
+                // A preset over several countries has no meaning around a town.
+                if (m === "near" && !AUDIENCE_PRESETS.find((a) => a.value === audience)?.near) setAudience(AUDIENCE_PRESETS[0].value);
+              }}
+              places={places}
+              onPlaces={(next) => {
+                setPlaces(next);
+                setArea("near");
+              }}
+            />
             <Field label="Who sees it" htmlFor="boost-audience">
               <select id="boost-audience" className="min-h-11 w-full rounded-lg border border-input bg-background px-3 text-sm" value={audience} onChange={(e) => setAudience(e.target.value)}>
-                {AUDIENCE_PRESETS.map((a) => (
+                {AUDIENCE_PRESETS.filter((a) => !near || a.near).map((a) => (
                   <option key={a.value} value={a.value}>
-                    {a.label}
+                    {near ? a.near : a.label}
                   </option>
                 ))}
               </select>
-              {(cities?.length || ageMin) && (
+              {(cities.length > 0 || !!ageMin) && (
                 <p className="mt-1 text-xs text-muted-foreground">
-                  {cities?.length ? `Near ${cities.map((c) => `${c.name} (${c.radius_km ?? 25} km)`).join(", ")}` : null}
-                  {cities?.length && ageMin ? " · " : null}
-                  {ageMin ? `${ageMin} and over` : null}{" "}
-                  <button type="button" className="underline" onClick={() => { setCities(null); setAgeMin(null); }}>
-                    Undo
-                  </button>
+                  {cities.length > 0 ? `Shows in ${areaText(cities)}. ` : null}
+                  {ageMin ? (
+                    <>
+                      {ageMin} and over.{" "}
+                      <button type="button" className="underline" onClick={() => setAgeMin(null)}>
+                        Undo
+                      </button>
+                    </>
+                  ) : null}
                 </p>
               )}
             </Field>
@@ -389,8 +419,8 @@ export function BoostDialog({
               value={objective}
               onChange={setObjective}
               options={[
-                { value: "whatsapp" as const, label: "Message on WhatsApp" },
                 { value: "leads" as const, label: "Fill a form" },
+                { value: "whatsapp" as const, label: "Message on WhatsApp" },
                 { value: "traffic" as const, label: "Visit a link" },
               ]}
             />
@@ -405,7 +435,6 @@ export function BoostDialog({
                   <label htmlFor="boost-dynamic" className="text-sm font-medium">Test my hooks and videos</label>
                   <p className="text-xs text-muted-foreground">
                     One ad mixes your hooks and videos, Meta shows each person the best mix, and MarketFlow reads back which hook and video won so your next ads start from it.
-                    Meta does not let this kind of ad be deleted, so ending it pauses it.
                   </p>
                 </div>
                 <Switch id="boost-dynamic" checked={dynamicPicked} onCheckedChange={setDynamic} aria-label="Test my hooks and videos" />
@@ -416,7 +445,7 @@ export function BoostDialog({
                 label="Your privacy policy link"
                 htmlFor="boost-privacy"
                 hint={
-                  p?.privacy_prompt && !privacy ? (
+                  p?.privacy_prompt && privacy === p.privacy_url ? (
                     <>
                       {p.privacy_prompt}{" "}
                       <Link href={`/${orgSlug}/settings/profile`} className="font-medium text-primary hover:underline">
@@ -540,6 +569,14 @@ export function BoostDialog({
                 )}
               </div>
             )}
+            <details className="rounded-lg border border-border p-3 text-sm">
+              <summary className="min-h-6 cursor-pointer font-medium">What MarketFlow improves, and when</summary>
+              <ul className="mt-2 list-disc space-y-1.5 pl-5 text-muted-foreground">
+                <li><strong className="text-foreground">Before you launch:</strong> the area, the budget Meta needs to learn, the age, the headline and the first line. Each suggestion shows above with its fix.</li>
+                <li><strong className="text-foreground">At launch:</strong> an empty headline is written for you, and Meta&apos;s automatic improvements your plan includes are switched on. The ad waits until Meta approves it and the budget is in place.</li>
+                <li><strong className="text-foreground">While it runs:</strong> results are read every hour, a video that costs twice as much per result as the best one is paused after 48 hours, and a daily check improves the campaign. You see every change on the campaign page and can undo it.</li>
+              </ul>
+            </details>
             {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
             {needsPhone && (
               <a href={ACCOUNTS_URL} target="_blank" rel="noopener noreferrer" className={buttonVariants({ size: "sm", variant: "outline" })}>
