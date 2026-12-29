@@ -300,6 +300,16 @@ describe("BoostDialog interests and account login", () => {
   });
 });
 
+describe("BoostDialog on an account Facebook locked", () => {
+  it("says what the owner has to do and still lets them launch", () => {
+    accountMore = { ad_account_id: "act_315", locked_at: "2026-12-28T15:39:00Z" };
+    open();
+    expect(screen.getByText(/Facebook locked new ads on Shop Ads/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Open Ads Manager" })).toHaveAttribute("href", "https://adsmanager.facebook.com/adsmanager/manage/campaigns?act=315");
+    expect(launch).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe("BoostDialog budget per day", () => {
   it("sends a daily budget, and a boost with no end date only after the owner confirms", () => {
     render(

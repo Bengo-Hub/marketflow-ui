@@ -14,6 +14,7 @@ import {
   approveText,
   canDelete,
   canRetry,
+  changeLabel,
   mediaItem,
   mergeChanges,
   needsOwner,
@@ -274,7 +275,7 @@ export function OptimiserPanel({
         </div>
         <div className="flex shrink-0 flex-wrap items-center gap-1.5">
           {c.changes_spend && <ToneBadge tone="warning">Changes spend</ToneBadge>}
-          <ToneBadge tone={tone(c)}>{CHANGE_LABEL[c.status] ?? c.status}</ToneBadge>
+          <ToneBadge tone={tone(c)}>{changeLabel(c)}</ToneBadge>
           {canManage && c.can_undo && (
             <Button size="sm" variant="outline" disabled={act.isPending} onClick={() => act.mutate({ id: c.id, action: "undo" })}>
               <RotateCcw /> Undo

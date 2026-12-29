@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { approveText, canDelete, canRetry, mediaItem, mergeChanges, needsOwner, scoreText, scoreTrend, type OptimiserChange } from "./optimiser";
+import { approveText, canDelete, canRetry, changeLabel, mediaItem, mergeChanges, needsOwner, scoreText, scoreTrend, type OptimiserChange } from "./optimiser";
 
 describe("optimisation score trend", () => {
   it("reads the latest score and its change against the point a week back", () => {
@@ -64,12 +64,18 @@ describe("mergeChanges", () => {
     expect(needsOwner(change({ status: "pending" }))).toBe(true);
     expect(needsOwner(change({ status: "failed" }))).toBe(false);
   });
+
+  it("says a video Google is preparing is on its way, not approved", () => {
+    expect(changeLabel(change({ kind: "google_ad_video", status: "approved" }))).toBe("On its way");
+    expect(changeLabel(change({ kind: "google_ad_video", status: "applied" }))).toBe("Done");
+    expect(changeLabel(change({ status: "approved" }))).toBe("Approved");
+  });
 });
 
 describe("approveText and mediaItem", () => {
   it("shows the server's label on Approve, else Approve", () => {
-    expect(approveText(change({ status: "pending", kind: "google_video_upload", approve_label: "Upload 4 videos to my YouTube channel (unlisted)" }))).toBe(
-      "Upload 4 videos to my YouTube channel (unlisted)",
+    expect(approveText(change({ status: "pending", kind: "google_images_share", approve_label: "Copy 4 pictures to my Brand images" }))).toBe(
+      "Copy 4 pictures to my Brand images",
     );
     expect(approveText(change({ status: "pending", approve_label: "  " }))).toBe("Approve");
     expect(approveText(change({ status: "pending" }))).toBe("Approve");

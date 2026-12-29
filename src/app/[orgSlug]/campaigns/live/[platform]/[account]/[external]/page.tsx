@@ -82,7 +82,7 @@ export default function LiveCampaignPage() {
       <Link href={`/${orgSlug}/campaigns`} className="inline-flex min-h-10 items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-foreground">
         <ArrowLeft className="h-4 w-4" /> All campaigns
       </Link>
-      {q.isError && <ErrorState message="Could not load this campaign." onRetry={() => void q.refetch()} />}
+      {q.isError && <ErrorState message={apiErrorMessage(q.error, "Could not load this campaign.")} onRetry={() => void q.refetch()} />}
       {q.isLoading && <div className="glass h-40 animate-pulse rounded-[1.25rem]" />}
       {r && q.data && (
         <>

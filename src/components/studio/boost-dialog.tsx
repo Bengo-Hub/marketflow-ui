@@ -144,6 +144,9 @@ export function BoostDialog({
   // Meta ends a login after a password change or a security check: its accounts then stay grey until
   // Meta is connected again.
   const loginEnded = (accounts.data ?? []).filter((a) => a.reconnect);
+  // Facebook refused the last change to this account until its owner confirms who they are. Only the
+  // next change shows whether they have, so this warns and does not block.
+  const lockedAccount = accounts.data?.find((a) => a.connected_account_id === acct && a.locked_at);
   // The interests the audience starts from, found for this ad; the owner can remove some.
   const signals = useBoostAudience(versionId, acct, open);
   const [interestsPicked, setInterests] = useState<AdInterest[] | null>(null);
@@ -352,6 +355,20 @@ export function BoostDialog({
                 <Link href={`/${orgSlug}/settings/integrations`} className="font-medium text-primary hover:underline">
                   Connect Meta again
                 </Link>
+              </p>
+            )}
+            {lockedAccount && (
+              <p role="status" className="rounded-lg border border-amber-200 bg-amber-50/60 p-3 text-sm dark:border-amber-900 dark:bg-amber-950/30">
+                Facebook locked new ads on {lockedAccount.name} until its owner confirms it is really them.{" "}
+                <a
+                  href={`https://adsmanager.facebook.com/adsmanager/manage/campaigns?act=${encodeURIComponent(lockedAccount.ad_account_id.replace(/^act_/, ""))}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="font-medium text-primary hover:underline"
+                >
+                  Open Ads Manager
+                </a>{" "}
+                with the owner&apos;s Facebook login and follow the message there. If that is done, carry on: this note goes away after the first change Facebook accepts.
               </p>
             )}
             <AdGoal

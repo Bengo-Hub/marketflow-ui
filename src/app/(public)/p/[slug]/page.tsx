@@ -11,7 +11,8 @@ import { ProfileTracker } from "@/components/public-profile/profile-tracker";
 import { SupportForm } from "@/components/public-profile/support-form";
 import { VideoFacade } from "@/components/public-profile/video-facade";
 import { WhatsAppIcon } from "@/components/public-profile/whatsapp-icon";
-import { flpJoinUrl, flpShopUrl, offeringHref, safeUrl, sameAsLinks, videoEmbed, whatsAppLink } from "@/components/public-profile/links";
+import { ProductFocus } from "@/components/public-profile/product-focus";
+import { findOffering, flpJoinUrl, flpShopUrl, offeringHref, safeUrl, sameAsLinks, videoEmbed, whatsAppLink } from "@/components/public-profile/links";
 import { jsonLdScript, profilePageUrl, publicBaseUrl } from "@/lib/seo";
 import { getAuthTenantPublic, getPublicProfile, getPublicTestimonials, getTenantBrandColor, type Offering, type PublicProfile } from "@/lib/api/public";
 import { brandCss } from "@/lib/brand";
@@ -50,18 +51,22 @@ async function profileCanonical(slug: string): Promise<string> {
   return tenant ? `${publicBaseUrl(h.get("x-forwarded-host") ?? h.get("host"), tenant)}/` : profilePageUrl(APP_URL, slug);
 }
 
-export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
+type Query = { tab?: string | string[]; product?: string | string[] };
+
+export async function generateMetadata({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<Query> }): Promise<Metadata> {
   const { slug } = await params;
   const p = await getPublicProfile(slug);
   if (!p) return { title: "Page not found" };
   const v = view(p);
-  const title = v.tagline ? `${v.name}: ${v.tagline}` : v.name;
+  const product = findOffering(v.offerings, (await searchParams).product);
+  const title = product ? `${product.name}: ${v.name}` : v.tagline ? `${v.name}: ${v.tagline}` : v.name;
+  const description = product?.description || v.bio || undefined;
   const url = await profileCanonical(p.slug);
   return {
     title,
-    description: v.bio || undefined,
+    description,
     alternates: { canonical: url },
-    openGraph: { title, description: v.bio || undefined, url, type: "profile", images: v.cover ? [v.cover.startsWith("/") ? `${APP_URL}${v.cover}` : v.cover] : undefined },
+    openGraph: { title, description, url, type: "profile", images: v.cover ? [v.cover.startsWith("/") ? `${APP_URL}${v.cover}` : v.cover] : undefined },
   };
 }
 
@@ -70,11 +75,12 @@ export default async function PublicProfilePage({
   searchParams,
 }: {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ tab?: string | string[] }>;
+  searchParams: Promise<Query>;
 }) {
   const { slug } = await params;
+  const query = await searchParams;
   // ?tab=support opens the support request form at the top of the page.
-  const supportTab = (await searchParams).tab === "support";
+  const supportTab = query.tab === "support";
   // On a business's own domain only its own page is shown (proxy.ts sets the header).
   const domainTenant = (await headers()).get(DOMAIN_TENANT_HEADER);
   if (!domainAllows(domainTenant, slug)) notFound();
@@ -90,6 +96,8 @@ export default async function PublicProfilePage({
     notFound();
   }
   const v = view(profile);
+  // ?product=<item code> opens the page on one product: every sitelink under an ad needs its own page.
+  const product = findOffering(v.offerings, query.product);
   // The page colour set on the profile wins, then the tenant's SSO brand colour, then Codevertex purple.
   const color = v.m.brand_primary_color || accountColor;
   const contactTitle = v.isFLP ? "Talk to me about Forever" : `Get in touch with ${v.name}`;
@@ -137,36 +145,11 @@ export default async function PublicProfilePage({
         )}
         <div className="relative mx-auto max-w-5xl px-4 pt-[calc(env(safe-area-inset-top)+3.5rem)] sm:px-6 sm:pt-24">
           <div className="glass-strong mx-auto max-w-2xl rounded-[1.75rem] p-6 text-center sm:p-8">
-            <ProfileAvatar src={v.logo} name={v.name} />
-            <h1 className="mt-4 font-display text-3xl font-semibold tracking-tight sm:text-4xl">{v.name}</h1>
-            {v.tagline && <p className="mt-1 text-base font-medium text-primary">{v.tagline}</p>}
-            {v.bio && <p className="mx-auto mt-3 max-w-prose text-[15px] leading-relaxed text-muted-foreground">{v.bio}</p>}
-            <div className="mt-6 flex flex-wrap justify-center gap-2.5">
-              {v.wa && (
-                <a href={v.wa} target="_blank" rel="noreferrer" data-track="whatsapp_click" className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground shadow-soft hover:bg-primary-dark">
-                  <WhatsAppIcon className="h-4 w-4" />
-                  Chat on WhatsApp
-                </a>
-              )}
-              {!v.wa && v.email && (
-                <a href={`mailto:${v.email}`} data-track="cta_click" data-track-meta='{"cta":"email"}' className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground shadow-soft hover:bg-primary-dark">
-                  <Mail className="h-4 w-4" />
-                  Email me
-                </a>
-              )}
-              {v.booking && (
-                <a href="#booking" data-track="book_click" className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-border bg-background/70 px-5 text-sm font-semibold hover:border-primary/50">
-                  <CalendarDays className="h-4 w-4 text-primary" />
-                  Book a call
-                </a>
-              )}
-              {v.shop && (
-                <a href={v.shop} target="_blank" rel="noreferrer" data-track="product_click" data-track-meta='{"cta":"shop"}' className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-border bg-background/70 px-5 text-sm font-semibold hover:border-primary/50">
-                  <ShoppingBag className="h-4 w-4 text-primary" />
-                  Shop online
-                </a>
-              )}
-            </div>
+            {product ? (
+              <ProductFocus product={product} business={v.name} tagline={v.tagline} whatsapp={profile.whatsapp_number} shopHref={offeringHref(product, v.shop)} />
+            ) : (
+              <ProfileIntro v={v} />
+            )}
           </div>
         </div>
       </header>
@@ -300,6 +283,44 @@ export default async function PublicProfilePage({
         email={v.email}
       />
     </div>
+  );
+}
+
+/** The top of the page: who the business is and the ways to reach it. */
+function ProfileIntro({ v }: { v: ReturnType<typeof view> }) {
+  return (
+    <>
+      <ProfileAvatar src={v.logo} name={v.name} />
+      <h1 className="mt-4 font-display text-3xl font-semibold tracking-tight sm:text-4xl">{v.name}</h1>
+      {v.tagline && <p className="mt-1 text-base font-medium text-primary">{v.tagline}</p>}
+      {v.bio && <p className="mx-auto mt-3 max-w-prose text-[15px] leading-relaxed text-muted-foreground">{v.bio}</p>}
+      <div className="mt-6 flex flex-wrap justify-center gap-2.5">
+        {v.wa && (
+          <a href={v.wa} target="_blank" rel="noreferrer" data-track="whatsapp_click" className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground shadow-soft hover:bg-primary-dark">
+            <WhatsAppIcon className="h-4 w-4" />
+            Chat on WhatsApp
+          </a>
+        )}
+        {!v.wa && v.email && (
+          <a href={`mailto:${v.email}`} data-track="cta_click" data-track-meta='{"cta":"email"}' className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground shadow-soft hover:bg-primary-dark">
+            <Mail className="h-4 w-4" />
+            Email me
+          </a>
+        )}
+        {v.booking && (
+          <a href="#booking" data-track="book_click" className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-border bg-background/70 px-5 text-sm font-semibold hover:border-primary/50">
+            <CalendarDays className="h-4 w-4 text-primary" />
+            Book a call
+          </a>
+        )}
+        {v.shop && (
+          <a href={v.shop} target="_blank" rel="noreferrer" data-track="product_click" data-track-meta='{"cta":"shop"}' className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-border bg-background/70 px-5 text-sm font-semibold hover:border-primary/50">
+            <ShoppingBag className="h-4 w-4 text-primary" />
+            Shop online
+          </a>
+        )}
+      </div>
+    </>
   );
 }
 

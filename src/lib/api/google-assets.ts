@@ -42,10 +42,29 @@ export interface SearchTheme {
   disapproval_reasons?: string[];
 }
 
+/** One kind of asset that keeps a group from Google's "Excellent". */
+export interface AssetNeed {
+  field: string;
+  have: number;
+  want: number;
+}
+
+/** A sitelink, callout or lead form on the campaign or on the whole account. */
+export interface CampaignExtra {
+  kind: "sitelink" | "callout" | "lead_form";
+  text: string;
+  url?: string;
+  source: "ours" | "google" | string;
+  account?: boolean;
+}
+
 export interface AssetGroup {
   id: string;
   name: string;
+  /** PENDING while Google rates the group again after a change. */
   ad_strength?: string;
+  status?: "ENABLED" | "PAUSED" | string;
+  missing?: AssetNeed[];
   counts?: Partial<Record<string, AssetCount>>;
   assets?: GoogleAsset[];
   search_themes?: { count: number; limit: number; items?: SearchTheme[] };
@@ -56,6 +75,13 @@ export interface GoogleAssets {
   campaign_id: string;
   groups: AssetGroup[];
   automation?: { type: string; status: string }[];
+  /** When this was read from Google. */
+  read_at?: string;
+  /** Absent when Google did not answer for them. */
+  extras?: CampaignExtra[];
+  want_sitelinks?: number;
+  /** What Google made on the account, in use or not; absent when unread. */
+  google_made?: GoogleAsset[];
   video_note?: string;
   share_mode?: "approve" | "auto";
   locked?: LockedFeature[];
@@ -121,6 +147,34 @@ export function countRows(counts: AssetGroup["counts"]): CountRow[] {
       full: limit > 0 && total >= limit,
     };
   });
+}
+
+const NEED_WORDS: Record<string, [one: string, many: string]> = {
+  YOUTUBE_VIDEO: ["video of your own", "videos of your own, 10 seconds or more, one each in wide, square and tall"],
+  MARKETING_IMAGE: ["wide picture", "wide pictures"],
+  SQUARE_MARKETING_IMAGE: ["square picture", "square pictures"],
+  PORTRAIT_MARKETING_IMAGE: ["tall picture", "tall pictures"],
+  LOGO: ["square logo", "square logos"],
+  LANDSCAPE_LOGO: ["wide logo", "wide logos"],
+  HEADLINE: ["headline", "headlines"],
+  LONG_HEADLINE: ["long headline", "long headlines"],
+  DESCRIPTION: ["description", "descriptions"],
+};
+
+/** "2 more tall pictures": what a group still needs, as the owner reads it. */
+export function needText(n: AssetNeed): string {
+  const more = n.want - n.have;
+  const [one, many] = NEED_WORDS[n.field] ?? [humanField(n.field).toLowerCase(), humanField(n.field).toLowerCase()];
+  return `${more}${n.have > 0 ? " more" : ""} ${more === 1 ? one : many}`;
+}
+
+/** What Google made by itself, counted by kind: "2 videos, 1 picture". */
+export function madeText(made: Pick<GoogleAsset, "type">[]): string {
+  const count = (type: string) => made.filter((a) => a.type === type).length;
+  const word = (n: number, one: string, many: string) => (n === 0 ? null : `${n} ${n === 1 ? one : many}`);
+  const known = [word(count("YOUTUBE_VIDEO"), "video", "videos"), word(count("IMAGE"), "picture", "pictures"), word(count("TEXT"), "text", "texts")];
+  const other = made.filter((a) => !["YOUTUBE_VIDEO", "IMAGE", "TEXT"].includes(a.type)).length;
+  return [...known, word(other, "other asset", "other assets")].filter(Boolean).join(", ");
 }
 
 const rank = (f: string) => {

@@ -52,6 +52,13 @@ export function offeringHref(o: Offering, shop: string | null): string | null {
   return null;
 }
 
+/** The product a page address asks for (?product=): its Forever item code, else its name. */
+export function findOffering(offerings: Offering[], wanted: string | string[] | undefined): Offering | null {
+  const w = (Array.isArray(wanted) ? wanted[0] : wanted)?.trim().toLowerCase();
+  if (!w) return null;
+  return offerings.find((o) => o.flp_item_code?.toLowerCase() === w) ?? offerings.find((o) => o.name.trim().toLowerCase() === w) ?? null;
+}
+
 /** The social profile keys that go into structured data's sameAs; the website is the page's own url. */
 const SAME_AS_KEYS = ["facebook", "instagram", "tiktok", "youtube", "linkedin"] as const;
 

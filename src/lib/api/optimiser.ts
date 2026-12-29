@@ -171,6 +171,10 @@ export const CHANGE_LABEL: Record<ChangeStatus, string> = {
   resolved: "Fixed",
 };
 
+/** The status words of one change. A video Google is still preparing needs no approval, so it is on its way. */
+export const changeLabel = (c: Pick<OptimiserChange, "kind" | "status">): string =>
+  c.kind === "google_ad_video" && c.status === "approved" ? "On its way" : (CHANGE_LABEL[c.status] ?? c.status);
+
 /** A change that needs the owner: an approval, or a step only they can do in Google Ads. */
 export const needsOwner = (c: OptimiserChange) => c.status === "pending" || c.status === "manual";
 

@@ -1,20 +1,26 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { ExternalLink, Info } from "lucide-react";
+import { ExternalLink, Info, RefreshCw } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { GlassPanel, ToneBadge } from "@/components/ui-kit";
 import { LockedList } from "@/components/billing/plan-notes";
+import { timeAgo } from "@/lib/api/ads";
 import { apiErrorMessage } from "@/lib/api/errors";
 import {
   countRows,
   FIELD_LABEL,
   googleAssetsApi,
   humanField,
+  madeText,
+  needText,
   PRIMARY_STATUS,
   THEME_STATUS,
   youtubeLink,
   type AssetFieldType,
   type AssetGroup,
+  type AssetNeed,
+  type CampaignExtra,
   type GoogleAsset,
 } from "@/lib/api/google-assets";
 
@@ -47,6 +53,65 @@ function AssetItem({ a }: { a: GoogleAsset }) {
   );
 }
 
+const STRENGTH_TONE: Record<string, "success" | "warning" | "danger" | "info"> = {
+  EXCELLENT: "success", GOOD: "success", AVERAGE: "warning", POOR: "danger", NO_ADS: "danger", PENDING: "info",
+};
+
+/** Google's rating. PENDING is Google at work after a change, not a bad mark. */
+function Strength({ value }: { value: string }) {
+  return <ToneBadge tone={STRENGTH_TONE[value] ?? "warning"}>{value === "PENDING" ? "Google is rating it again" : `Ad strength: ${humanField(value)}`}</ToneBadge>;
+}
+
+/** What still keeps the group from Google's "Excellent"; nothing when it is all there. */
+function Missing({ needs }: { needs: AssetNeed[] }) {
+  if (needs.length === 0) return <p className="text-sm text-success">Everything Google asks for its best rating is here.</p>;
+  return (
+    <div className="rounded-lg bg-muted/40 px-3 py-2 text-sm">
+      <p className="font-medium">Still needed for Google&apos;s best rating</p>
+      <ul className="mt-1 list-disc space-y-0.5 pl-5 text-muted-foreground">
+        {needs.map((n) => (
+          <li key={n.field}>{needText(n)}</li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+const EXTRA_TITLE: Record<CampaignExtra["kind"], string> = { sitelink: "Sitelinks", callout: "Callouts", lead_form: "Lead form" };
+
+/** Sitelinks, callouts and the lead form: Google keeps them on the campaign, not in a group. */
+function Extras({ extras, wantSitelinks }: { extras: CampaignExtra[]; wantSitelinks?: number }) {
+  return (
+    <section className="space-y-2 rounded-xl border border-border p-3" aria-label="Under every ad of the campaign">
+      <p className="font-medium">Under every ad of the campaign</p>
+      {(Object.keys(EXTRA_TITLE) as CampaignExtra["kind"][]).map((kind) => {
+        const list = extras.filter((e) => e.kind === kind);
+        return (
+          <div key={kind} className="text-sm">
+            <p className="text-xs text-muted-foreground">
+              {EXTRA_TITLE[kind]}: {kind === "sitelink" && wantSitelinks ? `${list.length} of the ${wantSitelinks} Google advises` : list.length || "none yet"}
+            </p>
+            {list.length > 0 && (
+              <ul className="mt-1 flex flex-wrap gap-1.5">
+                {list.map((e, i) => (
+                  <li key={`${e.text}-${i}`} className="flex items-center gap-1.5 rounded-lg border border-border px-2 py-1">
+                    {e.url ? (
+                      <a href={e.url} target="_blank" rel="noopener noreferrer" className="font-medium text-primary underline-offset-2 hover:underline">{e.text || e.url}</a>
+                    ) : (
+                      e.text || "Without a name"
+                    )}
+                    {e.source === "google" && <ToneBadge tone="info">Made by Google</ToneBadge>}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        );
+      })}
+    </section>
+  );
+}
+
 function Group({ g }: { g: AssetGroup }) {
   const rows = countRows(g.counts);
   const assets = g.assets ?? [];
@@ -58,10 +123,13 @@ function Group({ g }: { g: AssetGroup }) {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="font-medium">{g.name}</p>
         <div className="flex flex-wrap gap-1.5">
-          {g.ad_strength && <ToneBadge tone={g.ad_strength === "EXCELLENT" || g.ad_strength === "GOOD" ? "success" : g.ad_strength === "POOR" ? "danger" : "warning"}>Ad strength: {humanField(g.ad_strength)}</ToneBadge>}
+          {g.status === "PAUSED" && <ToneBadge>Paused</ToneBadge>}
+          {g.ad_strength && <Strength value={g.ad_strength} />}
           {typeof g.audience_signals === "number" && <ToneBadge>{g.audience_signals === 1 ? "1 audience signal" : `${g.audience_signals} audience signals`}</ToneBadge>}
         </div>
       </div>
+
+      {g.missing && g.status !== "PAUSED" && <Missing needs={g.missing} />}
 
       {rows.length > 0 && (
         <div className="overflow-x-auto">
@@ -148,7 +216,18 @@ export function GoogleAssetsPanel({ accountId, campaignId }: { accountId: string
   if (q.isSuccess && q.data === null) return null;
   const d = q.data;
   return (
-    <GlassPanel title="Google assets" description="The videos, pictures and texts in each asset group: ours and the ones Google made, against Google's limits.">
+    <GlassPanel
+      title="Google assets"
+      description="The videos, pictures and texts in each asset group: ours and the ones Google made, against Google's limits."
+      actions={
+        <>
+          {d?.read_at && <span className="text-xs text-muted-foreground">Read from Google {timeAgo(d.read_at)}</span>}
+          <Button variant="outline" size="sm" onClick={() => void q.refetch()} disabled={q.isFetching}>
+            <RefreshCw className={q.isFetching ? "animate-spin" : undefined} /> {q.isFetching ? "Reading..." : "Read again"}
+          </Button>
+        </>
+      }
+    >
       {q.isLoading && <div className="h-16 animate-pulse rounded-xl bg-muted/50" />}
       {q.isError && <p className="text-sm text-destructive">{apiErrorMessage(q.error, "Could not load the assets")}</p>}
       {d && (
@@ -157,6 +236,14 @@ export function GoogleAssetsPanel({ accountId, campaignId }: { accountId: string
           {d.groups.map((g) => (
             <Group key={g.id} g={g} />
           ))}
+          {d.extras && <Extras extras={d.extras} wantSitelinks={d.want_sitelinks} />}
+          {d.google_made && (
+            <p className="text-sm text-muted-foreground">
+              {d.google_made.length > 0
+                ? `Google made ${madeText(d.google_made)} by itself on this ad account. The ones it uses in a group are marked "Made by Google".`
+                : "Google has made nothing by itself on this ad account yet. It decides when, usually once a campaign has had some visitors."}
+            </p>
+          )}
           {d.video_note && (
             <p className="flex items-start gap-1.5 text-xs text-muted-foreground">
               <Info className="mt-0.5 size-3.5 shrink-0" aria-hidden /> {d.video_note}

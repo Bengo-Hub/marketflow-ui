@@ -21,6 +21,8 @@ export interface AdAccount {
   problem?: string;
   /** Only connecting Meta again clears the problem (its login ended). */
   reconnect?: boolean;
+  /** When Facebook last refused every change until the account's owner confirms who they are. */
+  locked_at?: string;
   funding?: Funding;
 }
 
