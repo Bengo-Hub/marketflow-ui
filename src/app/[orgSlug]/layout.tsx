@@ -17,6 +17,7 @@ import { RolePageGuard } from "@/components/layout/role-page-guard";
 import { AppCanvas } from "@/components/ui-kit";
 import { CreditsExhaustedNotice } from "@/components/billing/buy-credits-badge";
 import { AddCreditsProvider } from "@/components/billing/add-credits";
+import { ComplianceReviewWindow } from "@/components/compliance/review-window";
 
 export default function OrgLayout({ children }: { children: React.ReactNode }) {
   const { status, user, initialize, redirectToSSO } = useAuthStore();
@@ -69,6 +70,7 @@ export default function OrgLayout({ children }: { children: React.ReactNode }) {
        <AddCreditsProvider>
         <PWAUpdateBanner />
         <CreditsExhaustedNotice />
+        <ComplianceReviewWindow />
         <PlatformScopeGuard />
         <div className="app-surface relative flex min-h-dvh w-full">
           <AppCanvas />

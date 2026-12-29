@@ -2,6 +2,7 @@ import axios, { type AxiosError, type InternalAxiosRequestConfig } from "axios";
 import type { RefreshOutcome } from "@bengo-hub/shared-ui-lib/auth";
 
 import { isCookieSessionEnabled } from "@/lib/auth/session-mode";
+import { askCompliance, complianceReviewOf } from "./compliance-review";
 import { creditsExhaustedMessage, isCreditsExhausted, reportCreditsExhausted } from "./credits-exhausted";
 import { AI_API_URL, API_URL } from "@/lib/urls";
 import { viewTenantId } from "@/lib/tenant-view";
@@ -245,3 +246,16 @@ const reportCredits = (error: unknown) => {
 apiClient.interceptors.response.use((r) => r, reportCredits);
 aiClient.interceptors.response.use((r) => r, reportCredits);
 subscriptionsClient.interceptors.response.use((r) => r, handle401);
+
+// Words the compliance gate holds back: the shell's window shows what was found, and the request goes
+// again with the honest wording or a reason. Closing it gives the caller the refusal as usual.
+const askAboutWords = async (error: AxiosError) => {
+  const review = complianceReviewOf(error);
+  const cfg = error.config;
+  const body = review && cfg ? await askCompliance(review, cfg.data) : null;
+  if (!body || !cfg) return Promise.reject(error);
+  cfg.data = body;
+  cfg.headers.set("Content-Type", "application/json");
+  return apiClient.request(cfg);
+};
+apiClient.interceptors.response.use((r) => r, askAboutWords);

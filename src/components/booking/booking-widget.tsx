@@ -33,6 +33,8 @@ const MAX_NOTE = 300;
 const noSubscribe = () => () => {};
 const browserZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || "";
 const serverZone = () => "";
+const inBrowser = () => true;
+const onServer = () => false;
 const browserSearch = () => window.location.search;
 const serverSearch = () => "";
 
@@ -162,6 +164,9 @@ export function BookingWidget({ tenantSlug, whatsappHref }: { tenantSlug: string
   const unavailable = optionsState === "error" || daysState === "error";
   // The visitor's own zone, read only in the browser (the server renders without it).
   const visitorZone = useSyncExternalStore(noSubscribe, browserZone, serverZone);
+  // Day names too: the server writes "Tue, Dec 29" where a Kenyan phone writes "Tue 29 Dec", and one
+  // word that differs makes React draw the whole page again.
+  const dayNames = useSyncExternalStore(noSubscribe, inBrowser, onServer);
 
   const loadSlots = useCallback(
     async (d: string) => {
@@ -300,7 +305,7 @@ export function BookingWidget({ tenantSlug, whatsappHref }: { tenantSlug: string
                   (!open || daysState !== "ready") && "cursor-not-allowed opacity-35 hover:border-border",
                 )}
               >
-                {dayFmt.format(asDate(d))}
+                {dayNames ? dayFmt.format(asDate(d)) : "\u00a0"}
               </button>
             );
           })}

@@ -5,7 +5,8 @@ import Link from "next/link";
 import type { DataTableColumn } from "@bengo-hub/shared-ui-lib/data-table";
 import { useDebouncedSearch } from "@bengo-hub/shared-ui-lib/search";
 import { useParams } from "next/navigation";
-import { Check, CheckSquare, Pencil, Plus, Trash2 } from "lucide-react";
+import { Check, CheckSquare, Copy, Pencil, Plus, Trash2 } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -15,9 +16,21 @@ import { CapsuleTabs, ConfirmDialog, EmptyState, Field, ListFilterBar, ListSearc
 import { useCompleteTask, useDeleteTask, useSaveTask, useTasks, type TaskFilter } from "@/hooks/use-tasks";
 import { TASK_PRIORITIES, type Task } from "@/lib/api/tasks";
 import { LIST_PAGE_SIZE } from "@/lib/api/types";
+import { splitTaskNotes } from "@/lib/crm/task-message";
 
 const PRIORITY_TONE: Record<string, Tone> = { low: "neutral", normal: "info", high: "warning", urgent: "danger" };
 const dueFmt = new Intl.DateTimeFormat("en-KE", { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+
+/** The message the Sales Rep wrote for the task: a person copies it, changes what they like and sends it. */
+function ReadyMessage({ text }: { text: string }) {
+  const copy = () => void navigator.clipboard.writeText(text).then(() => toast.success("Message copied"), () => toast.error("Could not copy the message"));
+  return (
+    <span className="mt-2 flex items-start gap-2 rounded-lg bg-muted/60 p-2 text-sm">
+      <span className="line-clamp-4 min-w-0 flex-1 whitespace-pre-line">{text}</span>
+      <Button variant="outline" size="sm" className="shrink-0" onClick={(e) => { e.stopPropagation(); copy(); }}><Copy /> Copy</Button>
+    </span>
+  );
+}
 
 function TaskForm({ task, onDone }: { task?: Task; onDone: () => void }) {
   const save = useSaveTask();
@@ -46,7 +59,7 @@ function TaskForm({ task, onDone }: { task?: Task; onDone: () => void }) {
           <p className="mb-1.5 text-sm font-medium">Priority</p>
           <CapsuleTabs label="Priority" value={priority} onChange={setPriority} options={TASK_PRIORITIES.map((p) => ({ value: p, label: humanize(p) }))} />
         </div>
-        <Field label="Notes" htmlFor="tk-n"><Textarea id="tk-n" rows={3} value={description} onChange={(e) => setDescription(e.target.value)} /></Field>
+        <Field label="Notes" htmlFor="tk-n"><Textarea id="tk-n" rows={splitTaskNotes(task?.description).message ? 8 : 3}value={description} onChange={(e) => setDescription(e.target.value)} /></Field>
       </div>
       <DialogFooter>
         <Button variant="outline" onClick={onDone}>Cancel</Button>
@@ -116,12 +129,16 @@ export default function TasksPage() {
       header: "Task",
       primary: true,
       accessor: (t) => t.title,
-      render: (t) => (
-        <span className="block min-w-0 max-w-lg">
-          <span className={t.status === "done" ? "block font-medium text-muted-foreground line-through" : "block font-medium"}>{t.title}</span>
-          {t.description && <span className="mt-0.5 line-clamp-2 block text-sm text-muted-foreground">{t.description}</span>}
-        </span>
-      ),
+      render: (t) => {
+        const { notes, message } = splitTaskNotes(t.description);
+        return (
+          <span className="block min-w-0 max-w-lg">
+            <span className={t.status === "done" ? "block font-medium text-muted-foreground line-through" : "block font-medium"}>{t.title}</span>
+            {notes && <span className="mt-0.5 line-clamp-2 block text-sm text-muted-foreground">{notes}</span>}
+            {message && t.status !== "done" && <ReadyMessage text={message} />}
+          </span>
+        );
+      },
     },
     { key: "priority", header: "Priority", accessor: (t) => t.priority, render: (t) => <ToneBadge tone={PRIORITY_TONE[t.priority] ?? "neutral"}>{humanize(t.priority)}</ToneBadge> },
     {
