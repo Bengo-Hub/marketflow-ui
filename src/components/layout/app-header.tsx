@@ -177,7 +177,8 @@ export function AppHeader() {
 
   return (
     <header className="sticky top-0 z-30 px-3 pt-[calc(env(safe-area-inset-top)+0.5rem)] sm:px-4 lg:px-6">
-      <div className="glass-strong flex h-14 items-center gap-2 rounded-2xl px-2 sm:gap-3 sm:px-3">
+      {/* Solid, not glass: the page scrolls under this bar, and its text must not show through. */}
+      <div className="flex h-14 items-center gap-2 rounded-2xl border border-border bg-card px-2 shadow-soft sm:gap-3 sm:px-3">
         <AppSidebarMenuButton open={mobileOpen} onOpenChange={setMobileOpen} controls={SIDEBAR_ID} />
 
         {/* Tenant picker for the platform owner on every page (self-gated). */}

@@ -1475,12 +1475,30 @@
   var APPLICANT = /\b(industrial|student|school|college|ict|it|computer science|engineering) attachments?\b|\b(apply|applying|application|looking|seeking|searching|request(ing)?|need|want|get|offer|take)( for| an| a| any| my){0,3} attachments?\b|\battachments? (for|of) (\w+ )?(\d+|one|two|three|four|five|six|a few) (months?|weeks?)\b|\b(internships?|attachee)\b|\b(nataka|natafuta|naomba|nafasi ya) attachment/i;
   var ACCOUNT_HELP = /\b(can'?t|cannot|can not|unable to|not able to|couldn'?t|failing to|fail to)\s+(access|log ?in|sign ?in|open|see|find|reach|get into|edit|manage)\b|\b(problem|issue|trouble|stuck) (with|on|in) my (registry|account|order|reservation|gift ?list|wishlist|booking|subscription)\b|\bforgot (my )?(password|pin)\b|\blocked out\b|\b(log ?in|sign ?in) (problem|issue|error)\b/i;
 
+  // What a visitor asks for in plain words, whole words only: "learn" once matched "earn" and
+  // opened the join form. A call and a message are asked before the help ticket: three visitors
+  // who pressed "Book a call" got a "Get help" form with an email code (29 Dec 2026) and left.
+  var CALL_ASK = /\b(book a (call|meeting|demo|session)|(schedule|arrange|set ?up) (a|an) (call|meeting|demo|appointment)|a demo|(call|phone|ring) me|give me a call|meeting with|nipigie)\b/;
+  var CONTACT_ASK = /\b(contact (you|your team|someone|sales)|get in touch|(talk|speak) (to|with) (someone|a person|a human|sales|your team)|reach (you|your team)|leave a message|send (you |us )?a message)\b/;
+  var PROBLEM = /\b(ticket|report an?|not working|does(n'?t| not) work|problem|issue|complain(t|ing)?|refund|broken|damaged|error)\b/;
+  var JOIN_ASK = /\b(join(ing)?|sign(ing)? up|(start|begin)(ing)? (a|my|my own|the|this|your|forever) (forever )?business|becom(e|ing) (a|an) \w+|business opportunity|distributor|fbo|earn(ing)?|interested in (the|this|your) business|kujiunga|najiunga|nijiunge)\b/;
+
+  // The phone number the visitor already typed in the chat, so a form does not ask for it again.
+  function typedPhone() {
+    for (var i = visitorTurns.length - 1; i >= 0; i--) {
+      var m = visitorTurns[i].match(/(?:\+\d|\b0|\b254)[\d\s-]{8,14}\d\b/);
+      if (m) return m[0].trim();
+    }
+    return '';
+  }
+
   function maybeShowForm(text, meta) {
     // Forms follow what the visitor asked (their own words) and the server's intent, never words
     // in the answer: an answer that says "contact us" or "call" opened a lead form for people who
     // had only asked a question.
     var t = (lastVisitorText || '').toLowerCase();
     var intent = (meta && meta.intent) || '';
+    if (intent === 'unclear') return; // nobody could read the message, so no form fits it
     if (intent === 'applicant' || (!intent && APPLICANT.test(t))) return; // an applicant gets no form
     if (!intent && ACCOUNT_HELP.test(t)) intent = 'support_request';
     var serverForm = (meta && meta.form) || null;
@@ -1550,8 +1568,15 @@
     // or an email and WhatsApp notice to the business's team. The server words the answer
     // (`message`) and never promises a reply time the business has not set. A business with the
     // routing off answers as the old ticket route did (ticket_number only).
-    if (intent === 'escalate' || intent === 'support_request' || intent === 'owner_help' || intent === 'account_help' ||
-        ACCOUNT_HELP.test(t) || t.includes('ticket') || t.includes('report a') || t.includes('not working')) {
+    // Someone who only wants a call or a person leaves a number instead, unless they name a problem.
+    var hasProblem = ACCOUNT_HELP.test(t) || PROBLEM.test(t);
+    var asksCall = !hasProblem && (intent === 'book_call' || CALL_ASK.test(t));
+    var asksPerson = !hasProblem && !asksCall &&
+      (intent === 'contact_request' || CONTACT_ASK.test(t) || (intent === 'escalate' && !codevertexWidget));
+    var asksToJoin = businessType === 'flp' && (intent === 'recruitment' || JOIN_ASK.test(t));
+    var asksHelp = intent === 'escalate' || intent === 'support_request' || intent === 'owner_help' || intent === 'account_help' ||
+      ACCOUNT_HELP.test(t) || t.includes('ticket') || t.includes('report a') || t.includes('not working');
+    if (asksHelp && !asksCall && !asksPerson && !(asksToJoin && !hasProblem)) {
       var ticketFields = [
         { name: 'name',  type: 'text',     label: 'Your name',          required: true, maxLength: 120,
           defaultValue: authUserName || '' },
@@ -1611,16 +1636,15 @@
     }
 
     // FLP: Join the Business / recruitment
-    if (businessType === 'flp' && (intent === 'recruitment' || intent === 'business_opp' ||
-        t.includes('join') || t.includes('fbo') || t.includes('sign up') || t.includes('start a business') ||
-        t.includes('become') || t.includes('business opportunity') || t.includes('earn'))) {
+    // A question about how it works ("How does the business work?") is answered first, without a form.
+    if (asksToJoin && !asksCall) {
       buildForm({
         title: 'Join the Business',
         submitLabel: 'Send Interest →',
         fields: [
           { name: 'name',  type: 'text',  label: 'Full name',        required: true, maxLength: 120 },
           { name: 'email', type: 'email', label: 'Email',             required: true, maxLength: 254 },
-          { name: 'phone', type: 'text',  label: 'Phone / WhatsApp',  required: true, maxLength: 32 },
+          { name: 'phone', type: 'text',  label: 'Phone / WhatsApp',  required: true, maxLength: 32, defaultValue: typedPhone() },
           { name: 'whatsapp_consent', type: 'checkbox', label: 'OK to contact me on WhatsApp' },
           { name: 'country', type: 'text', label: 'Country', placeholder: 'e.g. Kenya', maxLength: 60 },
           { name: 'goal', type: 'select', label: 'Main goal', options: ['Extra income', 'Full-time business', 'Personal use & discounts', 'Just exploring'] },
@@ -1630,10 +1654,9 @@
           leadType: 'recruit', interest: 'business_opportunity',
           answers: { country: data.country, goal: data.goal },
         }, ctl, function () {
-          appendMsg('bot', md('Interest received! Your FBO will reach out to **' + (data.phone) + '** to walk you through getting started.\n\nYou can also connect directly:'));
-          var chips = [];
-          if (waHref) chips.push({ label: '💬 WhatsApp your FBO', href: waHref });
-          renderActionChips(chips);
+          appendMsg('bot', md('Thank you! We will reach you on **' + (data.phone) + '** and walk you through getting started.' +
+            (waHref ? '\n\nYou can also message us now:' : '')));
+          if (waHref) renderActionChips([{ label: '💬 WhatsApp us', href: waHref }]);
         });
       });
       return;
@@ -1669,9 +1692,9 @@
     }
 
     // Book a call / meeting — all niches (with niche-appropriate topics)
-    if (intent === 'book_call' || /\b(book a (call|meeting|demo|session)|schedule a|a demo|set up a (call|meeting)|call me|meeting with)\b/.test(t)) {
+    if (asksCall) {
       var topicOptions = businessType === 'flp'
-        ? ['Product info session', 'Business opportunity intro', 'Getting started as an FBO', 'General questions']
+        ? ['Product questions', 'How the business works', 'Getting started', 'Something else']
         : businessType === 'codevertex'
         ? ['Software Development', 'AI / Analytics', 'Digitika Training', 'Platform Demo', 'General Inquiry']
         : ['Product / service demo', 'Business consultation', 'Partnership enquiry', 'General Inquiry'];
@@ -1682,7 +1705,7 @@
         fields: [
           { name: 'name',  type: 'text',  label: 'Full name',               required: true, maxLength: 120 },
           { name: 'email', type: 'email', label: 'Email',                    required: true, maxLength: 254 },
-          { name: 'phone', type: 'text',  label: 'Phone / WhatsApp',         required: true, maxLength: 32 },
+          { name: 'phone', type: 'text',  label: 'Phone / WhatsApp',         required: true, maxLength: 32, defaultValue: typedPhone() },
           { name: 'whatsapp_consent', type: 'checkbox', label: 'OK to contact me on WhatsApp' },
           { name: 'time',  type: 'text',  label: 'Preferred date & time', placeholder: 'e.g. Tuesday 2pm EAT', maxLength: 80 },
           { name: 'topic', type: 'select', label: 'Topic', options: topicOptions },
@@ -1691,7 +1714,8 @@
         sendLead(data, 'vera_widget_booking', {
           answers: { wants: 'call', preferred_time: data.time, topic: data.topic },
         }, ctl, function () {
-          appendMsg('bot', md('Call request saved! We\'ll reach out to **' + (data.email) + '** to confirm a time.\n\nNeed to talk now?'));
+          appendMsg('bot', md('Your call request is in. We\'ll reach you on **' + (data.phone) + '** to confirm the time.' +
+            (waHref || callHref ? '\n\nNeed to talk now?' : '')));
           var chips = [];
           if (waHref) chips.push({ label: '💬 WhatsApp now', href: waHref });
           if (callHref) chips.push({ label: '📞 Call now', href: callHref });
@@ -1702,7 +1726,7 @@
     }
 
     // Generic contact / message — all niches
-    if (intent === 'contact_request' || /\b(contact (you|your team|someone|sales)|get in touch|talk to (someone|a person|a human|sales|your team)|speak to (someone|a person|sales|your team)|reach (you|your team)|leave a message|send (you )?a message)\b/.test(t)) {
+    if (asksPerson) {
       buildForm({
         title: 'Send a Message',
         submitLabel: 'Send Message →',
@@ -1710,7 +1734,7 @@
           { name: 'name',    type: 'text',     label: 'Your name',    required: true, maxLength: 120 },
           { name: 'email',   type: 'email',    label: 'Email',         required: true, maxLength: 254 },
           // Email AND phone on every sign-up (owner, 2026-12-01).
-          { name: 'phone',   type: 'tel',      label: 'Phone / WhatsApp', required: true, maxLength: 32 },
+          { name: 'phone',   type: 'tel',      label: 'Phone / WhatsApp', required: true, maxLength: 32, defaultValue: typedPhone() },
           { name: 'message', type: 'textarea', label: 'Your message',  required: true, maxLength: 2000 },
         ],
       }, function (data, ctl) {
@@ -1786,7 +1810,10 @@
     text = String(text).replace(/\b(an?|your|the)\s+(business\s+)?AI\s+assistant\b/gi, '$1 $2assistant')
       .replace(/\bAI\s+assistant\b/gi, 'assistant');
     if (widgetTitle === 'Vera') return text;
-    return text.replace(/(Aloe\s+)?\bVera\b/g, function (m, aloe) { return aloe ? m : widgetTitle; });
+    text = text.replace(/(Aloe\s+)?\bVera\b/g, function (m, aloe) { return aloe ? m : widgetTitle; });
+    // An assistant that carries the business's own name: "Vera from Amani Aloe" is said once.
+    [' from ', ', from ', ' at ', ' of '].forEach(function (w) { text = text.split(widgetTitle + w + widgetTitle).join(widgetTitle); });
+    return text;
   }
 
   function md(text) {

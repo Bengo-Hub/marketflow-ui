@@ -196,7 +196,7 @@ describe("chat widget header contacts", () => {
 // Forms follow the visitor's own words and the server's intent, never words in the answer
 // (7 December 2026: an existing registry owner asking for help was saved as a new lead because the
 // answer said "contact" and "call").
-async function askAs(shadow: ShadowRoot, question: string, answer: string) {
+async function askAs(shadow: ShadowRoot, question: string, answer: string, intent?: string) {
   vi.stubGlobal(
     "fetch",
     vi.fn(async () => ({
@@ -204,7 +204,7 @@ async function askAs(shadow: ShadowRoot, question: string, answer: string) {
       status: 200,
       headers: new Headers({ "Content-Type": "application/json" }),
       body: null,
-      json: async () => ({ response: answer }),
+      json: async () => (intent ? { result: { response: answer, intent } } : { response: answer }),
     })),
   );
   const input = shadow.getElementById("vera-input") as HTMLInputElement;
@@ -291,5 +291,46 @@ describe("chat widget forms", () => {
     const shadow = loadWidget({ tenant: "acme-shop" });
     await askAs(shadow, "Can I talk to someone about prices?", "Sure.");
     expect(shadow.querySelector(".vera-form")?.textContent).toContain("Send a Message");
+  });
+});
+
+// 29 and 30 Dec 2026, a Forever business's page: visitors who pressed "Book a call" got the help
+// ticket form, "learn" opened the join form, and nobody became a lead.
+describe("chat widget forms on a Forever business's page", () => {
+  const page = { tenant: "demo-aloe", "business-type": "flp" };
+  const cases: { ask: string; intent?: string; form: string | null }[] = [
+    { ask: "Book a call", intent: "book_call", form: "Book a Call" },
+    { ask: "Book a call", intent: "escalate", form: "Book a Call" },
+    { ask: "Please call me tomorrow", form: "Book a Call" },
+    { ask: "Can I talk to a person?", intent: "escalate", form: "Send a Message" },
+    { ask: "Send us a message", form: "Send a Message" },
+    { ask: "My order arrived broken, can I talk to someone?", intent: "escalate", form: "Get help" },
+    { ask: "I want to join", form: "Join the Business" },
+    { ask: "Nataka kujiunga", form: "Join the Business" },
+    { ask: "How do I learn more about the aloe gel?", form: null },
+    { ask: "How does the business work?", intent: "business_opp", form: null },
+    { ask: "gshsj hdhd", intent: "unclear", form: null },
+  ];
+  for (const c of cases) {
+    it(`"${c.ask}"${c.intent ? ` (${c.intent})` : ""} opens ${c.form ?? "no form"}`, async () => {
+      const shadow = loadWidget(page);
+      await askAs(shadow, c.ask, "Sure.", c.intent);
+      const form = shadow.querySelector(".vera-form");
+      if (c.form === null) expect(form).toBeNull();
+      else expect(form?.textContent).toContain(c.form);
+    });
+  }
+
+  it("fills in the phone number the visitor already typed", async () => {
+    const shadow = loadWidget(page);
+    await askAs(shadow, "Call me on 0712 345 678 please", "Sure.", "book_call");
+    expect((shadow.querySelector("#vf-phone") as HTMLInputElement).value).toBe("0712 345 678");
+  });
+
+  it("says the business's name once when the assistant carries that name", async () => {
+    const shadow = loadWidget({ ...page, "widget-title": "Amani Aloe" });
+    await askAs(shadow, "Hi", "Hi, I am Vera from Amani Aloe. Our Aloe Vera Gel is in stock.");
+    const said = shadow.querySelector(".msg.bot")!.textContent;
+    expect(said).toContain("I am Amani Aloe. Our Aloe Vera Gel");
   });
 });

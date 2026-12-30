@@ -7,6 +7,7 @@ const review = (lines: string[], rewrite: Record<string, string>): ComplianceRev
   rewrite,
   mayOverride: true,
   minReason: 5,
+  correct: "",
 });
 
 describe("compliance review", () => {

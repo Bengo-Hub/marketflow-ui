@@ -25,12 +25,12 @@ export function useTodayPrompts() {
  * today. A tap fills the box (onPick) and sends nothing. Shared by the team chat, the Studio and
  * the chat page.
  */
-export function TodayPromptsRow({ onPick, maxLength, className }: { onPick: (prompt: string) => void; maxLength?: number; className?: string }) {
+export function TodayPromptsRow({ onPick, maxLength, className }: { onPick: (prompt: string, idea: TodayPrompt) => void; maxLength?: number; className?: string }) {
   const q = useTodayPrompts();
   // Story ideas fill the Story series form (StoryIdeasRow), never a text box.
   const items = q.data?.enabled ? q.data.items.filter((p) => p.format !== "story") : [];
   if (!items.length) return null;
-  const pick = (p: TodayPrompt) => onPick(maxLength ? p.prompt.slice(0, maxLength) : p.prompt);
+  const pick = (p: TodayPrompt) => onPick(maxLength ? p.prompt.slice(0, maxLength) : p.prompt, p);
   return (
     <section aria-label="Made for you today" className={cn("rounded-xl border border-primary/30 bg-primary/5 p-3", className)}>
       <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-2">

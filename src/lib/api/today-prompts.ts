@@ -23,6 +23,8 @@ export interface TodayPrompt {
   audience?: string;
   why_today?: string;
   prompt: string;
+  /** The research play the idea follows; it goes with the brief so its results count for the play. */
+  play?: string;
   story?: StoryIdea;
 }
 

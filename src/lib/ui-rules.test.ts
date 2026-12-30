@@ -7,8 +7,6 @@ import { describe, expect, it } from "vitest";
 
 const SRC = resolve(process.cwd(), "src");
 const BANNED = ["Sparkles", "Bot", "BrainCircuit"];
-// studio/research belongs to the Sprint 24 research work, which removes its icon there.
-const ALLOWED = new Set(["app/[orgSlug]/studio/research/page.tsx"]);
 
 function sources(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
@@ -32,7 +30,6 @@ describe("UI rules", () => {
     const offenders: string[] = [];
     for (const file of sources(SRC)) {
       const rel = relative(SRC, file).split("\\").join("/");
-      if (ALLOWED.has(rel)) continue;
       const used = lucideImports(readFileSync(file, "utf8")).filter((n) => BANNED.includes(n));
       if (used.length) offenders.push(`${rel}: ${used.join(", ")}`);
     }

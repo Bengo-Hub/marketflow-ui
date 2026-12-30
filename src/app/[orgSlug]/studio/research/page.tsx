@@ -5,7 +5,9 @@ import { useParams } from "next/navigation";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Compass, ExternalLink, Sparkles } from "lucide-react";
+import { Compass, ExternalLink } from "lucide-react";
+import { PlaysPanel } from "@/components/research/plays-panel";
+import { UseInAd } from "@/components/research/use-in-ad";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -28,14 +30,6 @@ function referenceDraft(notes: string) {
   return `Write a short video ad for my business. I saw an ad that works. My notes on it: ${notes}. Keep that kind of structure, change the angle for my customers, and use only true facts from my brand context.`;
 }
 
-function UseInAd({ orgSlug, brief }: { orgSlug: string; brief: string }) {
-  return (
-    <Link href={`/${orgSlug}/team?brief=${encodeURIComponent(brief)}`} className={buttonVariants({ variant: "ghost", size: "sm", className: "shrink-0" })}>
-      <Sparkles /> Use in a new ad
-    </Link>
-  );
-}
-
 /** The website searched for a competitor, which the owner can confirm or correct. */
 function CompetitorWebsite({ competitor, orgSlug }: { competitor: ResearchCompetitor; orgSlug: string }) {
   const qc = useQueryClient();
@@ -44,7 +38,7 @@ function CompetitorWebsite({ competitor, orgSlug }: { competitor: ResearchCompet
   const save = useMutation({
     mutationFn: (domain: string) => marketingOsApi.setCompetitorDomain(competitor.query, domain),
     onSuccess: (r) => {
-      toast.success(r.domain ? `Next week's scan searches ${r.domain}` : "The name will be looked up again");
+      toast.success(r.domain ? `The next search uses ${r.domain}` : "The name will be looked up again");
       setEditing(false);
       void qc.invalidateQueries({ queryKey: ["market-research", orgSlug] });
     },
@@ -75,7 +69,7 @@ function CompetitorWebsite({ competitor, orgSlug }: { competitor: ResearchCompet
         <span>
           Searched as <span className="font-medium text-foreground">{competitor.domain}</span>
           {competitor.domain_set ? " (you set this)" : " (found automatically)"}
-          {competitor.region === "anywhere" ? ", ads found outside Kenya" : ""}
+          {competitor.region === "anywhere" ? ", ads found in other countries" : ""}
         </span>
       ) : (
         <span>Searched by name</span>
@@ -140,12 +134,14 @@ export default function ResearchPage() {
         </div>
       ) : (
         <>
-          <GlassPanel title="Competitor ads" description="Each week we look for the ads your competitors have run longest. An ad that runs for months is usually paying for itself.">
+          <PlaysPanel plays={researchQ.data?.plays ?? []} orgSlug={orgSlug} />
+
+          <GlassPanel title="Competitor ads" description="We look for the ads your competitors have run longest, one competitor after the other. An ad that runs for months is usually paying for itself.">
             {scanned.length === 0 && waiting.length === 0 ? (
               <EmptyState
                 icon={<Compass />}
                 title="No competitors yet"
-                description="Add up to 10 competitors and the weekly scan looks for their longest running ads."
+                description="Add up to 10 competitors and we look for their longest running ads."
                 action={
                   <Link href={contextHref} className={buttonVariants()}>
                     Add competitors
@@ -167,8 +163,8 @@ export default function ResearchPage() {
                       {c.read_at && <p className="text-xs text-muted-foreground">Read {new Date(c.read_at).toLocaleDateString()}</p>}
                     </div>
                     <CompetitorWebsite competitor={c} orgSlug={orgSlug} />
-                    {c.error && <p className="text-sm text-destructive">This week&apos;s search failed: {c.error}</p>}
-                    {c.pending && <p className="text-sm text-muted-foreground">Not searched yet. It runs with next week&apos;s scan.</p>}
+                    {c.error && <p className="text-sm text-destructive">The last search failed: {c.error}</p>}
+                    {c.pending && <p className="text-sm text-muted-foreground">Not searched yet. It is next in line when this month&apos;s searches allow it.</p>}
                     {c.winners.length === 0 ? (
                       !c.error && !c.pending && (
                         <p className="text-sm text-muted-foreground">No ads found{c.domain ? ` for ${c.domain}` : " for this name"}. Check the website above, or enter their Google advertiser id in your lists.</p>
@@ -201,7 +197,7 @@ export default function ResearchPage() {
                     )}
                   </section>
                 ))}
-                {waiting.length > 0 && <p className="text-sm text-muted-foreground">Waiting for the next weekly scan: {waiting.join(", ")}.</p>}
+                {waiting.length > 0 && <p className="text-sm text-muted-foreground">Waiting to be searched: {waiting.join(", ")}.</p>}
               </div>
             )}
             {quota && <p className="mt-4 text-xs text-muted-foreground">{quota}</p>}

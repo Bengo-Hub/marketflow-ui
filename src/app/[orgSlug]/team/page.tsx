@@ -8,6 +8,7 @@ import { apiError, marketingOsApi } from "@/lib/api/marketing-os";
 import { AdminOnly } from "@/components/layout/admin-only";
 import { ManagerConsole } from "@/components/marketing-os/manager-console";
 import { TeamRoster } from "@/components/marketing-os/team-roster";
+import { TeamWork } from "@/components/marketing-os/team-work";
 import { TemplateGallery } from "@/components/marketing-os/template-gallery";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -54,6 +55,7 @@ export default function MarketingTeamPage() {
         <TabsList>
           <TabsTrigger value="ask">Ask</TabsTrigger>
           <TabsTrigger value="team">Team</TabsTrigger>
+          <TabsTrigger value="work">Work</TabsTrigger>
           <TabsTrigger value="templates">Templates</TabsTrigger>
         </TabsList>
 
@@ -71,6 +73,10 @@ export default function MarketingTeamPage() {
           ) : (
             <AdminOnly notice><TeamRoster orgSlug={orgSlug} members={members} /></AdminOnly>
           )}
+        </TabsContent>
+
+        <TabsContent value="work" className="pt-4">
+          <AdminOnly notice><TeamWork orgSlug={orgSlug} members={members} /></AdminOnly>
         </TabsContent>
 
         <TabsContent value="templates" className="pt-4">

@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Check, ExternalLink, RefreshCw, RotateCcw, Trash2, X } from "lucide-react";
+import { Check, ExternalLink, ImageOff, RefreshCw, RotateCcw, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog, GlassPanel, ToneBadge } from "@/components/ui-kit";
 import type { Tone } from "@/components/ui-kit/status-badge";
@@ -50,6 +50,25 @@ function ScoreLine({ label, points }: { label: string; points?: ScorePoint[] }) 
         </svg>
       )}
     </div>
+  );
+}
+
+/** One picture of a change, Google's or ours. One that was removed since shows an icon, not a broken image. */
+function PictureTile({ href, label }: { href: string; label: string }) {
+  const [gone, setGone] = useState(false);
+  const tile = "flex size-12 items-center justify-center rounded-md border border-border";
+  if (gone) {
+    return (
+      <span className={`${tile} text-muted-foreground`} role="img" aria-label="Picture no longer available" title="Picture no longer available">
+        <ImageOff className="size-4" aria-hidden />
+      </span>
+    );
+  }
+  return (
+    <a href={href} target="_blank" rel="noopener noreferrer" title={label || undefined}>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={href} alt={label} loading="lazy" onError={() => setGone(true)} className={`${tile} object-cover`} />
+    </a>
   );
 }
 
@@ -220,11 +239,7 @@ export function OptimiserPanel({
                         {it.label} <ExternalLink className="size-3.5" aria-hidden />
                       </a>
                     ) : (
-                      <a href={it.href} target="_blank" rel="noopener noreferrer" title={it.label || undefined}>
-                        {/* A picture Google made or one of ours, at its own address. */}
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img src={it.href} alt={it.label} loading="lazy" className="size-12 rounded-md border border-border object-cover" />
-                      </a>
+                      <PictureTile href={it.href} label={it.label} />
                     )}
                   </li>
                 );

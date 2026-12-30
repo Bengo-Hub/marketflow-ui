@@ -13,7 +13,7 @@ import { DOMAIN_TENANT_HEADER, domainAllows } from "@/lib/tenant-domains";
 import { publicBaseUrl } from "@/lib/seo";
 import { loadFunnel, type FunnelBusiness } from "./funnel-data";
 import { FunnelForm } from "./funnel-form";
-import { blockType, DEFAULT_LEAD_FIELDS, formFields, isAdFunnel, needsDefaultForm, primaryStepIndex, splitBenefits, starCount, tidyClipped } from "./layout-plan";
+import { blockType, DEFAULT_LEAD_FIELDS, formFields, isAdFunnel, jumpLabel, needsDefaultForm, primaryStepIndex, splitBenefits, starCount, tidyClipped } from "./layout-plan";
 import { ReadMore } from "./read-more";
 import { StepView } from "./step-view";
 import { StickyCta } from "./sticky-cta";
@@ -91,6 +91,7 @@ export default async function PublicFunnelPage({
   const primary = primaryStepIndex(steps);
   const defaultForm = needsDefaultForm(steps);
   const primaryLabel = defaultForm ? "Get in touch" : ctaLabel(steps[primary]);
+  const jump = jumpLabel(primaryLabel, steps[primary]?.title);
   const rest = steps.map((step, i) => ({ step, i })).filter(({ i }) => i !== primary);
   const { intro, benefits } = splitBenefits(f.description);
   const rated = testimonials.filter((t) => starCount(t.rating) > 0);
@@ -99,21 +100,46 @@ export default async function PublicFunnelPage({
   return (
     <>
       <main id="main" className="mx-auto max-w-6xl scroll-mt-20 px-4 pb-12 sm:px-6">
-        {/* F-pattern: the offer reads down the left edge, the form sits on the right (below on a phone). */}
+        {/* On a desktop the offer reads down the left edge and the form sits on the right. On a phone
+            the form comes straight after the headline: with the benefits, reviews and buttons above
+            it, visitors from an ad had to scroll past a whole screen to find it (Dec 2026). */}
         <section
           aria-labelledby="funnel-title"
-          className="grid gap-8 pt-8 md:pt-12 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] lg:gap-x-14"
+          className="grid gap-6 pt-6 md:pt-12 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] lg:grid-rows-[auto_auto_1fr] lg:gap-x-14"
         >
-          <div className="max-w-[40rem] space-y-6">
+          <div className="max-w-[40rem] space-y-4 lg:col-start-1">
             <h1 id="funnel-title" className="text-balance font-display text-[2.15rem] font-semibold leading-[1.08] tracking-tight sm:text-5xl lg:text-[3.4rem]">
               {f.headline || f.name}
             </h1>
             {(subheadline || intro) && (
-              <ReadMore lines={6} className="space-y-3 text-pretty">
+              <ReadMore lines={4} className="space-y-3 text-pretty">
                 {subheadline && <p className="text-lg leading-relaxed text-foreground/80 sm:text-xl">{subheadline}</p>}
                 {intro && <p className="text-[15px] leading-relaxed text-muted-foreground">{intro}</p>}
               </ReadMore>
             )}
+          </div>
+
+          <div className="lg:sticky lg:top-6 lg:col-start-2 lg:row-span-3 lg:row-start-1 lg:self-start">
+            {defaultForm ? (
+              <FunnelForm
+                id={PRIMARY_ID}
+                prominent
+                businessName={businessName}
+                tenantSlug={f.tenant_slug}
+                funnelSlug={f.slug}
+                variant={tested}
+                title="Leave your details"
+                ctaText={primaryLabel}
+                fields={DEFAULT_LEAD_FIELDS}
+              />
+            ) : (
+              <StepView funnelSlug={f.slug} index={primary} variant={tested}>
+                <Block step={steps[primary]} funnel={f} profile={profile} variant={tested} anchorId={PRIMARY_ID} prominent />
+              </StepView>
+            )}
+          </div>
+
+          <div className="max-w-[40rem] space-y-6 lg:col-start-1">
             {benefits.length > 0 && (
               <ul className="space-y-3">
                 {benefits.map((b) => (
@@ -147,26 +173,6 @@ export default async function PublicFunnelPage({
               </a>
             )}
             <SecondaryActions business={business} />
-          </div>
-
-          <div className="lg:sticky lg:top-6 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:self-start">
-            {defaultForm ? (
-              <FunnelForm
-                id={PRIMARY_ID}
-                prominent
-                businessName={businessName}
-                tenantSlug={f.tenant_slug}
-                funnelSlug={f.slug}
-                variant={tested}
-                title="Leave your details"
-                ctaText={primaryLabel}
-                fields={DEFAULT_LEAD_FIELDS}
-              />
-            ) : (
-              <StepView funnelSlug={f.slug} index={primary} variant={tested}>
-                <Block step={steps[primary]} funnel={f} profile={profile} variant={tested} anchorId={PRIMARY_ID} prominent />
-              </StepView>
-            )}
           </div>
 
           {hero && (
@@ -214,9 +220,9 @@ export default async function PublicFunnelPage({
           </div>
         )}
 
-        <HelpBand business={business} headline={f.headline || f.name} primaryLabel={primaryLabel} />
+        <HelpBand business={business} headline={f.headline || f.name} primaryLabel={jump} />
       </main>
-      <StickyCta targetId={PRIMARY_ID} label={primaryLabel} />
+      <StickyCta targetId={PRIMARY_ID} label={jump} />
     </>
   );
 }
@@ -224,11 +230,17 @@ export default async function PublicFunnelPage({
 const ghostBtn =
   "inline-flex min-h-11 items-center gap-2 rounded-xl border border-border bg-background/70 px-4 text-sm font-semibold transition-colors hover:border-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50";
 
-/** Other ways to get an answer, beside the form: a call, the assistant, the website. */
+/** Other ways to get an answer, beside the form: WhatsApp, a call, the assistant. */
 function SecondaryActions({ business: b }: { business: FunnelBusiness }) {
   return (
     <div className="space-y-3 pt-1">
       <div className="flex flex-wrap gap-2.5">
+        {b.whatsappHref && (
+          <a href={b.whatsappHref} target="_blank" rel="noreferrer" className={ghostBtn}>
+            <WhatsAppIcon className="h-4 w-4 text-primary" />
+            WhatsApp
+          </a>
+        )}
         {b.bookHref && (
           <a href={b.bookHref} className={ghostBtn}>
             <CalendarDays className="h-4 w-4 text-primary" aria-hidden />

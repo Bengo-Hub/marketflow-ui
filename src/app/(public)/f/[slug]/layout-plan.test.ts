@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_LEAD_FIELDS, formFields, isAdFunnel, needsDefaultForm, primaryStepIndex, splitBenefits, starCount, tidyClipped } from "./layout-plan";
+import { DEFAULT_LEAD_FIELDS, formFields, isAdFunnel, jumpLabel, needsDefaultForm, primaryStepIndex, splitBenefits, starCount, tidyClipped } from "./layout-plan";
 
 describe("funnel page plan", () => {
   it("puts the first form forward as the main action", () => {
@@ -30,6 +30,13 @@ describe("funnel page plan", () => {
     expect(needsDefaultForm([step])).toBe(false);
     expect(formFields(step)).toBe(step.fields);
     expect(formFields({ block_type: "form", fields: [] })).toBe(DEFAULT_LEAD_FIELDS);
+  });
+  it("names the form on a button that only leads to it", () => {
+    expect(jumpLabel("Send", "Ask about Arctic Sea")).toBe("Ask about Arctic Sea");
+    expect(jumpLabel("Tuma", "Acha mawasiliano yako")).toBe("Acha mawasiliano yako");
+    expect(jumpLabel("Submit →")).toBe("Leave your details");
+    expect(jumpLabel("Send me the price list", "Prices")).toBe("Send me the price list");
+    expect(jumpLabel("Get in touch")).toBe("Get in touch");
   });
   it("turns bulleted description lines into benefits", () => {
     expect(splitBenefits("Grow your sales.\n- Free delivery\n* Pay by M-Pesa\n1. Ready in a day")).toEqual({

@@ -59,6 +59,18 @@ describe("OptimiserPanel for Meta", () => {
     await waitFor(() => expect(act).toHaveBeenCalledWith("c1", "approve"));
   });
 
+  it("shows an icon for a picture that is gone, never a broken image", async () => {
+    account = {
+      can_manage: true,
+      changes: [rec({ id: "p1", kind: "google_assets", title: "Could not add 2 tall pictures", status: "failed", media: [{ url: "https://x/a.jpg" }, { url: "https://x/b.jpg" }] })],
+    };
+    mount();
+    const list = await screen.findByRole("list", { name: "Pictures and videos" });
+    fireEvent.error(list.querySelectorAll("img")[1]);
+    expect(list.querySelectorAll("img")).toHaveLength(1);
+    expect(screen.getByLabelText("Picture no longer available")).toBeTruthy();
+  });
+
   it("keeps Google's labels when no platform is given", async () => {
     account = { can_manage: true, score: { account: [{ d: "2026-12-07", s: 0.9 }] }, changes: [] };
     mount();

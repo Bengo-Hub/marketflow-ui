@@ -1,5 +1,6 @@
 import { AI_API_URL, aiClient, apiClient, authorizationHeader, tenantHeaders } from "./client";
 import { creditsExhaustedMessage, isCreditsExhausted, reportCreditsExhausted } from "./credits-exhausted";
+import { LIST_PAGE_SIZE, type Paginated } from "./types";
 
 // Marketing OS: the team runtime lives in marketflow-ai (/api/v1/os/*); brand
 // context, team overrides and switches are owned by marketflow-api.
@@ -17,6 +18,27 @@ export interface TeamMember {
   tools?: string[];
   guardrails?: string[];
   enabled: boolean;
+}
+
+/** One specialist's part of a piece of work. */
+export interface TeamRunStep {
+  member: string;
+  playbook?: string;
+  task?: string;
+  /** Lookups whose facts the step worked from. */
+  tools?: string[];
+  error?: string;
+}
+
+/** One piece of work of the marketing team (marketflow-api marketingos/team_runs.go). */
+export interface TeamRun {
+  id: string;
+  /** "team:" and where it came from: portal, whatsapp, planner, script or ideas. */
+  triggered_by: string;
+  trigger_payload?: { request?: string };
+  status: string;
+  trace?: { steps?: TeamRunStep[]; plays?: string[] | null; notes?: string[] | null };
+  started_at: string;
 }
 
 export interface Playbook {
@@ -180,7 +202,7 @@ export interface ResearchCompetitor {
   /** The website searched for the name; domain_set marks one the owner confirmed. */
   domain?: string;
   domain_set?: boolean;
-  /** "anywhere" when Kenya had no ads and the search went worldwide. */
+  /** "anywhere" when the business's own country had no ads and the search went worldwide. */
   region?: string;
   /** Why this week's search failed; pending means it was not searched yet. */
   error?: string;
@@ -207,8 +229,31 @@ export interface BrandSuggestion {
   at?: string;
 }
 
+/** One thing to try, made from the market research and settled by the business's own results (marketflow-api plays.go). */
+export interface Play {
+  id: string;
+  format?: string;
+  /** What works for others and how we know; gap is what buyers miss elsewhere. */
+  works: string;
+  proof: string;
+  gap?: string;
+  /** Our version of it. */
+  better: string;
+  hypothesis: string;
+  measure: string;
+  status: "proposed" | "running" | "won" | "lost" | "retired";
+  reason?: string;
+  /** The owner turned it off. */
+  by_owner?: boolean;
+  score: number;
+  uses?: number;
+  results?: string;
+}
+
 export interface MarketResearch {
   competitors: ResearchCompetitor[];
+  /** What to try next, best first; empty until the first research. */
+  plays: Play[];
   suggestions: MarketSuggestions | null;
   /** The scan's short brief of its tagged winners, the same one the Ads Specialist reads. */
   summary: string;
@@ -581,6 +626,9 @@ export const marketingOsApi = {
 
   overrides: () =>
     apiClient.get<{ members: MemberOverride[] }>("/api/v1/agents/team").then((r) => r.data.members ?? []),
+  /** What the team worked on, newest first (owner and admins). */
+  teamRuns: (page: number) =>
+    apiClient.get<Paginated<TeamRun>>("/api/v1/agents/team/runs", { params: { page, limit: LIST_PAGE_SIZE } }).then((r) => r.data),
   saveMember: (o: MemberOverride) =>
     apiClient.put<MemberOverride>(`/api/v1/agents/team/${encodeURIComponent(o.key)}`, o).then((r) => r.data),
   brandContext: () => apiClient.get<BrandContext>("/api/v1/tenant/marketing-context").then((r) => r.data),
@@ -593,7 +641,11 @@ export const marketingOsApi = {
       suggestions: r.data.suggestions ?? null,
       summary: r.data.summary ?? "",
       quota: r.data.quota ?? null,
+      plays: r.data.plays ?? [],
     })),
+  /** Turns a play off, or puts a closed one back on the list; answers the whole list. */
+  setPlay: (id: string, on: boolean) =>
+    apiClient.put<{ plays: Play[] | null }>(`/api/v1/tenant/market-research/plays/${encodeURIComponent(id)}`, { on }).then((r) => r.data.plays ?? []),
   /** Confirm or correct the website the weekly scan searches for a competitor; "" clears it. */
   setCompetitorDomain: (name: string, domain: string) =>
     apiClient.put<{ name: string; domain: string }>("/api/v1/tenant/market-research/domain", { name, domain }).then((r) => r.data),

@@ -192,6 +192,23 @@ export function useApprove(briefId: string) {
     },
   });
 }
+/** The team corrects an ad the compliance gate held back (components/compliance/review-window.tsx). */
+export function useCorrect() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: creativeApi.correct,
+    onSuccess: (v) => {
+      toast.success(
+        v.kind === "poster"
+          ? `Your team corrected the words. Version ${v.version_no} is ready in about a minute.`
+          : `Your team corrected the script. Read version ${v.version_no}, then make the video.`,
+      );
+      void qc.invalidateQueries({ queryKey: ["creative-brief", v.brief_id] });
+      void qc.invalidateQueries({ queryKey: ["creative-briefs"] });
+    },
+    onError: (e) => toast.error(apiErrorMessage(e, "Your team could not correct it")),
+  });
+}
 export const useDiscard = (briefId: string) => useVersionAction(briefId, creativeApi.discard, "Discarded", "Could not discard");
 /** Discard and delete forever: when it was the ad's last version the ad is gone too, so the list refreshes. */
 export function useDiscardForever(briefId: string) {

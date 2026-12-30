@@ -8,7 +8,8 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { ToneBadge } from "@/components/ui-kit";
-import { onComplianceQuestion, type ComplianceAnswer, type ComplianceFinding, type ComplianceQuestion } from "@/lib/api/compliance-review";
+import { useCorrect } from "@/hooks/use-creative";
+import { CORRECTED, onComplianceQuestion, type ComplianceAnswer, type ComplianceFinding, type ComplianceQuestion } from "@/lib/api/compliance-review";
 
 /** What each kind of finding means to the owner. */
 const KIND: Record<string, string> = {
@@ -58,6 +59,7 @@ function Question({ q, done }: { q: ComplianceQuestion; done: (a: ComplianceAnsw
   const [reason, setReason] = useState("");
   const id = useId();
   const { review } = q;
+  const correct = useCorrect();
   const enough = reason.trim().length >= review.minReason;
   // One honest wording per line, shown with the first finding in it.
   const first = new Map<string, number>();
@@ -82,6 +84,11 @@ function Question({ q, done }: { q: ComplianceQuestion; done: (a: ComplianceAnsw
           <Finding key={`${f.line}-${i}`} f={f} honest={first.get(f.line) === i ? review.rewrite[f.line] : undefined} />
         ))}
       </ul>
+      {review.correct && (
+        <p className="text-muted-foreground">
+          Your team can put the honest wording in for you, free. You see every line before and after, and nothing goes out until you approve it.
+        </p>
+      )}
       {review.mayOverride && (
         <div className="space-y-1.5">
           <Label htmlFor={id}>If the words are right, say why</Label>
@@ -101,8 +108,21 @@ function Question({ q, done }: { q: ComplianceQuestion; done: (a: ComplianceAnsw
           Go back and edit
         </Button>
         {review.mayOverride && (
-          <Button variant={q.honest ? "outline" : "default"} disabled={!enough} onClick={() => done(q.withReason(reason.trim()))}>
+          <Button
+            variant={q.honest || review.correct ? "outline" : "default"}
+            disabled={!enough || correct.isPending}
+            onClick={() => done(q.withReason(reason.trim()))}
+          >
             Go on with this reason
+          </Button>
+        )}
+        {review.correct && (
+          <Button
+            variant={q.honest ? "outline" : "default"}
+            disabled={correct.isPending}
+            onClick={() => correct.mutate(review.correct, { onSuccess: () => done(CORRECTED) })}
+          >
+            {correct.isPending ? "Correcting..." : "Let my team correct it"}
           </Button>
         )}
         {q.honest && <Button onClick={() => done(q.honest)}>Use the honest wording</Button>}

@@ -151,6 +151,8 @@ export function NewAdForm({ onDone }: { onDone: (briefId?: string) => void }) {
   // "Describe it in your words": the Marketing team reads the request (the same understanding
   // step as the team page, free) and fills the form; the owner checks it and goes on as usual.
   const [describe, setDescribe] = useState("");
+  // The research play of the idea in the box. Edits keep it; an emptied box starts afresh.
+  const [play, setPlay] = useState("");
   const [question, setQuestion] = useState("");
   const fill = useMutation({
     mutationFn: (text: string) => marketingOsApi.optimize(text),
@@ -263,7 +265,7 @@ export function NewAdForm({ onDone }: { onDone: (briefId?: string) => void }) {
     }
     // The owner's own words reach the script writer and the poster (metadata.request, owner 2026-12-04).
     const request = describe.trim().slice(0, 600);
-    const metadata = { ...(planning && plan ? { plan } : {}), ...(request ? { request } : {}) };
+    const metadata = { ...(planning && plan ? { plan } : {}), ...(request ? { request } : {}), ...(request && play ? { play } : {}) };
     single.mutate({
       title: title.trim(),
       objective,
@@ -356,13 +358,22 @@ export function NewAdForm({ onDone }: { onDone: (briefId?: string) => void }) {
             Generate with AI, which writes the brief from it, the goal, audience and brand context. */}
         <Field label="Describe it in your words" htmlFor="ad-describe" hint="Optional. Your marketing team fills in the form from it; you check it before anything is made. Free.">
           <div className="space-y-2">
-            <TodayPromptsRow maxLength={600} onPick={setDescribe} />
+            <TodayPromptsRow
+              maxLength={600}
+              onPick={(text, idea) => {
+                setDescribe(text);
+                setPlay(idea.play ?? "");
+              }}
+            />
             <Textarea
               id="ad-describe"
               rows={3}
               maxLength={600}
               value={describe}
-              onChange={(e) => setDescribe(e.target.value)}
+              onChange={(e) => {
+                setDescribe(e.target.value);
+                if (!e.target.value.trim()) setPlay("");
+              }}
               placeholder="For example: a sales ad for our 1 litre aloe vera gel for mothers in Kisumu, in Swahili"
             />
             <div className="flex flex-wrap items-center gap-2">

@@ -62,6 +62,8 @@ export interface CreativeVersion {
     /** The poster words failed the marketing-laws review: the claim and the suggested honest lines. */
     copy_review?: { claim?: string; honest?: { headline?: string; subline?: string; cta?: string } };
     approval?: { at?: string; user_id?: string; channel?: string };
+    /** The lines the team corrected after the compliance gate held the ad back. */
+    correction?: { of?: string; changes?: { line: string; before: string; after: string }[] };
     [k: string]: unknown;
   };
   created_at: string;
@@ -213,6 +215,8 @@ export const creativeApi = {
   /** Makes a poster again with today's design rules; the old one and its files are deleted once the new one starts. 409 when it is posted or scheduled. */
   redraw: (id: string) => apiClient.post<CreativeVersion>(`${base}/versions/${id}/redraw`).then((r) => r.data),
   revise: (id: string, data: ReviseInput) => apiClient.post<CreativeVersion>(`${base}/versions/${id}/revise`, data).then((r) => r.data),
+  /** Has the team put a held-back ad's words right; route is what the compliance gate's refusal names. Reading them takes some seconds. */
+  correct: (route: string) => apiClient.post<CreativeVersion>(`/api/v1${route}`, undefined, { timeout: 58_000 }).then((r) => r.data),
   extend: (id: string) => apiClient.post<CreativeVersion>(`${base}/versions/${id}/extend`).then((r) => r.data),
   /** The movement suggested for a poster, read from the poster itself; the first reading takes some seconds. */
   motionIdea: (id: string) => apiClient.post<MotionIdea>(`${base}/versions/${id}/motion-idea`, undefined, { timeout: 58_000 }).then((r) => r.data),

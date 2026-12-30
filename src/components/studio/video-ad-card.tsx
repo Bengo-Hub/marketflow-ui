@@ -12,6 +12,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Field, GlassPanel, ToneBadge } from "@/components/ui-kit";
 import { DeleteForeverDialog, DiscardDialog } from "@/components/studio/discard-dialog";
 import { ChangeSceneDialog } from "@/components/studio/change-scene-dialog";
+import { CorrectionNote } from "@/components/studio/correction-note";
 import { VideoBudget } from "@/components/studio/video-budget";
 import { storedBudget } from "@/lib/studio/video-budget";
 import { RenderSteps, renderSteps } from "@/components/studio/render-steps";
@@ -121,12 +122,16 @@ export function VideoAdCard({
     >
       {busy && <Progress stage={parts.stage} />}
       <SceneChanges version={version} />
+      <CorrectionNote version={version} />
       {parts.stage === "render" && (busy || version.status === "failed") && <RenderSteps steps={renderSteps(version.metadata)} />}
       {version.error && <p className="mb-3 text-sm text-destructive">{version.error}</p>}
       {version.status === "failed" && !archived && !restricted && (
         <RetryFailed briefId={briefId} versionId={version.id} stage={parts.stage} />
       )}
-      {version.status === "script_ready" && !archived && !restricted && <ScriptReview briefId={briefId} version={version} />}
+      {version.status === "script_ready" && !archived && !restricted && (
+        // A script the team corrected in place opens again with its new words.
+        <ScriptReview key={version.metadata?.correction ? "corrected" : "written"} briefId={briefId} version={version} />
+      )}
       {canApprove && !version.approved_at && (
         <div className="flex justify-end">
           {!!version.metadata?.discarded_at && <RestoreVersionButton briefId={briefId} versionId={version.id} />}

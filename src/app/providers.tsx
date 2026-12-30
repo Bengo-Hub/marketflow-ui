@@ -96,7 +96,8 @@ export function Providers({ children }: { children: ReactNode }) {
           </TooltipProvider>
         </BrandTheme>
       </ThemeProvider>
-      <Toaster position="top-right" richColors closeButton />
+      {/* Below the top bar, so a message never covers the bell and the account menu. */}
+      <Toaster position="top-right" offset={{ top: 80, right: 24 }} mobileOffset={{ top: 80 }} richColors closeButton />
       <ReactQueryDevtools initialIsOpen={false} />
     </QueryClientProvider>
   );

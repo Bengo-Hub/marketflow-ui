@@ -1239,16 +1239,25 @@ const researchProviders: ProviderDef[] = [
         help: "No keeps the scan inside the free 250 searches a month.",
       },
       { key: "paid_monthly_cap", label: "Paid monthly cap", type: "number", default: "250", min: 1, help: "Searches a month when paid searches are on." },
-      { key: "tenant_share", label: "Searches per business a month", type: "number", default: "5", min: 1 },
+      // The three budgets have a placeholder, not a default: a prefilled value would be saved as a
+      // choice and stay when marketflow-ai's own default changes.
+      {
+        key: "tenant_share",
+        label: "Searches per business a month",
+        type: "number",
+        placeholder: "By number of competitors",
+        min: 1,
+        help: "Empty gives two searches for each competitor a business follows, at least 5 and at most 20.",
+      },
       {
         key: "details_platform_monthly",
         label: "Ad detail reads a month (all businesses)",
         type: "number",
-        default: "50",
+        placeholder: "100",
         min: 0,
         help: "Reads of a winning ad's words, used only to tag it. They also count in the searches above, so the scan keeps the rest. 0 turns tags off.",
       },
-      { key: "details_per_tenant", label: "Ad detail reads per business a month", type: "number", default: "3", min: 0 },
+      { key: "details_per_tenant", label: "Ad detail reads per business a month", type: "number", placeholder: "10", min: 0 },
       { key: "details_k", label: "Winners tagged per scan", type: "number", default: "3", min: 0, help: "The best-scored winners of each weekly scan that get tags." },
       {
         key: "summary_model_class",

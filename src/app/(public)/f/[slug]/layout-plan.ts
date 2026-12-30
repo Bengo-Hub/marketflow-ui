@@ -68,6 +68,15 @@ export function tidyClipped(text?: string, limit = 240): string {
   return `${(lastSpace > 0 ? t.slice(0, lastSpace) : t).replace(/[,;:\s]+$/, "")}…`;
 }
 
+/**
+ * The words on a button that only leads to the form. "Send" says nothing up there, where nothing
+ * is filled in yet, so the form's own title takes its place.
+ */
+export function jumpLabel(cta: string, formTitle?: string): string {
+  if (!/^(send|submit|tuma|ok|go)[.! →]*$/i.test(cta.trim())) return cta;
+  return formTitle?.trim() || "Leave your details";
+}
+
 /** A lead page marketflow-api made for an ad (its name starts with "Ad: "). */
 export function isAdFunnel(name?: string): boolean {
   return (name ?? "").startsWith("Ad: ");

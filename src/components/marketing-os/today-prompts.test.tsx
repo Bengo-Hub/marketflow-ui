@@ -37,7 +37,7 @@ describe("TodayPromptsRow", () => {
     await waitFor(() => expect(screen.getByText("Made for you today")).toBeInTheDocument());
     expect(screen.getByText("Poster")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /Holiday coding/ }));
-    expect(onPick).toHaveBeenCalledWith("Make a 30 second ver");
+    expect(onPick).toHaveBeenCalledWith("Make a 30 second ver", expect.objectContaining({ offering: "Tech Explorers" }));
   });
 
   it("says the team is still writing while the seeds show", async () => {

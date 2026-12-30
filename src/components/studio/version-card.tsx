@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input";
 import { CapsuleTabs, Field, ToneBadge, humanize, type Tone } from "@/components/ui-kit";
 import { DeleteForeverDialog, DiscardDialog } from "@/components/studio/discard-dialog";
 import { DeleteVersionButton, RestoreVersionButton } from "@/components/studio/delete-version-button";
+import { CorrectionNote } from "@/components/studio/correction-note";
 import { MotionForm } from "@/components/studio/motion-form";
 import { useApprove, useExtend, useRevise, useDownloadAsset } from "@/hooks/use-creative";
 import { useCanPublish, useIsRestricted } from "@/hooks/use-access";
@@ -133,6 +134,7 @@ export function VersionCard({
         </div>
 
         {v.copy?.headline && <p className="line-clamp-2 text-sm text-foreground">{v.copy.headline}</p>}
+        <CorrectionNote version={v} />
 
         {restricted.length > 0 && (
           <p className="flex gap-2 rounded-xl bg-warning/10 px-3 py-2 text-xs text-warning">

@@ -27,6 +27,8 @@ export interface ComplianceReview {
   mayOverride: boolean;
   /** The fewest letters a reason may have. */
   minReason: number;
+  /** The route under /api/v1 that has the team put the words right, "" when there is none. */
+  correct: string;
 }
 
 type Body = Record<string, unknown>;
@@ -42,6 +44,7 @@ export function complianceReviewOf(e: unknown): ComplianceReview | null {
     rewrite: (d.rewrite as Record<string, string> | null) ?? {},
     mayOverride: d.may_override === true,
     minReason: typeof d.min_reason === "number" ? d.min_reason : 5,
+    correct: typeof d.correct === "string" ? d.correct : "",
   };
 }
 
@@ -78,8 +81,13 @@ export function honestBody(body: Body, review: ComplianceReview): Body | null {
   return out;
 }
 
+/** The team corrected the ad itself, so the held-back request is not sent again. */
+export const CORRECTED = "corrected";
+/** What the page that sent the request then says in place of the finding. */
+export const CORRECTED_LINE = "Nothing went out yet. Go on with the corrected version.";
+
 /** What the person decided: the request to send in its place, or null to go back and edit. */
-export type ComplianceAnswer = Body | null;
+export type ComplianceAnswer = Body | typeof CORRECTED | null;
 
 export interface ComplianceQuestion {
   review: ComplianceReview;
