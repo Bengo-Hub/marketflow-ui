@@ -19,6 +19,7 @@ import { GoogleAssetsPanel } from "@/components/campaigns/google-assets-panel";
 import { SearchThemesPanel } from "@/components/campaigns/search-themes-panel";
 import { BudgetCard } from "@/components/campaigns/budget-card";
 import { ChangeGoal } from "@/components/campaigns/change-goal";
+import { RemedySteps } from "@/components/campaigns/remedy";
 
 const num = new Intl.NumberFormat();
 // A campaign that may still serve can be ended, and one whose launch failed can be cleared away;
@@ -110,7 +111,7 @@ export default function LiveCampaignPage() {
                           }`}
                         >
                           <AlertTriangle className={`mt-0.5 h-4 w-4 shrink-0 ${f.severity === "blocking" ? "text-destructive" : f.severity === "limiting" ? "text-warning" : "text-muted-foreground"}`} />
-                          <span>
+                          <div>
                             <span className="font-medium">{f.title}.</span>{" "}
                             <span className="text-muted-foreground">{f.fix}</span>
                             {f.link && (
@@ -123,7 +124,8 @@ export default function LiveCampaignPage() {
                                 {f.link_label || "Open in Google Ads"} <ExternalLink className="size-3.5" aria-hidden />
                               </a>
                             )}
-                          </span>
+                            <RemedySteps steps={f.steps} links={f.links} />
+                          </div>
                         </li>
                       ))}
                     </ul>

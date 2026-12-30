@@ -8,19 +8,24 @@ import { cn } from "@/lib/utils";
 /**
  * The goal of a Meta ad as a box the owner sees: Boost, Run ads and Change goal use the same one.
  * note says why the form starts on another goal than Leads; termsURL is where the owner of the Page
- * accepts Meta's lead ads terms.
+ * accepts Meta's lead ads terms; whatsappURL is where the Page's WhatsApp number is linked, and
+ * whatsappMissing says that Meta refused an ad because there is none.
  */
 export function AdGoal({
   value,
   onChange,
   note,
   termsURL,
+  whatsappURL,
+  whatsappMissing,
   disabled,
 }: {
   value: Objective;
   onChange: (goal: Objective) => void;
   note?: string;
   termsURL?: string;
+  whatsappURL?: string;
+  whatsappMissing?: boolean;
   disabled?: boolean;
 }) {
   const name = useId();
@@ -62,6 +67,18 @@ export function AdGoal({
             Accept Meta&apos;s lead ads terms
           </a>{" "}
           <span className="text-muted-foreground">as the owner of the Page, then open this again.</span>
+        </p>
+      )}
+      {whatsappURL && (value === "sales" || value === "whatsapp") && (
+        <p className="text-sm">
+          <span className={whatsappMissing ? "text-destructive" : "text-muted-foreground"}>
+            {whatsappMissing
+              ? "Facebook said your Page has no WhatsApp number linked, and refuses this goal until it has one."
+              : "This goal needs a WhatsApp number linked to your Facebook Page."}
+          </span>{" "}
+          <a href={whatsappURL} target="_blank" rel="noopener noreferrer" className="font-medium text-primary hover:underline">
+            {whatsappMissing ? "Link WhatsApp" : "Check or link it"}
+          </a>
         </p>
       )}
     </fieldset>

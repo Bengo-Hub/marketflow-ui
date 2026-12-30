@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ExternalLink, RefreshCw, Wrench } from "lucide-react";
@@ -33,8 +33,25 @@ export function AccountChecklist({ account }: { account: SetupAccount }) {
     onSuccess: (d) => qc.setQueryData(key, d),
     onError: (e) => toast.error(apiErrorMessage(e, "The account could not be read. Try again shortly.")),
   });
+  // Back from the platform's own page (terms, WhatsApp number, billing): read the account again,
+  // so a step the owner just did does not still show as open.
+  const away = useRef(false);
+  const again = refresh.mutate;
+  useEffect(() => {
+    const back = () => {
+      if (!away.current || document.visibilityState !== "visible") return;
+      away.current = false;
+      again();
+    };
+    window.addEventListener("focus", back);
+    document.addEventListener("visibilitychange", back);
+    return () => {
+      window.removeEventListener("focus", back);
+      document.removeEventListener("visibilitychange", back);
+    };
+  }, [again]);
   const total = q.data?.items.length ?? 0;
-  const done = q.data?.items.filter((i) => i.status === "ok" || i.status === "info").length ?? 0;
+  const done =q.data?.items.filter((i) => i.status === "ok" || i.status === "info").length ?? 0;
 
   return (
     <GlassPanel
@@ -60,7 +77,7 @@ export function AccountChecklist({ account }: { account: SetupAccount }) {
             const cards = (
               <ul className="grid gap-4 lg:grid-cols-2 2xl:grid-cols-3">
                 {g.items.map((it) => (
-                  <ItemCard key={it.key} item={it} canFix={q.data.can_fix} onFix={() => setOpen(it)} />
+                  <ItemCard key={it.key} item={it} canFix={q.data.can_fix} onFix={() => setOpen(it)} onLeave={() => (away.current = true)} />
                 ))}
               </ul>
             );
@@ -84,7 +101,7 @@ export function AccountChecklist({ account }: { account: SetupAccount }) {
 }
 
 /** One check: what is wrong, the numbered steps, and the buttons. */
-function ItemCard({ item: it, canFix, onFix }: { item: SetupItem; canFix: boolean; onFix: () => void }) {
+function ItemCard({ item: it, canFix, onFix, onLeave }: { item: SetupItem; canFix: boolean; onFix: () => void; onLeave: () => void }) {
   const linkClass = "inline-flex min-h-9 items-center gap-1.5 rounded-lg border px-3 text-sm font-medium hover:bg-muted";
   return (
     <li className="flex min-w-0 flex-col gap-3 rounded-2xl border border-border p-4">
@@ -118,7 +135,7 @@ function ItemCard({ item: it, canFix, onFix }: { item: SetupItem; canFix: boolea
         {it.fix && !canFix && <p className="text-xs text-muted-foreground">The account owner or an admin can fix this.</p>}
         {it.link?.url.startsWith("/") && <Link href={it.link.url} className={linkClass}>{it.link.label}</Link>}
         {it.link && !it.link.url.startsWith("/") && (
-          <a href={it.link.url} target="_blank" rel="noopener noreferrer" className={linkClass}>
+          <a href={it.link.url} target="_blank" rel="noopener noreferrer" className={linkClass} onClick={onLeave}>
             {it.link.label} <ExternalLink className="size-3.5" aria-hidden />
             <span className="sr-only">(opens in a new tab)</span>
           </a>

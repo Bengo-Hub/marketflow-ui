@@ -35,6 +35,8 @@ export interface AdQuote {
   funding: Funding;
   launch_credits: number;
   blockers?: string[];
+  /** The ad account's own spending limit on Meta ends before this budget does. */
+  limit_note?: string;
   account_name: string;
   ad_account_id: string;
   /** The smallest total this account takes for these days (Meta's own minimum or MarketFlow's floor). */
@@ -132,11 +134,15 @@ export interface Optimisation {
 export interface BoostPreset {
   ad_account_connected_id?: string;
   page_connected_id?: string;
-  /** The goal the form starts with: Leads, or Sales when Meta would refuse a form (goal_note says why). */
+  /** The goal the form starts with: Leads, else the next one Meta would take (goal_note says why). */
   objective: Objective;
   goal_note?: string;
   /** Set when the owner of the Page must accept Meta's lead ads terms first. */
   lead_terms_url?: string;
+  /** Where the Page's WhatsApp number is linked. Missing on an older server. */
+  whatsapp_link_url?: string;
+  /** Meta lately refused an ad of this Page because it has no WhatsApp number linked. */
+  whatsapp_missing?: boolean;
   days: number;
   /** The default budget per ad account, in its own currency; missing when no rate could be read. */
   budgets: Record<string, number>;
@@ -243,6 +249,12 @@ export function leadTermsNeeded(e: unknown): string | undefined {
   return d?.code === "lead_terms_required" && typeof d.details?.url === "string" ? d.details.url : undefined;
 }
 
+/** The way out the API sent with a refusal, when it knows one. */
+export function remedyIn(e: unknown): Remedy | undefined {
+  const r = (e as { response?: { data?: { details?: { remedy?: Remedy } } } })?.response?.data?.details?.remedy;
+  return r?.title ? r : undefined;
+}
+
 /** True when the owner has no verified WhatsApp number to send the code to. */
 export function noVerifiedPhone(e: unknown): boolean {
   const r = errorOf(e);
@@ -283,7 +295,28 @@ export interface Boost {
    * (POST /boosts/{id}/retry) carries on there. Missing on an older server.
    */
   retryable?: boolean;
+  /** What gets a failed launch running: the cause, the steps and the pages they are done on. */
+  remedy?: Remedy;
 }
+
+/** A page the owner opens to solve a problem: url on the platform, or page in MarketFlow. */
+export interface RemedyLink {
+  label: string;
+  url?: string;
+  page?: string;
+}
+
+/** What gets a failed ad running (marketflow-api adsmanager.Remedy). */
+export interface Remedy {
+  code: string;
+  title: string;
+  text: string;
+  steps?: string[];
+  links?: RemedyLink[];
+}
+
+/** The remedy code of a Page without a linked WhatsApp number. */
+export const NO_WHATSAPP = "PAGE_WITHOUT_WHATSAPP";
 
 /**
  * POST /boosts/{id}/goal. An ad that never went live starts again for the new goal; a live one is

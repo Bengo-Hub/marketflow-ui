@@ -39,8 +39,8 @@ vi.mock("@/hooks/use-ads", () => ({
   useBoostAudience: () => ({ isLoading: false, data: audience }),
 }));
 
-import { adsApi } from "@/lib/api/ads";
-import { BoostDialog, codeErrorText } from "./boost-dialog";
+import { adsApi, type Boost } from "@/lib/api/ads";
+import { BoostDialog, BoostProgress, codeErrorText } from "./boost-dialog";
 
 vi.spyOn(adsApi, "cities").mockImplementation(findCities);
 
@@ -307,6 +307,31 @@ describe("BoostDialog on an account Facebook locked", () => {
     expect(screen.getByText(/Facebook locked new ads on Shop Ads/)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Open Ads Manager" })).toHaveAttribute("href", "https://adsmanager.facebook.com/adsmanager/manage/campaigns?act=315");
     expect(launch).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("BoostProgress of a launch that failed", () => {
+  const show = (more: Partial<Boost>) =>
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <BoostProgress boost={{ id: "c1", name: "Bread", status: "failed", budget: 1, currency: "KES", launch: { stage: "failed", error: "meta ad: 200 (code 31)" }, ...more }} onPaid={() => {}} paying={false} />
+      </QueryClientProvider>,
+    );
+
+  it("shows the cause, the steps and the page, not the raw error", () => {
+    show({
+      retryable: true,
+      remedy: { code: "FACEBOOK_NEEDS_YOU", title: "Facebook wants to know it is you", text: "It refuses new ads.", steps: ["Press Start authentication."], links: [{ label: "Open Ads Manager", url: "https://ads.example/edit" }] },
+    });
+    expect(screen.getByText("Press Start authentication.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Open Ads Manager" })).toHaveAttribute("href", "https://ads.example/edit");
+    expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
+    expect(screen.queryByText(/code 31/)).toBeNull();
+  });
+
+  it("falls back to the error while the server sends no steps", () => {
+    show({});
+    expect(screen.getByRole("alert")).toHaveTextContent("code 31");
   });
 });
 

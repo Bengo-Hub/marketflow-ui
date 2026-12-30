@@ -1,4 +1,5 @@
 import { apiClient } from "./client";
+import type { RemedyLink } from "./ads";
 
 /** Why a campaign is stuck or limited, in plain words (marketflow-api adcampaigns.Fix). */
 export interface CampaignFix {
@@ -10,6 +11,9 @@ export interface CampaignFix {
   /** The exact Google Ads page the fix is done on, in this account (opens in a new tab). */
   link?: string;
   link_label?: string;
+  /** What the owner does, in order, and the pages they do it on (a failed launch). */
+  steps?: string[];
+  links?: RemedyLink[];
 }
 
 /** One campaign on the unified list (marketflow-api adcampaigns.Row). */

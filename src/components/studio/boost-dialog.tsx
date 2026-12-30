@@ -19,6 +19,9 @@ import { MoneyInput } from "@bengo-hub/shared-ui-lib/payments";
 import { formatMoneyText } from "@/lib/money";
 import { useDebouncedValue } from "@bengo-hub/shared-ui-lib/search";
 import { usePublishAccounts } from "@/hooks/use-publishing";
+import { useBoostRetry } from "@/hooks/use-campaigns";
+import { ChangeGoal } from "@/components/campaigns/change-goal";
+import { RemedySteps } from "@/components/campaigns/remedy";
 import {
   adsApi,
   liveShortfall,
@@ -376,6 +379,8 @@ export function BoostDialog({
               onChange={setObjective}
               note={objectivePicked === null ? p?.goal_note : undefined}
               termsURL={objective === "leads" || p?.goal_note ? p?.lead_terms_url : undefined}
+              whatsappURL={p?.whatsapp_link_url}
+              whatsappMissing={p?.whatsapp_missing}
             />
             {otherVideos.length > 0 && (
               <fieldset className="space-y-2 rounded-lg border border-border p-3">
@@ -598,6 +603,14 @@ export function BoostDialog({
                 {q.blockers?.map((b) => (
                   <p key={b} className="text-destructive">{b}</p>
                 ))}
+                {q.limit_note && (
+                  <p className="text-destructive">
+                    {q.limit_note}{" "}
+                    <a href={metaBillingURL(q.ad_account_id)} target="_blank" rel="noopener noreferrer" className="font-medium text-primary hover:underline">
+                      Open Meta billing
+                    </a>
+                  </p>
+                )}
                 {!!q.min_budget && q.budget < q.min_budget && (
                   <div className="flex flex-wrap items-center gap-2 pt-1">
                     <span>
@@ -651,17 +664,39 @@ export function BoostDialog({
   );
 }
 
-function BoostProgress({ boost, onPaid, paying }: { boost?: Awaited<ReturnType<typeof adsApi.get>>; onPaid: () => void; paying: boolean }) {
+export function BoostProgress({ boost, onPaid, paying }: { boost?: Awaited<ReturnType<typeof adsApi.get>>; onPaid: () => void; paying: boolean }) {
+  const retry = useBoostRetry();
   if (!boost) return <p className="text-sm text-muted-foreground">Starting...</p>;
   const stage = boost.launch?.stage ?? "campaign";
   const q = boost.quote;
-  const needsFunds = q && (q.funding === "needs_funds" || q.funding === "unknown") && !boost.launch?.paid_confirmed;
+  const failed = stage === "failed";
+  const needsFunds = !failed && q && (q.funding === "needs_funds" || q.funding === "unknown") && !boost.launch?.paid_confirmed;
   return (
     <div className="space-y-3">
       <div className="flex items-center gap-2">
-        <ToneBadge tone={stage === "failed" ? "danger" : stage === "live" ? "success" : "info"}>{STAGE_LABEL[stage] ?? stage}</ToneBadge>
+        <ToneBadge tone={failed ? "danger" : stage === "live" ? "success" : "info"}>{STAGE_LABEL[stage] ?? stage}</ToneBadge>
       </div>
-      {boost.launch?.error && stage === "failed" && <p className="text-sm text-destructive">{boost.launch.error}</p>}
+      {failed && (
+        <>
+          {boost.remedy ? (
+            <div role="alert" className="text-sm">
+              <p className="font-medium">{boost.remedy.title}.</p>
+              <p className="mt-1 text-muted-foreground">{boost.remedy.text}</p>
+              <RemedySteps steps={boost.remedy.steps} links={boost.remedy.links} />
+            </div>
+          ) : (
+            boost.launch?.error && <p role="alert" className="text-sm text-destructive">{boost.launch.error}</p>
+          )}
+          <div className="flex flex-wrap gap-2">
+            {boost.retryable && (
+              <Button variant="outline" disabled={retry.isPending} onClick={() => retry.mutate(boost.id)}>
+                {retry.isPending ? "Trying again..." : "Try again"}
+              </Button>
+            )}
+            <ChangeGoal campaignId={boost.id} status="failed" />
+          </div>
+        </>
+      )}
       {needsFunds && q && (
         <div className="space-y-2 rounded-lg border border-border p-3 text-sm">
           <p>Add {money(liveShortfall(boost.launch?.funding_seen, q), q.currency)} to your Meta ad account. On a KES account Meta offers M-Pesa.</p>
@@ -681,7 +716,9 @@ function BoostProgress({ boost, onPaid, paying }: { boost?: Awaited<ReturnType<t
           </div>
         </div>
       )}
-      <p className="text-xs text-muted-foreground">You can close this; the boost keeps going and shows on its campaign page.</p>
+      <p className="text-xs text-muted-foreground">
+        {failed ? "Nothing was spent. You can close this; the ad and these choices stay on its campaign page." : "You can close this; the boost keeps going and shows on its campaign page."}
+      </p>
     </div>
   );
 }

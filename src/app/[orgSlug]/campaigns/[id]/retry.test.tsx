@@ -54,6 +54,20 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("Try again on a failed boost", () => {
+  it("shows the cause, the steps and the page instead of Meta's raw error", async () => {
+    campaign = { ...failedBoost(), metadata: { launch: { state: { stage: "failed", error: "meta ad: 200 (code 31)" } } } };
+    getBoost.mockResolvedValue({
+      id, retryable: true,
+      remedy: { code: "FACEBOOK_NEEDS_YOU", title: "Facebook wants to know it is you", text: "It refuses new ads until then.", steps: ["Press Start authentication."], links: [{ label: "Open Ads Manager", url: "https://ads.example/edit" }] },
+    });
+    mount();
+    expect(await screen.findByText("Press Start authentication.")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Open Ads Manager" }).getAttribute("href")).toBe("https://ads.example/edit");
+    expect(screen.queryByText(/code 31/)).toBeNull();
+    // One read answers both the steps and Try again.
+    expect(getBoost).toHaveBeenCalledTimes(1);
+  });
+
   it("shows for a boost the API marks retryable and calls the retry route", async () => {
     mount();
     fireEvent.click(await screen.findByRole("button", { name: "Try again" }));

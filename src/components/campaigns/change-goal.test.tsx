@@ -50,6 +50,29 @@ describe("ChangeGoal", () => {
     await waitFor(() => expect(push).toHaveBeenCalledWith("/shop/campaigns/c1"));
   });
 
+  it("starts on Website visits for a Page without a WhatsApp number, and shows the way out of a refusal", async () => {
+    get.mockResolvedValue({
+      ...failed,
+      remedy: { code: "PAGE_WITHOUT_WHATSAPP", title: "Your Page has no WhatsApp number linked", text: "Link it.", links: [{ label: "Link WhatsApp", url: "https://business.example/wa" }] },
+    });
+    changeGoal.mockRejectedValueOnce({
+      response: {
+        status: 409,
+        data: {
+          error: "facebook hold", code: "facebook_needs_you",
+          details: { remedy: { code: "FACEBOOK_NEEDS_YOU", title: "Facebook wants to know it is you", text: "It refuses new ads.", steps: ["Press Start authentication."], links: [{ label: "Open Ads Manager", url: "https://ads.example/edit" }] } },
+        },
+      },
+    });
+    show(<ChangeGoal campaignId="c1" status="failed" />);
+    fireEvent.click(await screen.findByRole("button", { name: "Change goal" }));
+    expect(screen.getByRole("radio", { name: "Website visits" })).toBeChecked();
+    fireEvent.click(screen.getAllByRole("button", { name: "Change goal" }).at(-1)!);
+    expect(await screen.findByText("Press Start authentication.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Open Ads Manager" })).toHaveAttribute("href", "https://ads.example/edit");
+    expect(screen.queryByText("facebook hold")).toBeNull();
+  });
+
   it("shows where to accept Meta's terms when a form is refused, and offers Sales", async () => {
     get.mockResolvedValue({ ...failed, status: "paused" });
     const url = "https://www.facebook.com/ads/leadgen/tos";

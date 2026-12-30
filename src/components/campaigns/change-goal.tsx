@@ -13,7 +13,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { Field } from "@/components/ui-kit";
 import { AdGoal } from "@/components/studio/ad-goal";
 import { useBoost } from "@/hooks/use-ads";
-import { adsApi, leadTermsNeeded, otpRequired, type Boost, type GoalInput, type Objective } from "@/lib/api/ads";
+import { RemedySteps } from "./remedy";
+import { adsApi, leadTermsNeeded, NO_WHATSAPP, otpRequired, remedyIn, type Boost, type GoalInput, type Objective, type Remedy } from "@/lib/api/ads";
 import { apiErrorMessage } from "@/lib/api/errors";
 import { goalLabel } from "@/lib/ads/goals";
 
@@ -44,7 +45,9 @@ export function ChangeGoalDialog({ boost, onClose }: { boost: Boost; onClose: ()
   const router = useRouter();
   const qc = useQueryClient();
   const live = boost.launch?.stage === "live";
-  const [goal, setGoal] = useState<Objective>(boost.goal === "leads" ? "sales" : "leads");
+  // An ad Meta refused for the Page's missing WhatsApp number starts on the goal that needs nothing more.
+  const noWhatsApp = boost.remedy?.code === NO_WHATSAPP;
+  const [goal, setGoal] = useState<Objective>(noWhatsApp ? "traffic" : boost.goal === "leads" ? "sales" : "leads");
   const [message, setMessage] = useState(boost.message ?? "");
   const [privacy, setPrivacy] = useState(boost.privacy_url ?? "");
   const [link, setLink] = useState(boost.link ?? "");
@@ -52,6 +55,7 @@ export function ChangeGoalDialog({ boost, onClose }: { boost: Boost; onClose: ()
   const [start, setStart] = useState(boost.status !== "paused");
   const [error, setError] = useState<string | null>(null);
   const [termsURL, setTermsURL] = useState<string>();
+  const [fix, setFix] = useState<Remedy>();
 
   const change = useMutation({
     mutationFn: (body: GoalInput) => adsApi.changeGoal(boost.id, body),
@@ -65,6 +69,7 @@ export function ChangeGoalDialog({ boost, onClose }: { boost: Boost; onClose: ()
     },
     onError: (e) => {
       setTermsURL(leadTermsNeeded(e));
+      setFix(remedyIn(e));
       setError(
         otpRequired(e) !== null
           ? "What is left of this budget needs a code from your WhatsApp. Boost the video again from the Studio with the goal you want, then pause this ad."
@@ -77,6 +82,7 @@ export function ChangeGoalDialog({ boost, onClose }: { boost: Boost; onClose: ()
   const submit = () => {
     setError(null);
     setTermsURL(undefined);
+    setFix(undefined);
     change.mutate({
       objective: goal,
       start: live || start,
@@ -101,7 +107,14 @@ export function ChangeGoalDialog({ boost, onClose }: { boost: Boost; onClose: ()
           <p className="text-sm text-muted-foreground">
             Goal now: <strong className="text-foreground">{goalLabel(boost.goal)}</strong>
           </p>
-          <AdGoal value={goal} onChange={setGoal} termsURL={termsURL} disabled={change.isPending} />
+          <AdGoal
+            value={goal}
+            onChange={setGoal}
+            termsURL={termsURL}
+            whatsappURL={noWhatsApp ? boost.remedy?.links?.[0]?.url : undefined}
+            whatsappMissing={noWhatsApp}
+            disabled={change.isPending}
+          />
           <Field label="Ad text" htmlFor="goal-text" hint="Check that its last line asks for the same thing as the new goal.">
             <Textarea id="goal-text" rows={4} maxLength={2000} value={message} onChange={(e) => setMessage(e.target.value)} />
           </Field>
@@ -122,9 +135,10 @@ export function ChangeGoalDialog({ boost, onClose }: { boost: Boost; onClose: ()
             </label>
           )}
           {error && (
-            <p role="alert" className="text-sm text-destructive">
-              {error}
-            </p>
+            <div role="alert" className="text-sm">
+              <p className="text-destructive">{fix ? `${fix.title}. ${fix.text}` : error}</p>
+              <RemedySteps steps={fix?.steps} links={fix?.links} />
+            </div>
           )}
         </div>
         <DialogFooter>

@@ -10,7 +10,8 @@ import { Button } from "@/components/ui/button";
 import { LeadTrendChart } from "@/components/dashboard/charts";
 import type { DataTableColumn } from "@bengo-hub/shared-ui-lib/data-table";
 import { CapsuleTabs, EmptyState, ErrorState, GlassPanel, ListTable, StatCard, StatusBadge, ToneBadge, humanize } from "@/components/ui-kit";
-import { useBoostRetry, useBoostRetryable, useCampaign, useCampaignAction, useCampaignMetrics } from "@/hooks/use-campaigns";
+import { useBoostRemedy, useBoostRetry, useBoostRetryable, useCampaign, useCampaignAction, useCampaignMetrics } from "@/hooks/use-campaigns";
+import { RemedySteps } from "@/components/campaigns/remedy";
 import { useCredits } from "@/hooks/use-billing";
 import { creditCards } from "@/lib/api/billing";
 import { canSendSMS, formatMoney, runsOnAdPlatform, type CampaignMetrics } from "@/lib/api/campaigns";
@@ -36,6 +37,7 @@ export default function CampaignDetailPage() {
   // "Try again" for a boost that failed while launching at a step it can resume from.
   const retryable = useBoostRetryable(c);
   const retry = useBoostRetry();
+  const remedy = useBoostRemedy(c);
   // The app reviewer pauses and resumes a boost (an ad-platform campaign) only; no SMS.
   const restricted = useIsRestricted();
   const locked = useAdminLocked();
@@ -89,9 +91,17 @@ export default function CampaignDetailPage() {
           )}
           {/* A failure is a sentence, not a badge: a long one pushed the whole page sideways. */}
           {review?.tone === "danger" && (
-            <p role="alert" className="mt-3 max-w-2xl break-words text-sm text-destructive">
-              {review.text}
-            </p>
+            <div role="alert" className="mt-3 max-w-2xl break-words text-sm">
+              {remedy.data ? (
+                <>
+                  <p className="font-medium">{remedy.data.title}.</p>
+                  <p className="mt-1 text-muted-foreground">{remedy.data.text}</p>
+                  <RemedySteps steps={remedy.data.steps} links={remedy.data.links} />
+                </>
+              ) : (
+                <p className="text-destructive">{review.text}</p>
+              )}
+            </div>
           )}
         </div>
         <div className="flex flex-wrap gap-2">

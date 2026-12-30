@@ -43,6 +43,22 @@ describe("AccountChecklist", () => {
     await waitFor(() => expect(fix).toHaveBeenCalledWith("a1", "google.call", "t1", { phone: "0711" }));
   });
 
+  it("reads the account again when the owner comes back from a step's own page", async () => {
+    const terms: SetupItem = { key: "meta.leadform", title: "Lead form", status: "action", detail: "Accept the terms.", link: { label: "Accept the terms", url: "https://fb.example/tos" } };
+    const read = vi.spyOn(adsSetupApi, "checklist").mockResolvedValue({ ...list(), items: [terms] });
+    show();
+    const link = await screen.findByRole("link", { name: /Accept the terms/ });
+    fireEvent.focus(window);
+    expect(read).toHaveBeenCalledTimes(1);
+    read.mockResolvedValue({ ...list(), items: [{ ...terms, status: "ok", detail: "Ready." }] });
+    fireEvent.click(link);
+    fireEvent.focus(window);
+    await waitFor(() => expect(read).toHaveBeenCalledWith("a1", true));
+    expect(await screen.findByText("Ready.")).toBeTruthy();
+    fireEvent.focus(window);
+    expect(read).toHaveBeenCalledTimes(2);
+  });
+
   it("shows pictures cut to their shape, unticked, and sends only the ticked one", async () => {
     const pic = (key: string): NonNullable<SetupItem["fix"]>["fields"] => [
       { key, label: "Landscape picture", value: "", picture: { url: `https://img.example/${key}`, source: "Your brand pictures", ratio: 1.91 } },

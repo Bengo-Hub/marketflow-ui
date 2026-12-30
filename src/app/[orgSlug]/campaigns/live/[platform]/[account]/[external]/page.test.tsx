@@ -59,6 +59,26 @@ describe("a campaign whose launch is not finished", () => {
     expect(screen.getByRole("button", { name: "End campaign" })).toBeTruthy();
   });
 
+  // Owner, 2026-12-30: "for each error provide a solution with link to the page and steps".
+  it("shows the steps and a button to each page of the solution", async () => {
+    row = {
+      ...base,
+      fixes: [
+        {
+          code: "FACEBOOK_NEEDS_YOU", severity: "blocking", title: "This ad never started. Facebook wants to know it is you", fix: "It refuses new ads until then.",
+          steps: ["Open Ads Manager on a computer.", "Press Start authentication."],
+          links: [{ label: "Open Ads Manager", url: "https://ads.example/edit" }, { label: "Open Integrations", page: "settings/integrations" }],
+        },
+      ],
+    };
+    mount();
+    expect((await screen.findAllByRole("listitem")).map((li) => li.textContent)).toContain("Press Start authentication.");
+    const out = screen.getByRole("link", { name: "Open Ads Manager" });
+    expect(out).toHaveAttribute("href", "https://ads.example/edit");
+    expect(out).toHaveAttribute("target", "_blank");
+    expect(screen.getByRole("link", { name: "Open Integrations" }).getAttribute("href")).toMatch(/^\/[^/]+\/settings\/integrations$/);
+  });
+
   it("offers neither while MarketFlow is setting it up, only another goal", async () => {
     getBoost.mockResolvedValue({ id: record, retryable: true, goal: "sales" });
     row = { ...base, status: "in_review", status_codes: ["LAUNCH_RUNNING"] };

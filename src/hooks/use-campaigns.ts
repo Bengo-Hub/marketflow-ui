@@ -57,16 +57,26 @@ export function useSaveCampaign() {
  * Whether a failed Meta boost can be tried again (the boost GET's retryable). Asked only for a
  * failed boost, so other campaigns make no extra call.
  */
-export function useBoostRetryable(
-  c: (Pick<Campaign, "id" | "status" | "platform"> & Partial<Pick<Campaign, "connected_account_id" | "meta_campaign_id">>) | undefined,
-) {
-  const failedBoost = !!c && c.status === "failed" && c.platform === "meta" && runsOnAdPlatform(c);
-  return useQuery({
-    queryKey: ["boost", c?.id, "retryable"],
-    queryFn: () => adsApi.get(c!.id).then((b) => b.retryable === true),
-    enabled: failedBoost,
+export function useBoostRetryable(c: MaybeBoost) {
+  return useQuery({ ...failedBoost(c), select: (b) => b.retryable === true });
+}
+
+/** What gets a failed Meta boost running: the cause, the steps and the pages (the same read). */
+export function useBoostRemedy(c: MaybeBoost) {
+  return useQuery({ ...failedBoost(c), select: (b) => b.remedy ?? null });
+}
+
+type MaybeBoost =
+  | (Pick<Campaign, "id" | "status" | "platform"> & Partial<Pick<Campaign, "connected_account_id" | "meta_campaign_id">>)
+  | undefined;
+
+function failedBoost(c: MaybeBoost) {
+  return {
+    queryKey: ["boost", c?.id, "failed"],
+    queryFn: () => adsApi.get(c!.id),
+    enabled: !!c && c.status === "failed" && c.platform === "meta" && runsOnAdPlatform(c),
     staleTime: 30_000,
-  });
+  };
 }
 
 /** Starts a failed boost again at the step it stopped at (POST /ads/boosts/{id}/retry). */
