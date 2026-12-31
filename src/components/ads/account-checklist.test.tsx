@@ -110,6 +110,41 @@ describe("AccountChecklist", () => {
     expect(screen.getByText("Done (1)").closest("details")?.open).toBe(false);
   });
 
+  it("says what MarketFlow does by itself, and asks again while it is at it", async () => {
+    const pixel: SetupItem = { ...call, key: "meta.pixel", title: "Pixel", status: "action", detail: "None yet.", auto: { state: "applying", text: "MarketFlow is setting this up now." } };
+    const goal: SetupItem = { ...call, key: "google.goals", title: "Goals", auto: { state: "manual", text: "It was refused five times." }, fix: { ...call.fix!, label: "Add goals" } };
+    const read = vi.spyOn(adsSetupApi, "checklist").mockResolvedValue({ ...list(), items: [pixel, goal], applying: true });
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    try {
+      show();
+      expect((await screen.findByText("MarketFlow is setting this up now.")).closest("[role=status]")).toBeTruthy();
+      expect(screen.getByText("MarketFlow is on it (1)")).toBeTruthy();
+      expect(screen.getByText("Setting up")).toBeTruthy();
+      expect(screen.queryByRole("button", { name: "Add the number" })).toBeNull();
+      expect(screen.getByRole("button", { name: "Add goals" })).toBeTruthy();
+      read.mockResolvedValue({ ...list(), items: [{ ...pixel, status: "ok", fix: undefined, auto: { state: "done", text: "MarketFlow did this for you on 31 December 2026." } }, goal], applying: false });
+      vi.advanceTimersByTime(5_000);
+      expect(await screen.findByText("MarketFlow did this for you on 31 December 2026.")).toBeTruthy();
+      vi.advanceTimersByTime(60_000);
+      expect(read).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("lets the owner tick a point nobody can read, and take it back", async () => {
+    const balance: SetupItem = { key: "meta.balance", title: "Balance", status: "info", detail: "Look at it now and then.", confirm: true };
+    vi.spyOn(adsSetupApi, "checklist").mockResolvedValue({ ...list(), items: [balance] });
+    const confirm = vi.spyOn(adsSetupApi, "confirm").mockResolvedValue({ ...list(), items: [{ ...balance, status: "ok", confirmed_at: "2026-12-30T22:30:00Z" }] });
+    show();
+    fireEvent.click(await screen.findByText("I have done this"));
+    // 22:30 in UTC is past midnight in Nairobi.
+    expect(await screen.findByText("Marked as done on 31 December 2026.")).toBeTruthy();
+    expect(confirm).toHaveBeenLastCalledWith("a1", "meta.balance", true);
+    fireEvent.click(screen.getByText("Not done after all"));
+    await waitFor(() => expect(confirm).toHaveBeenLastCalledWith("a1", "meta.balance", false));
+  });
+
   it("offers no fix to a member who may not change it", async () => {
     vi.spyOn(adsSetupApi, "checklist").mockResolvedValue(list(false));
     show();
@@ -123,5 +158,8 @@ describe("ads setup helpers", () => {
     expect(groupItems([ok, call]).map((g) => g.key)).toEqual(["warning", "ok"]);
     expect(summary([ok, call])).toBe("1 to improve");
     expect(summary([ok])).toBe("Everything is set up");
+    const daily: SetupItem = { ...call, auto: { state: "daily", text: "The daily check adds it." } };
+    expect(groupItems([ok, daily]).map((g) => g.key)).toEqual(["auto", "ok"]);
+    expect(summary([call, daily])).toBe("1 being done by MarketFlow, 1 to improve");
   });
 });

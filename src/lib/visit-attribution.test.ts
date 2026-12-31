@@ -11,8 +11,10 @@ describe("visitAttribution", () => {
     });
   });
 
-  it("caps each value at 256 characters", () => {
+  it("cuts a tag at 256 characters and keeps a click id whole or not at all", () => {
     expect(visitAttribution(`utm_content=${"a".repeat(400)}`).utm_content).toHaveLength(256);
+    expect(visitAttribution(`fbclid=${"a".repeat(400)}`).fbclid).toHaveLength(400);
+    expect(visitAttribution(`fbclid=${"a".repeat(1100)}`)).toEqual({});
   });
 
   it("is empty without a query", () => {

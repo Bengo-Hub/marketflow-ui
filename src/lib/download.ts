@@ -1,3 +1,5 @@
+import { todayISO } from "@bengo-hub/shared-ui-lib/format";
+
 /** Saves a Blob as a file in the browser. */
 export function saveBlob(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob);
@@ -10,7 +12,8 @@ export function saveBlob(blob: Blob, filename: string) {
   URL.revokeObjectURL(url);
 }
 
-/** "leads-2026-10-23.csv" */
+/** "leads-2026-10-23.csv", with the business's own day: in UTC a file saved before 03:00 in Nairobi
+ *  carried yesterday's date. */
 export function datedFilename(prefix: string, ext: string) {
-  return `${prefix}-${new Date().toISOString().slice(0, 10)}.${ext}`;
+  return `${prefix}-${todayISO()}.${ext}`;
 }

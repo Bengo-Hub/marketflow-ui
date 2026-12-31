@@ -4,6 +4,7 @@
  * tenant headers, which must never travel with a visitor's request.
  */
 import { API_URL, AUTH_API_URL } from "@/lib/urls";
+import { currentAttribution } from "@/lib/visit-attribution";
 
 export interface Offering {
   name: string;
@@ -308,12 +309,14 @@ export function recordProfileEvent(slug: string, eventType: ProfileEvent, metada
   }
 }
 
+/** The first step also carries the ad click that brought the visitor. */
 export function recordFunnelStepView(funnelSlug: string, stepIndex: number, variant?: "a" | "b") {
   try {
+    const { fbclid, ttclid } = stepIndex === 0 ? currentAttribution() : {};
     void fetch(`${API_URL}/api/v1/public/funnels/${enc(funnelSlug)}/step-view`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ step_index: stepIndex, ...(variant ? { variant } : {}) }),
+      body: JSON.stringify({ step_index: stepIndex, variant, fbclid, ttclid }),
       keepalive: true,
     }).catch(() => undefined);
   } catch {

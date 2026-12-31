@@ -5,7 +5,8 @@
  * business.
  *
  * The restricted category keys must match marketflow-api's creative restrictedTerms (a Go test
- * there checks custom_agents.RestrictedHoldKeys against them). Anything else on the list is a word
+ * there checks custom_agents.RestrictedHoldKeys against them). Its drugs and weapons are not offered
+ * here: nobody may advertise those, so there is nothing to ask. Anything else on the list is a word
  * or phrase the tenant added, matched as whole words in the offering's name, category and
  * description.
  */

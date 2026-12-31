@@ -3,13 +3,13 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ExternalLink, RefreshCw, Wrench } from "lucide-react";
+import { Check, ExternalLink, LoaderCircle, RefreshCw, Wrench } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { ErrorState, Field, GlassPanel, ToneBadge } from "@/components/ui-kit";
-import { adsSetupApi, groupItems, summary, type SetupAccount, type SetupItem, type SetupStatus } from "@/lib/api/ads-setup";
+import { adsSetupApi, groupItems, isMarketFlowsTurn, summary, type SetupAccount, type SetupAuto, type SetupItem, type SetupStatus } from "@/lib/api/ads-setup";
 import { apiErrorMessage } from "@/lib/api/errors";
 
 const PLATFORM: Record<string, string> = { google: "Google Ads", meta: "Meta", tiktok: "TikTok" };
@@ -22,6 +22,18 @@ const BADGE: Record<SetupStatus, { tone: "success" | "danger" | "warning" | "inf
   unknown: { tone: "neutral", label: "Check yourself" },
 };
 
+/** The badge of a check MarketFlow is on by itself. */
+const TURN: Partial<Record<SetupAuto["state"], string>> = { applying: "Setting up", retry: "Tries again", daily: "Daily check" };
+
+/** While a fix is being made the account is asked again every few seconds, for three minutes. */
+const ASK_EVERY = 5_000;
+const ASK_TIMES = 36;
+
+const dateOf = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "Africa/Nairobi" });
+
+/** A link to one of MarketFlow's own pages stays in this tab. */
+const inApp = (url: string) => url.startsWith("/");
+
 /** One connected ad account's checklist. */
 export function AccountChecklist({ account }: { account: SetupAccount }) {
   const qc = useQueryClient();
@@ -33,6 +45,23 @@ export function AccountChecklist({ account }: { account: SetupAccount }) {
     onSuccess: (d) => qc.setQueryData(key, d),
     onError: (e) => toast.error(apiErrorMessage(e, "The account could not be read. Try again shortly.")),
   });
+  const tick = useMutation({
+    mutationFn: (v: { item: string; done: boolean }) => adsSetupApi.confirm(account.connected_account_id, v.item, v.done),
+    onSuccess: (d) => qc.setQueryData(key, d),
+    onError: (e) => toast.error(apiErrorMessage(e, "This could not be saved. Try again shortly.")),
+  });
+  const { applying, checked_at } = q.data ?? {};
+  const ask = q.refetch;
+  useEffect(() => {
+    if (!applying) return;
+    let times = 0;
+    const timer = setInterval(() => {
+      if (document.visibilityState === "hidden") return;
+      if (++times > ASK_TIMES) clearInterval(timer);
+      else void ask();
+    }, ASK_EVERY);
+    return () => clearInterval(timer);
+  }, [applying, checked_at, ask]);
   // Back from the platform's own page (terms, WhatsApp number, billing): read the account again,
   // so a step the owner just did does not still show as open.
   const away = useRef(false);
@@ -51,7 +80,7 @@ export function AccountChecklist({ account }: { account: SetupAccount }) {
     };
   }, [again]);
   const total = q.data?.items.length ?? 0;
-  const done =q.data?.items.filter((i) => i.status === "ok" || i.status === "info").length ?? 0;
+  const done = q.data?.items.filter((i) => i.status === "ok" || i.status === "info").length ?? 0;
 
   return (
     <GlassPanel
@@ -77,7 +106,15 @@ export function AccountChecklist({ account }: { account: SetupAccount }) {
             const cards = (
               <ul className="grid gap-4 lg:grid-cols-2 2xl:grid-cols-3">
                 {g.items.map((it) => (
-                  <ItemCard key={it.key} item={it} canFix={q.data.can_fix} onFix={() => setOpen(it)} onLeave={() => (away.current = true)} />
+                  <ItemCard
+                    key={it.key}
+                    item={it}
+                    canFix={q.data.can_fix}
+                    busy={tick.isPending}
+                    onFix={() => setOpen(it)}
+                    onTick={(done) => tick.mutate({ item: it.key, done })}
+                    onLeave={() => (away.current = true)}
+                  />
                 ))}
               </ul>
             );
@@ -100,16 +137,34 @@ export function AccountChecklist({ account }: { account: SetupAccount }) {
   );
 }
 
-/** One check: what is wrong, the numbered steps, and the buttons. */
-function ItemCard({ item: it, canFix, onFix, onLeave }: { item: SetupItem; canFix: boolean; onFix: () => void; onLeave: () => void }) {
-  const linkClass = "inline-flex min-h-9 items-center gap-1.5 rounded-lg border px-3 text-sm font-medium hover:bg-muted";
+interface ItemCardProps {
+  item: SetupItem;
+  canFix: boolean;
+  busy: boolean;
+  onFix: () => void;
+  onTick: (done: boolean) => void;
+  onLeave: () => void;
+}
+
+/** One check: what is wrong, what MarketFlow does about it, the numbered steps, and the buttons. */
+function ItemCard({ item: it, canFix, busy, onFix, onTick, onLeave }: ItemCardProps) {
+  const applying = it.auto?.state === "applying";
+  const turn = isMarketFlowsTurn(it) && it.auto ? TURN[it.auto.state] : undefined;
   return (
     <li className="flex min-w-0 flex-col gap-3 rounded-2xl border border-border p-4">
       <div className="flex flex-wrap items-center gap-2">
         <h4 className="text-sm font-medium">{it.title}</h4>
-        <ToneBadge tone={BADGE[it.status]?.tone}>{BADGE[it.status]?.label ?? it.status}</ToneBadge>
+        {turn ? <ToneBadge tone="info">{turn}</ToneBadge> : <ToneBadge tone={BADGE[it.status]?.tone}>{BADGE[it.status]?.label ?? it.status}</ToneBadge>}
       </div>
       <p className="break-words text-sm text-muted-foreground">{it.detail}</p>
+      {it.auto && (
+        <p className="flex items-start gap-2 break-words text-sm" role={applying ? "status" : undefined}>
+          {applying && <LoaderCircle className="mt-0.5 size-4 shrink-0 motion-safe:animate-spin" aria-hidden />}
+          {it.auto.state === "done" && <Check className="mt-0.5 size-4 shrink-0" aria-hidden />}
+          <span className="min-w-0">{it.auto.text}</span>
+        </p>
+      )}
+      {it.confirmed_at && <p className="text-sm">Marked as done on {dateOf(it.confirmed_at)}.</p>}
       {it.points && it.points.length > 0 && (
         <ul className="list-disc space-y-0.5 break-words pl-5 text-sm text-muted-foreground">
           {it.points.map((p, i) => <li key={i}>{p}</li>)}
@@ -127,21 +182,33 @@ function ItemCard({ item: it, canFix, onFix, onLeave }: { item: SetupItem; canFi
         </details>
       )}
       <div className="mt-auto flex flex-wrap items-center gap-2">
-        {it.fix && canFix && (
+        {it.fix && canFix && !applying && (
           <Button size="sm" onClick={onFix}>
             <Wrench /> {it.fix.label}
           </Button>
         )}
-        {it.fix && !canFix && <p className="text-xs text-muted-foreground">The account owner or an admin can fix this.</p>}
-        {it.link?.url.startsWith("/") && <Link href={it.link.url} className={linkClass}>{it.link.label}</Link>}
-        {it.link && !it.link.url.startsWith("/") && (
-          <a href={it.link.url} target="_blank" rel="noopener noreferrer" className={linkClass} onClick={onLeave}>
-            {it.link.label} <ExternalLink className="size-3.5" aria-hidden />
-            <span className="sr-only">(opens in a new tab)</span>
-          </a>
+        {it.fix && !canFix && !turn && <p className="text-xs text-muted-foreground">The account owner or an admin can fix this.</p>}
+        {it.auto?.link && it.auto.link.url !== it.link?.url && <ItemLink link={it.auto.link} onLeave={onLeave} />}
+        {it.link && <ItemLink link={it.link} onLeave={onLeave} />}
+        {it.confirm && canFix && (it.status === "info" || it.confirmed_at) && (
+          <Button size="sm" variant="outline" disabled={busy} onClick={() => onTick(!it.confirmed_at)}>
+            {it.confirmed_at ? "Not done after all" : "I have done this"}
+          </Button>
         )}
       </div>
     </li>
+  );
+}
+
+/** A page of MarketFlow opens in this tab, a platform's own page in a new one. */
+function ItemLink({ link, onLeave }: { link: { label: string; url: string }; onLeave: () => void }) {
+  const className = "inline-flex min-h-9 items-center gap-1.5 rounded-lg border px-3 text-sm font-medium hover:bg-muted";
+  if (inApp(link.url)) return <Link href={link.url} className={className}>{link.label}</Link>;
+  return (
+    <a href={link.url} target="_blank" rel="noopener noreferrer" className={className} onClick={onLeave}>
+      {link.label} <ExternalLink className="size-3.5" aria-hidden />
+      <span className="sr-only">(opens in a new tab)</span>
+    </a>
   );
 }
 

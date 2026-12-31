@@ -18,6 +18,8 @@ export interface AdPreferences {
   google_first?: boolean;
   /** In Google-first mode, send all my pictures, people in them included. */
   google_first_all_pictures?: boolean;
+  /** MarketFlow makes the free set-up steps by itself; undefined while the API does not offer it. */
+  auto_setup?: boolean;
   locked?: LockedFeature[];
 }
 

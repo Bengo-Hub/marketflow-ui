@@ -48,6 +48,17 @@ export function AdAutomationCard({ platform }: { platform?: "google" | "meta" | 
     <GlassPanel title="Ad automation" description={platform ? `What ${PLATFORM_NAME[platform]} may do with my ads on its own.` : "What Google, Meta and TikTok may do with my ads on their own."}>
       {q.isError && <p className="mb-3 text-sm text-destructive">{apiErrorMessage(q.error, "Could not load the ad automation settings")}</p>}
       <div className="space-y-3">
+        {p.auto_setup !== undefined && (
+          <div className="flex items-start justify-between gap-4 rounded-2xl border border-border bg-background/60 p-4">
+            <div>
+              <p className="text-sm font-medium">Set up my ad accounts by itself</p>
+              <p className="text-xs text-muted-foreground">
+                MarketFlow makes and links what costs nothing, on all my connected ad accounts: lead tracking, goals, the pixel, the call button and the lead form. Spending limits, payments and terms always wait for me.
+              </p>
+            </div>
+            <Switch checked={p.auto_setup} disabled={busy} onCheckedChange={(v: boolean) => save.mutate({ auto_setup: v })} aria-label="Set up my ad accounts by itself" />
+          </div>
+        )}
         {google && (<>
         <div className="flex flex-col gap-3 rounded-2xl border border-border bg-background/60 p-4 sm:flex-row sm:items-start sm:justify-between">
           <div>

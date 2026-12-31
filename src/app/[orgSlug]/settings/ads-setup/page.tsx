@@ -37,7 +37,7 @@ export default function AdsSetupPage() {
       <PageHeader
         icon={<ListChecks />}
         title="Ads setup"
-        description="What each of your ad accounts needs before ads work well. Start at the top: press the button where there is one, or follow the numbered steps. You see each change before it happens."
+        description="What each of your ad accounts needs before ads work well. MarketFlow does what it can by itself. For the rest, press the button or follow the numbered steps."
       />
       <AdAccountChoiceCard />
       {q.isLoading && <div className="glass h-64 animate-pulse rounded-[1.25rem]" aria-busy />}
