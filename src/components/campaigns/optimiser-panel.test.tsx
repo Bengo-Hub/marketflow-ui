@@ -9,7 +9,8 @@ const log = vi.fn();
 let account: OptimiserLog;
 
 vi.mock("next/navigation", () => ({ useParams: () => ({ orgSlug: "acme" }), useRouter: () => ({ push: vi.fn() }) }));
-vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn() } }));
+const retry = vi.fn();
+vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() } }));
 vi.mock("@/lib/api/optimiser", async (orig) => ({
   ...(await orig<typeof import("@/lib/api/optimiser")>()),
   optimiserApi: {
@@ -18,9 +19,11 @@ vi.mock("@/lib/api/optimiser", async (orig) => ({
       return Promise.resolve(p.campaign_id ? { changes: [], can_manage: true } : account);
     },
     act: (...a: unknown[]) => act(...a),
+    retry: (...a: unknown[]) => retry(...a),
   },
 }));
 
+import { toast } from "sonner";
 import { OptimiserPanel } from "./optimiser-panel";
 
 const rec = (over: Partial<OptimiserChange>): OptimiserChange =>
@@ -36,6 +39,18 @@ function mount(platform?: "google" | "meta") {
 }
 
 afterEach(cleanup);
+
+describe("Try again that takes longer than the page can wait", () => {
+  it("says that the work goes on, not that it was refused", async () => {
+    account = { can_manage: true, changes: [rec({ id: "c9", title: "Could not add 2 square pictures", status: "failed", error: "No room" })] };
+    retry.mockResolvedValue(rec({ id: "c9", status: "failed", error: "No room", working: true }));
+    mount("google");
+    fireEvent.click(await screen.findByRole("button", { name: /Try again/ }));
+    await waitFor(() => expect(toast.info).toHaveBeenCalledWith(expect.stringContaining("goes on by itself")));
+    expect(retry).toHaveBeenCalledWith("c9");
+    expect(toast.warning).not.toHaveBeenCalled();
+  });
+});
 
 describe("OptimiserPanel for Meta", () => {
   it("shows Meta's opportunity score, the Apply button and the spend mark", async () => {

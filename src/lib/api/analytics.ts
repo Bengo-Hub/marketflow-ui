@@ -48,8 +48,25 @@ export interface CampaignROI {
   roas?: number;
 }
 
+/** A campaign made on the ad platform itself; results are the leads or sales the platform counted. */
+export interface OutsideCampaign {
+  external_campaign_id: string;
+  platform: string;
+  name: string;
+  status: string;
+  currency: string;
+  impressions: number;
+  clicks: number;
+  results: number;
+  spend: number;
+  /** 0 without a result. */
+  cost_per_result: number;
+}
+
 /** GET /api/v1/analytics/roi: what each campaign brought back for leads that arrived in the window. */
 export interface ROIReport {
+  /** Campaigns made outside MarketFlow, left out of campaigns and totals. Missing without any. */
+  outside_campaigns?: OutsideCampaign[];
   days: number;
   currency: string;
   average_sale_value: number;

@@ -54,6 +54,8 @@ export interface OptimiserChange {
   rec_type?: string;
   /** Google's estimated impact of a recommendation (its words are in points too). */
   impact?: RecImpact;
+  /** The platform is still taking the change after Try again; the log shows the result once it is there. */
+  working?: boolean;
 }
 
 /** Google's estimate before and after a recommendation, in the account's currency. */
@@ -144,7 +146,9 @@ export const optimiserApi = {
   act: (id: string, action: "undo" | "approve" | "dismiss") =>
     apiClient.post<OptimiserChange>(`${base}/optimise/${id}/${action}`).then((r) => r.data),
   runNow: (accountId: string) =>
-    apiClient.post<{ ran: boolean; checked_at?: string; error?: string }>(`${base}/${accountId}/optimise-now`).then((r) => r.data),
+    apiClient
+      .post<{ ran: boolean; checked_at?: string; error?: string; working?: boolean }>(`${base}/${accountId}/optimise-now`)
+      .then((r) => r.data),
   /** Try again on one refused change or manual step, now. */
   retry: (id: string) => apiClient.post<OptimiserChange>(`${base}/optimise/${id}/retry`).then((r) => r.data),
   /** Deletes a closed change for good (refused, dismissed, manual, fixed). */

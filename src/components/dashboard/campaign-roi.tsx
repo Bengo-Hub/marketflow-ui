@@ -6,7 +6,7 @@ import type { DataTableColumn } from "@bengo-hub/shared-ui-lib/data-table";
 import { EmptyState, ErrorState, GlassPanel, ListTable } from "@/components/ui-kit";
 import { useCampaignROI } from "@/hooks/use-analytics";
 import { formatMoney } from "@/lib/api/campaigns";
-import type { CampaignROI, DashboardDays, ROIReport } from "@/lib/api/analytics";
+import type { CampaignROI, DashboardDays, OutsideCampaign, ROIReport } from "@/lib/api/analytics";
 
 const nf = new Intl.NumberFormat("en-KE");
 
@@ -27,6 +27,41 @@ export function averageNote(r: Pick<ROIReport, "average_from" | "average_sale_va
     default:
       return "Only won deals count. Set an average sale value to count converted leads too.";
   }
+}
+
+const outsideNumber = (key: keyof OutsideCampaign & string, header: string, fmt: (c: OutsideCampaign) => string): DataTableColumn<OutsideCampaign> => ({
+  key,
+  header,
+  align: "right",
+  sortable: true,
+  accessor: (c) => c[key],
+  render: (c) => <span className="tabular">{fmt(c)}</span>,
+});
+
+const OUTSIDE_COLUMNS: DataTableColumn<OutsideCampaign>[] = [
+  { key: "name", header: "Campaign", primary: true, sortable: true, accessor: (c) => c.name, render: (c) => <span className="font-medium">{c.name}</span> },
+  outsideNumber("spend", "Spend", (c) => formatMoney(c.spend, c.currency)),
+  outsideNumber("clicks", "Clicks", (c) => nf.format(c.clicks)),
+  outsideNumber("results", "Results", (c) => nf.format(c.results)),
+  outsideNumber("cost_per_result", "Per result", (c) => (c.results > 0 ? formatMoney(c.cost_per_result, c.currency) : "")),
+];
+
+/** Campaigns made in Google Ads itself: what they cost and what Google counted for them. */
+export function OutsideCampaigns({ campaigns }: { campaigns: OutsideCampaign[] }) {
+  return (
+    <section className="mt-5 border-t border-border pt-4">
+      <h3 className="text-sm font-semibold">Made outside MarketFlow</h3>
+      <p className="mb-3 mt-1 text-sm text-muted-foreground">
+        Results are the leads or sales the ad platform counted. MarketFlow cannot tie your sales to these campaigns, so they show no return.
+      </p>
+      <ListTable<OutsideCampaign>
+        columns={OUTSIDE_COLUMNS}
+        rows={campaigns}
+        rowKey={(c) => `${c.platform}:${c.external_campaign_id}`}
+        defaultSort={{ key: "spend", dir: "desc" }}
+      />
+    </section>
+  );
 }
 
 /** Sprint 7 #54: what each campaign brought back against what it cost. */
@@ -83,6 +118,7 @@ export function CampaignROIPanel({ orgSlug, days }: { orgSlug: string; days: Das
           defaultSort={{ key: "estimated_revenue", dir: "desc" }}
         />
       )}
+      {!roi.isError && r?.outside_campaigns?.length ? <OutsideCampaigns campaigns={r.outside_campaigns} /> : null}
     </GlassPanel>
   );
 }

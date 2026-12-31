@@ -110,6 +110,10 @@ export const PANEL_TEXT = {
 
 export type PanelPlatform = keyof typeof PANEL_TEXT;
 
+/** How long the list keeps looking for a result that takes longer, and how often. */
+const WORKING_FOR_MS = 5 * 60_000;
+const WORKING_REFRESH_MS = 15_000;
+
 const tone = (c: OptimiserChange): Tone =>
   c.status === "applied" || c.status === "approved" || c.status === "resolved"
     ? "success"
@@ -145,15 +149,25 @@ export function OptimiserPanel({
   // with the upgrade link until the next action.
   const [refusal, setRefusal] = useState<PlanRefusal | null>(null);
   const key = ["ads-optimise", scope, campaignId];
+  // Work the platform takes longer over goes on after the answer (at most five minutes), so the list
+  // is read again until its result is in.
+  const [workingUntil, setWorkingUntil] = useState(0);
+  const refetchInterval = () => (Date.now() < workingUntil ? WORKING_REFRESH_MS : false);
+  const stillWorking = () => {
+    setWorkingUntil(Date.now() + WORKING_FOR_MS);
+    toast.info(`${text.name} takes a little longer. MarketFlow goes on by itself and the result shows here.`);
+  };
   const q = useQuery({
     queryKey: key,
     queryFn: () => optimiserApi.log(youtube ? { platform: "youtube" } : { account_id: accountId, campaign_id: campaignId }),
+    refetchInterval,
   });
   // Account-wide changes (placement exclusions, conversions) carry no campaign; they show here too.
   const account = useQuery({
     queryKey: ["ads-optimise", accountId],
     queryFn: () => optimiserApi.log({ account_id: accountId }),
     enabled: !youtube,
+    refetchInterval,
   });
   const act = useMutation({
     mutationFn: ({ id, action }: { id: string; action: "undo" | "approve" | "dismiss" }) => optimiserApi.act(id, action),
@@ -176,7 +190,8 @@ export function OptimiserPanel({
     mutationFn: () => optimiserApi.runNow(accountId),
     onMutate: () => setRefusal(null),
     onSuccess: (r) => {
-      if (r.error) toast.warning(`Checked, with a problem: ${r.error}`);
+      if (r.working) stillWorking();
+      else if (r.error) toast.warning(`Checked, with a problem: ${r.error}`);
       else toast.success(`Checked. Earlier refusals were tried again; each one shows what ${text.name} said.`);
       void qc.invalidateQueries({ queryKey: ["ads-optimise", scope] });
     },
@@ -189,7 +204,8 @@ export function OptimiserPanel({
   const retry = useMutation({
     mutationFn: (id: string) => optimiserApi.retry(id),
     onSuccess: (c) => {
-      if (c.status === "applied") toast.success(`Done. ${text.name} accepted it this time.`);
+      if (c.working) stillWorking();
+      else if (c.status === "applied") toast.success(`Done. ${text.name} accepted it this time.`);
       else if (c.status === "resolved") toast.success(`Already fixed in ${text.ads}.`);
       else toast.warning(c.error ? `Still not accepted: ${c.error}` : "Tried again; nothing changed yet.");
       void qc.invalidateQueries({ queryKey: ["ads-optimise", scope] });
