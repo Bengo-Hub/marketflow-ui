@@ -54,16 +54,20 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("Try again on a failed boost", () => {
-  it("shows the cause, the steps and the page instead of Meta's raw error", async () => {
+  it("shows the cause, Meta's own words, the steps and the page", async () => {
     campaign = { ...failedBoost(), metadata: { launch: { state: { stage: "failed", error: "meta ad: 200 (code 31)" } } } };
     getBoost.mockResolvedValue({
       id, retryable: true,
-      remedy: { code: "FACEBOOK_NEEDS_YOU", title: "Facebook wants to know it is you", text: "It refuses new ads until then.", steps: ["Press Start authentication."], links: [{ label: "Open Ads Manager", url: "https://ads.example/edit" }] },
+      remedy: { code: "FACEBOOK_NEEDS_YOU", title: "Facebook wants to know it is you", text: "It refuses new ads until then.", steps: ["Press Start authentication."], links: [{ label: "Open Ads Manager", url: "https://ads.example/edit" }],
+        said: { by: "Meta", step: "making the ad", message: "Somebody may have tried to open your account.", code: 31, subcode: 3858385, trace_id: "AbC", at: "2026-12-30T15:11:29Z" } },
     });
     mount();
     expect(await screen.findByText("Press Start authentication.")).toBeTruthy();
     expect(screen.getByRole("link", { name: "Open Ads Manager" }).getAttribute("href")).toBe("https://ads.example/edit");
-    expect(screen.queryByText(/code 31/)).toBeNull();
+    // Owner, 2027-01-01: MarketFlow's explanation alone cannot be checked.
+    expect(screen.getByText("Meta's own words")).toBeTruthy();
+    expect(screen.getByText("Somebody may have tried to open your account.")).toBeTruthy();
+    expect(screen.getByText(/^Error 31 \(3858385\), while making the ad, 30 Dec 2026.*, support id AbC$/)).toBeTruthy();
     // One read answers both the steps and Try again.
     expect(getBoost).toHaveBeenCalledTimes(1);
   });

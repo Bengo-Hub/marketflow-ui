@@ -96,7 +96,7 @@ export default function CampaignDetailPage() {
                 <>
                   <p className="font-medium">{remedy.data.title}.</p>
                   <p className="mt-1 text-muted-foreground">{remedy.data.text}</p>
-                  <RemedySteps steps={remedy.data.steps} links={remedy.data.links} />
+                  <RemedySteps steps={remedy.data.steps} links={remedy.data.links} said={remedy.data.said} />
                 </>
               ) : (
                 <p className="text-destructive">{review.text}</p>

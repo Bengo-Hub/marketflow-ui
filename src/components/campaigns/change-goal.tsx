@@ -137,7 +137,7 @@ export function ChangeGoalDialog({ boost, onClose }: { boost: Boost; onClose: ()
           {error && (
             <div role="alert" className="text-sm">
               <p className="text-destructive">{fix ? `${fix.title}. ${fix.text}` : error}</p>
-              <RemedySteps steps={fix?.steps} links={fix?.links} />
+              <RemedySteps steps={fix?.steps} links={fix?.links} said={fix?.said} />
             </div>
           )}
         </div>

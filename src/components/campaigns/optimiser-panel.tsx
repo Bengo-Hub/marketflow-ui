@@ -173,7 +173,8 @@ export function OptimiserPanel({
     mutationFn: ({ id, action }: { id: string; action: "undo" | "approve" | "dismiss" }) => optimiserApi.act(id, action),
     onMutate: () => setRefusal(null),
     onSuccess: (c) => {
-      if (c.status === "manual") toast.warning(c.error || `This one needs a step in ${text.ads}`);
+      if (c.working) stillWorking();
+      else if (c.status === "manual") toast.warning(c.error || `This one needs a step in ${text.ads}`);
       else toast.success(c.status === "undone" ? "Undone" : c.status === "dismissed" ? "Dismissed" : "Applied");
       void qc.invalidateQueries({ queryKey: ["ads-optimise", scope] });
       void qc.invalidateQueries({ queryKey: ["google-assets", accountId] });

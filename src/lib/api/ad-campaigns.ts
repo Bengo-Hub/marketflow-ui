@@ -1,5 +1,5 @@
 import { apiClient } from "./client";
-import type { RemedyLink } from "./ads";
+import type { PlatformAnswer, RemedyLink } from "./ads";
 
 /** Why a campaign is stuck or limited, in plain words (marketflow-api adcampaigns.Fix). */
 export interface CampaignFix {
@@ -14,6 +14,8 @@ export interface CampaignFix {
   /** What the owner does, in order, and the pages they do it on (a failed launch). */
   steps?: string[];
   links?: RemedyLink[];
+  /** The platform's own answer behind it, when there is one. */
+  said?: PlatformAnswer;
 }
 
 /** One campaign on the unified list (marketflow-api adcampaigns.Row). */

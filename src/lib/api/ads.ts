@@ -306,6 +306,20 @@ export interface RemedyLink {
   page?: string;
 }
 
+/** What the ad platform itself answered, word for word (marketflow-api adsmanager.Said). */
+export interface PlatformAnswer {
+  by: string;
+  /** What MarketFlow was doing: "making the ad". */
+  step?: string;
+  title?: string;
+  message: string;
+  code?: number;
+  subcode?: number;
+  /** What the platform's support asks for. */
+  trace_id?: string;
+  at?: string;
+}
+
 /** What gets a failed ad running (marketflow-api adsmanager.Remedy). */
 export interface Remedy {
   code: string;
@@ -313,6 +327,8 @@ export interface Remedy {
   text: string;
   steps?: string[];
   links?: RemedyLink[];
+  /** Missing when MarketFlow found the cause itself. */
+  said?: PlatformAnswer;
 }
 
 /** The remedy code of a Page without a linked WhatsApp number. */

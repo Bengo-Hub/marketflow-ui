@@ -682,7 +682,7 @@ export function BoostProgress({ boost, onPaid, paying }: { boost?: Awaited<Retur
             <div role="alert" className="text-sm">
               <p className="font-medium">{boost.remedy.title}.</p>
               <p className="mt-1 text-muted-foreground">{boost.remedy.text}</p>
-              <RemedySteps steps={boost.remedy.steps} links={boost.remedy.links} />
+              <RemedySteps steps={boost.remedy.steps} links={boost.remedy.links} said={boost.remedy.said} />
             </div>
           ) : (
             boost.launch?.error && <p role="alert" className="text-sm text-destructive">{boost.launch.error}</p>

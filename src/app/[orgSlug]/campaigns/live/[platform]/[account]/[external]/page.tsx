@@ -124,7 +124,7 @@ export default function LiveCampaignPage() {
                                 {f.link_label || "Open in Google Ads"} <ExternalLink className="size-3.5" aria-hidden />
                               </a>
                             )}
-                            <RemedySteps steps={f.steps} links={f.links} />
+                            <RemedySteps steps={f.steps} links={f.links} said={f.said} />
                           </div>
                         </li>
                       ))}

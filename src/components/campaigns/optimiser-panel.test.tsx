@@ -52,6 +52,19 @@ describe("Try again that takes longer than the page can wait", () => {
   });
 });
 
+describe("Approve that takes longer than the page can wait", () => {
+  it("says that the work goes on, not that it is applied", async () => {
+    account = { can_manage: true, changes: [rec({ id: "c8", approve_label: "Apply on Meta" })] };
+    vi.mocked(toast.info).mockClear();
+    vi.mocked(toast.success).mockClear();
+    act.mockResolvedValue({ id: "c8", working: true });
+    mount("meta");
+    fireEvent.click(await screen.findByRole("button", { name: /Apply on Meta/ }));
+    await waitFor(() => expect(toast.info).toHaveBeenCalledWith(expect.stringContaining("goes on by itself")));
+    expect(toast.success).not.toHaveBeenCalled();
+  });
+});
+
 describe("OptimiserPanel for Meta", () => {
   it("shows Meta's opportunity score, the Apply button and the spend mark", async () => {
     account = {
