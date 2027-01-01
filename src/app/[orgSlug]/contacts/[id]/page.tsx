@@ -7,10 +7,10 @@ import { ArrowLeft, Mail, Pencil, Phone, Trash2, UserRound } from "lucide-react"
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Switch } from "@/components/ui/switch";
 import { WhatsAppIcon } from "@/components/public-profile/whatsapp-icon";
 import { ActivityTimeline } from "@/components/crm/activity-timeline";
 import { CustomFieldsPanel } from "@/components/crm/custom-fields-panel";
+import { ContactMessageChoices } from "@/components/crm/contact-message-choices";
 import { ContactProfilePanel } from "@/components/crm/contact-profile-panel";
 import { ContactYearInReview } from "@/components/crm/contact-year-in-review";
 import { CapsuleTabs, ConfirmDialog, ErrorState, Field, GlassPanel, StatCard, StatusBadge, ToneBadge, humanize } from "@/components/ui-kit";
@@ -100,14 +100,7 @@ function EditContact({ c, open, onOpenChange }: { c: Contact; open: boolean; onO
             <p className="mb-1.5 text-sm font-medium">Type</p>
             <CapsuleTabs label="Contact type" value={f.contact_type ?? "customer"} onChange={(v) => setF({ ...f, contact_type: v })} options={CONTACT_TYPES.map((t) => ({ value: t, label: humanize(t) }))} />
           </div>
-          <label className="flex items-center justify-between gap-3 rounded-xl border border-border p-3 text-sm">
-            Marketing emails
-            <Switch checked={!!f.subscribed_email} onCheckedChange={(v) => setF({ ...f, subscribed_email: v })} />
-          </label>
-          <label className="flex items-center justify-between gap-3 rounded-xl border border-border p-3 text-sm">
-            Marketing SMS
-            <Switch checked={!!f.subscribed_sms} onCheckedChange={(v) => setF({ ...f, subscribed_sms: v })} />
-          </label>
+          <ContactMessageChoices basis={c.marketing_basis} value={f} onChange={(v) => setF({ ...f, ...v })} />
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>

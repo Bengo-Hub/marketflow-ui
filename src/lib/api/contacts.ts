@@ -25,8 +25,11 @@ export interface Contact {
   last_order_at?: string | null;
   account_id?: string | null;
   product_interests?: string[];
+  /** News and offers, per channel. */
   subscribed_email?: boolean;
   subscribed_sms?: boolean;
+  /** Why: "default" is greetings only, "turned_off" is nothing (marketflow-api contacts/marketing.go). */
+  marketing_basis?: Partial<Record<"email" | "phone", "agreed" | "unrecorded" | "default" | "not_agreed" | "turned_off">>;
   metadata?: Record<string, unknown>;
   created_at: string;
   updated_at?: string;
@@ -66,6 +69,8 @@ export interface ContactUpdate {
   contact_type?: string;
   subscribed_email?: boolean;
   subscribed_sms?: boolean;
+  /** The person asked for no messages at all: no offers and no greetings. */
+  opted_out?: boolean;
   /** Leave out to keep the stored birthday; null removes it. */
   birthday?: { month: number; day: number; year?: number } | null;
 }
