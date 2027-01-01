@@ -4,7 +4,6 @@ import "@bengo-hub/shared-ui-lib/contact/style.css";
 import "./globals.css";
 import { Providers } from "./providers";
 import { InstallPrompt } from "@/components/pwa/install-prompt";
-import { UpdatePrompt } from "@/components/pwa/update-prompt";
 import { CHUNK_RELOAD_SCRIPT } from "@/lib/chunk-reload";
 import { SITE_NAME } from "@/lib/seo";
 import { APP_URL } from "@/lib/urls";
@@ -48,7 +47,6 @@ export default function RootLayout({
       <body className="min-h-full flex flex-col font-sans antialiased">
         <Providers>{children}</Providers>
         <InstallPrompt />
-        <UpdatePrompt />
       </body>
     </html>
   );
