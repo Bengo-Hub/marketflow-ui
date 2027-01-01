@@ -38,15 +38,18 @@ afterEach(cleanup);
 
 describe("ChangeGoal", () => {
   it("changes a failed engagement ad to leads and opens its record", async () => {
-    get.mockResolvedValue(failed);
+    get.mockResolvedValue({ ...failed, message: "" });
     changeGoal.mockResolvedValue({ ...failed, status: "launching", goal: "leads" });
     show(<ChangeGoal campaignId="c1" status="failed" />);
     fireEvent.click(await screen.findByRole("button", { name: "Change goal" }));
     expect(screen.getByText("WhatsApp chats", { selector: "strong" })).toBeInTheDocument();
     expect(screen.getByRole("radio", { name: "Leads" })).toBeChecked();
-    fireEvent.change(screen.getByLabelText("Ad text"), { target: { value: "Fill the form" } });
+    // Pasted from a formatted page: the lines and the list stay, the bold goes.
+    const pasted: Record<string, string> = { "text/html": "<p><b>Fill the form</b> ✅</p><ul><li>Free trial</li></ul>", "text/plain": "Fill the form" };
+    fireEvent.paste(await screen.findByLabelText("Ad text"), { clipboardData: { getData: (type: string) => pasted[type] ?? "" } });
+    await waitFor(() => expect(screen.getAllByRole("button", { name: "Change goal" }).at(-1)).toBeEnabled());
     fireEvent.click(screen.getAllByRole("button", { name: "Change goal" }).at(-1)!);
-    await waitFor(() => expect(changeGoal).toHaveBeenCalledWith("c1", { objective: "leads", start: true, message: "Fill the form" }));
+    await waitFor(() => expect(changeGoal).toHaveBeenCalledWith("c1", { objective: "leads", start: true, message: "Fill the form ✅\n\n\u2022 Free trial" }));
     await waitFor(() => expect(push).toHaveBeenCalledWith("/shop/campaigns/c1"));
   });
 

@@ -8,8 +8,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
-import { Textarea } from "@/components/ui/textarea";
-import { CapsuleTabs, Field, ToneBadge } from "@/components/ui-kit";
+import { CapsuleTabs, CaptionField, Field, ToneBadge } from "@/components/ui-kit";
 import { toast } from "sonner";
 import { useAdAccounts, useAdQuote, useBoost, useBoostAction, useBoostAudience, useBoostOtp, useBoostPreset, useBoostReview, useLaunchBoost } from "@/hooks/use-ads";
 import { useAdminLocked, useIsRestricted } from "@/hooks/use-access";
@@ -23,6 +22,7 @@ import { useBoostRetry } from "@/hooks/use-campaigns";
 import { ChangeGoal } from "@/components/campaigns/change-goal";
 import { RemedySteps } from "@/components/campaigns/remedy";
 import {
+  AD_TEXT_LIMIT,
   adsApi,
   liveShortfall,
   MAX_OTP_TRIES,
@@ -149,7 +149,8 @@ export function BoostDialog({
   const loginEnded = (accounts.data ?? []).filter((a) => a.reconnect);
   // Facebook refused the last change to this account until its owner confirms who they are. Only the
   // next change shows whether they have, so this warns and does not block.
-  const lockedAccount = accounts.data?.find((a) => a.connected_account_id === acct && a.locked_at);
+  const heldAccount = accounts.data?.find((a) => a.connected_account_id === acct && a.hold);
+  const hold = heldAccount?.hold;
   // The interests the audience starts from, found for this ad; the owner can remove some.
   const signals = useBoostAudience(versionId, acct, open);
   const [interestsPicked, setInterests] = useState<AdInterest[] | null>(null);
@@ -360,19 +361,24 @@ export function BoostDialog({
                 </Link>
               </p>
             )}
-            {lockedAccount && (
-              <p role="status" className="rounded-lg border border-amber-200 bg-amber-50/60 p-3 text-sm dark:border-amber-900 dark:bg-amber-950/30">
-                Facebook locked new ads on {lockedAccount.name} until its owner confirms it is really them.{" "}
-                <a
-                  href={`https://adsmanager.facebook.com/adsmanager/manage/campaigns?act=${encodeURIComponent(lockedAccount.ad_account_id.replace(/^act_/, ""))}`}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="font-medium text-primary hover:underline"
-                >
-                  Open Ads Manager
-                </a>{" "}
-                with the owner&apos;s Facebook login and follow the message there. If that is done, carry on: this note goes away after the first change Facebook accepts.
-              </p>
+            {hold && (
+              <div role="status" className="rounded-lg border border-amber-200 bg-amber-50/60 p-3 text-sm dark:border-amber-900 dark:bg-amber-950/30">
+                <p className="font-medium">
+                  {hold.title} ({heldAccount?.name})
+                </p>
+                <p className="mt-1">
+                  Until then Facebook refuses every new ad on this account, this one too. Do you have an ad that stopped on it? Do not make it again: open it under{" "}
+                  <Link href={`/${orgSlug}/campaigns`} className="font-medium text-primary hover:underline">
+                    Campaigns
+                  </Link>{" "}
+                  and press Try again. This note goes away after the first ad Facebook accepts.
+                </p>
+                <details className="mt-2">
+                  <summary className="cursor-pointer font-medium">What to do on Facebook</summary>
+                  <p className="mt-2 text-muted-foreground">{hold.text}</p>
+                  <RemedySteps steps={hold.steps} links={hold.links} />
+                </details>
+              </div>
             )}
             <AdGoal
               value={objective}
@@ -568,9 +574,7 @@ export function BoostDialog({
             <Field label="Headline" htmlFor="boost-headline" hint="The bold line under the video: what it is and where, in under 40 characters. It is written for you; change it as you like.">
               <Input id="boost-headline" maxLength={60} value={headline} placeholder="Coding class for kids 6 to 10 in Kisumu" onChange={(e) => setHeadline(e.target.value)} />
             </Field>
-            <Field label="Ad text" htmlFor="boost-text">
-              <Textarea id="boost-text" rows={3} maxLength={2000} value={message} onChange={(e) => setMessage(e.target.value)} />
-            </Field>
+            <CaptionField id="boost-text" label="Ad text" maxLength={AD_TEXT_LIMIT} value={message} onChange={setMessage} />
 
             {accounts.isSuccess && !hasKES && !restricted && !locked && (
               <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border p-3 text-sm">
@@ -630,7 +634,7 @@ export function BoostDialog({
               <summary className="min-h-6 cursor-pointer font-medium">What MarketFlow improves, and when</summary>
               <ul className="mt-2 list-disc space-y-1.5 pl-5 text-muted-foreground">
                 <li><strong className="text-foreground">Before you launch:</strong> the area around your town, the interests to start from, the budget Meta needs to learn, the headline and the ad text are filled in. What else would help shows above with its fix.</li>
-                <li><strong className="text-foreground">At launch:</strong> an empty headline is written for you, and Meta&apos;s automatic improvements your plan includes are switched on. The ad waits until Meta approves it and the budget is in place.</li>
+                <li><strong className="text-foreground">At launch:</strong> an empty headline is written for you, and Meta&apos;s automatic improvements your plan includes are switched on. A sales ad gets Meta&apos;s &quot;Customer lifecycle strategy&quot; set to all audiences, so new and earlier customers can both order. The ad waits until Meta approves it and the budget is in place.</li>
                 <li><strong className="text-foreground">While it runs:</strong> results are read every hour, a video that costs twice as much per result as the best one is paused after 48 hours, and a daily check improves the campaign. You see every change on the campaign page and can undo it.</li>
               </ul>
             </details>
@@ -654,7 +658,7 @@ export function BoostDialog({
         {!boostID && !otp && (
           <DialogFooter>
             <Button variant="outline" onClick={() => onOpenChange(false)} disabled={launch.isPending || sendOtp.isPending}>Cancel</Button>
-            <Button onClick={submit} disabled={launch.isPending || sendOtp.isPending || blocked || !pg || !message.trim() || (objective === "leads" && !privacy.trim().startsWith("https://"))}>
+            <Button onClick={submit} disabled={launch.isPending || sendOtp.isPending || blocked || !pg || !message.trim() || message.trim().length > AD_TEXT_LIMIT || (objective === "leads" && !privacy.trim().startsWith("https://"))}>
               {sendOtp.isPending ? "Sending code..." : launch.isPending ? "Starting..." : "Confirm and launch"}
             </Button>
           </DialogFooter>

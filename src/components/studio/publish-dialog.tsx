@@ -10,8 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
-import { Field, ToneBadge } from "@/components/ui-kit";
+import { CaptionField, Field, ToneBadge } from "@/components/ui-kit";
 import { useBestTimes, usePostPlan, usePrepareVideo, usePublishAccounts, useSchedulePost } from "@/hooks/use-publishing";
 import { useTenantProfile } from "@/hooks/use-tenant-profile";
 import { aiLabelOn } from "@/lib/ai-label";
@@ -248,14 +247,14 @@ export function PublishDialog({
             </div>
           </fieldset>
 
-          <Field
+          <CaptionField
+            id="publish-caption"
             label="Caption"
-            htmlFor="publish-caption"
-            hint={`${caption.length} of ${CAPTION_LIMIT}. The first line is the YouTube title. Caption links cannot be tapped on Instagram, TikTok, YouTube Shorts or Facebook Reels, so each platform's post gets its own short link with a "Link in bio" line.`}
-            error={caption.length > CAPTION_LIMIT ? `Keep it under ${CAPTION_LIMIT} characters` : null}
-          >
-            <Textarea id="publish-caption" rows={4} value={caption} onChange={(e) => setCaption(e.target.value)} />
-          </Field>
+            hint={`The first line is the YouTube title. Caption links cannot be tapped on Instagram, TikTok, YouTube Shorts or Facebook Reels, so each platform's post gets its own short link with a "Link in bio" line.`}
+            maxLength={CAPTION_LIMIT}
+            value={caption}
+            onChange={setCaption}
+          />
           {extras?.hashtags && extras.hashtags.length > 0 && (
             <p className="-mt-2 text-xs text-muted-foreground">
               Each platform&apos;s post ends with as many of these as it rewards (Instagram and TikTok 5, YouTube 3, Facebook 2): {extras.hashtags.join(" ")}

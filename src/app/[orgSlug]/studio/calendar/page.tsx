@@ -14,11 +14,11 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
 import {
   CapsuleTabs,
   ConfirmDialog,
   EmptyState,
+  CaptionField,
   Field,
   ListFilterBar,
   ListSearchInput,
@@ -480,12 +480,7 @@ function EditForm({ job: j, onDone }: { job: PublishJob; onDone: () => void }) {
   const tooLong = caption.length > MAX_CAPTION;
   return (
     <div className="space-y-4">
-      <Field label="Caption" htmlFor="edit-caption">
-        <Textarea id="edit-caption" rows={8} value={caption} onChange={(e) => setCaption(e.target.value)} aria-describedby="edit-caption-help" />
-      </Field>
-      <p id="edit-caption-help" className={cn("text-xs", tooLong ? "text-destructive" : "text-muted-foreground")}>
-        {caption.length.toLocaleString()} of {MAX_CAPTION.toLocaleString()} characters. Goes to {PLATFORM_LABEL[j.platform]} as written.
-      </p>
+      <CaptionField id="edit-caption" label="Caption" hint={`Goes to ${PLATFORM_LABEL[j.platform]} as written.`} maxLength={MAX_CAPTION} minHeight="220px" value={caption} onChange={setCaption} />
       {update.isError && (
         <p role="alert" className="text-sm text-destructive">
           {apiErrorMessage(update.error, "Could not update the post.")}

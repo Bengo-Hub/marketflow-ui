@@ -302,10 +302,16 @@ describe("BoostDialog interests and account login", () => {
 
 describe("BoostDialog on an account Facebook locked", () => {
   it("says what the owner has to do and still lets them launch", () => {
-    accountMore = { ad_account_id: "act_315", locked_at: "2026-12-28T15:39:00Z" };
+    accountMore = {
+      ad_account_id: "act_315", locked_at: "2026-12-28T15:39:00Z",
+      hold: { code: "FACEBOOK_NEEDS_YOU", title: "Facebook wants to know it is you", text: "It refuses new ads.", steps: ["Press Start authentication."], links: [{ label: "Open Meta billing", url: "https://business.example/billing" }] },
+    };
     open();
-    expect(screen.getByText(/Facebook locked new ads on Shop Ads/)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Open Ads Manager" })).toHaveAttribute("href", "https://adsmanager.facebook.com/adsmanager/manage/campaigns?act=315");
+    expect(screen.getByText("Facebook wants to know it is you (Shop Ads)")).toBeInTheDocument();
+    expect(screen.getByText("Press Start authentication.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Open Meta billing/ })).toHaveAttribute("href", "https://business.example/billing");
+    // The ad that stopped is tried again, not made a second time.
+    expect(screen.getByRole("link", { name: "Campaigns" })).toHaveAttribute("href", "/shop/campaigns");
     expect(launch).toHaveBeenCalledTimes(1);
   });
 });

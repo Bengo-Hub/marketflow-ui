@@ -9,12 +9,11 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
-import { Field } from "@/components/ui-kit";
+import { CaptionField, Field } from "@/components/ui-kit";
 import { AdGoal } from "@/components/studio/ad-goal";
 import { useBoost } from "@/hooks/use-ads";
 import { RemedySteps } from "./remedy";
-import { adsApi, leadTermsNeeded, NO_WHATSAPP, otpRequired, remedyIn, type Boost, type GoalInput, type Objective, type Remedy } from "@/lib/api/ads";
+import { AD_TEXT_LIMIT, adsApi, leadTermsNeeded, NO_WHATSAPP, otpRequired, remedyIn, type Boost, type GoalInput, type Objective, type Remedy } from "@/lib/api/ads";
 import { apiErrorMessage } from "@/lib/api/errors";
 import { goalLabel } from "@/lib/ads/goals";
 
@@ -115,9 +114,14 @@ export function ChangeGoalDialog({ boost, onClose }: { boost: Boost; onClose: ()
             whatsappMissing={noWhatsApp}
             disabled={change.isPending}
           />
-          <Field label="Ad text" htmlFor="goal-text" hint="Check that its last line asks for the same thing as the new goal.">
-            <Textarea id="goal-text" rows={4} maxLength={2000} value={message} onChange={(e) => setMessage(e.target.value)} />
-          </Field>
+          <CaptionField
+            id="goal-text"
+            label="Ad text"
+            hint="Check that its last line asks for the same thing as the new goal."
+            maxLength={AD_TEXT_LIMIT}
+            value={message}
+            onChange={setMessage}
+          />
           {goal === "leads" && (
             <Field label="Your privacy policy link" htmlFor="goal-privacy" hint="Meta shows it on the form. Left empty, the one from your public profile is used.">
               <Input id="goal-privacy" type="url" placeholder="https://" value={privacy} onChange={(e) => setPrivacy(e.target.value)} />
@@ -145,7 +149,7 @@ export function ChangeGoalDialog({ boost, onClose }: { boost: Boost; onClose: ()
           <Button variant="outline" onClick={onClose} disabled={change.isPending}>
             Cancel
           </Button>
-          <Button onClick={submit} disabled={same || change.isPending || !message.trim()}>
+          <Button onClick={submit} disabled={same || change.isPending || !message.trim() || message.trim().length > AD_TEXT_LIMIT}>
             {change.isPending ? "Asking Meta..." : "Change goal"}
           </Button>
         </DialogFooter>

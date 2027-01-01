@@ -23,6 +23,8 @@ export interface AdAccount {
   reconnect?: boolean;
   /** When Facebook last refused every change until the account's owner confirms who they are. */
   locked_at?: string;
+  /** What the owner does about it. */
+  hold?: Remedy;
   funding?: Funding;
 }
 
@@ -331,6 +333,9 @@ export interface Remedy {
   said?: PlatformAnswer;
 }
 
+/** The longest text of an ad that the API takes. */
+export const AD_TEXT_LIMIT = 2000;
+
 /** The remedy code of a Page without a linked WhatsApp number. */
 export const NO_WHATSAPP = "PAGE_WITHOUT_WHATSAPP";
 
@@ -383,7 +388,9 @@ export const adsApi = {
  * Meta's API docs (see docs/integrations/meta-paid-ads-apis.md); change it here if Meta moves it.
  */
 export function metaBillingURL(adAccountID: string) {
-  return `https://business.facebook.com/billing_hub/payment_settings/?asset_id=${encodeURIComponent(adAccountID.replace(/^act_/, ""))}`;
+  const id = adAccountID.replace(/^act_/, "");
+  // Without an account the page lets the person choose one; an empty asset_id shows an error.
+  return `https://business.facebook.com/billing_hub/payment_settings/${id ? `?asset_id=${encodeURIComponent(id)}` : ""}`;
 }
 
 /**

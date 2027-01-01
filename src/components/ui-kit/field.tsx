@@ -8,6 +8,7 @@ export function Field({
   error,
   required,
   htmlFor,
+  labelId,
   hintId,
   className,
   action,
@@ -18,6 +19,8 @@ export function Field({
   error?: string | null;
   required?: boolean;
   htmlFor?: string;
+  /** Id on the label, for a control that is no form element and points aria-labelledby at it. */
+  labelId?: string;
   /** Id on the hint line, so the control can point aria-describedby at it. */
   hintId?: string;
   className?: string;
@@ -28,7 +31,7 @@ export function Field({
   return (
     <div className={cn("space-y-1.5", className)}>
       <div className="flex items-center justify-between gap-2">
-        <label htmlFor={htmlFor} className="block text-sm font-medium text-foreground">
+        <label id={labelId} htmlFor={htmlFor} className="block text-sm font-medium text-foreground">
           {label}
           {required && <span className="ml-0.5 text-destructive">*</span>}
         </label>
