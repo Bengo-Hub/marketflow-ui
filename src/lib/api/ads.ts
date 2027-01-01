@@ -309,6 +309,8 @@ export interface RemedyLink {
   label: string;
   url?: string;
   page?: string;
+  /** The step, from 1, whose button it is. Missing: it stands below all steps. */
+  step?: number;
 }
 
 /** What the ad platform itself answered, word for word (marketflow-api adsmanager.Said). */

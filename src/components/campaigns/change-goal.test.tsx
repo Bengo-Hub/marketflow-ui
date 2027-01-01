@@ -83,6 +83,9 @@ describe("ChangeGoal", () => {
     show(<ChangeGoal campaignId="c1" status="paused" />);
     fireEvent.click(await screen.findByRole("button", { name: "Change goal" }));
     const go = () => fireEvent.click(screen.getAllByRole("button", { name: "Change goal" }).at(-1)!);
+    // Its text asks for a WhatsApp message, so it starts on Sales, where the text still fits.
+    expect(screen.getByRole("radio", { name: "Sales" })).toBeChecked();
+    fireEvent.click(screen.getByRole("radio", { name: "Leads" }));
     go();
     expect(await screen.findByRole("alert")).toHaveTextContent("Accept the terms first.");
     expect(screen.getByRole("link", { name: "Accept Meta's lead ads terms" })).toHaveAttribute("href", url);

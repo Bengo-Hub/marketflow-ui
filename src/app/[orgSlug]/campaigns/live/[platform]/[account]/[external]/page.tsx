@@ -12,7 +12,7 @@ import { useAdminLocked, useIsRestricted } from "@/hooks/use-access";
 import { useBoostRetry, useBoostRetryable } from "@/hooks/use-campaigns";
 import { apiErrorMessage } from "@/lib/api/errors";
 import { formatMoney } from "@/lib/api/campaigns";
-import { AD_DAYS, LAUNCH_RUNNING, PLATFORM_LABEL, adCampaignsApi } from "@/lib/api/ad-campaigns";
+import { AD_DAYS, CHATS, LAUNCH_RUNNING, PLATFORM_LABEL, adCampaignsApi, fixesHeading } from "@/lib/api/ad-campaigns";
 import { OptimiserPanel } from "@/components/campaigns/optimiser-panel";
 import { CampaignSetupPanel } from "@/components/campaigns/campaign-setup-panel";
 import { GoogleAssetsPanel } from "@/components/campaigns/google-assets-panel";
@@ -78,6 +78,7 @@ export default function LiveCampaignPage() {
   });
   const label = PLATFORM_LABEL[platform] ?? platform;
   const endable = !!r && ENDABLE.has(r.status);
+  const results = r?.results_are || "Results";
 
   return (
     <div className="space-y-6">
@@ -101,8 +102,8 @@ export default function LiveCampaignPage() {
                   {r.daily_budget ? <span className="text-xs text-muted-foreground">{formatMoney(r.daily_budget, r.currency)} a day</span> : null}
                 </div>
                 {r.fixes && r.fixes.length > 0 ? (
-                  <div className="mt-3 space-y-2" aria-label="Why it is not running fully">
-                    <p className="text-sm font-medium">Why it is not running fully, and what to do</p>
+                  <div className="mt-3 space-y-2">
+                    <p className="text-sm font-medium">{fixesHeading(r.status, r.fixes)}</p>
                     <ul className="space-y-2">
                       {r.fixes.map((f) => (
                         <li
@@ -192,7 +193,7 @@ export default function LiveCampaignPage() {
             {[
               ["Impressions", num.format(r.impressions)],
               ["Clicks", num.format(r.clicks)],
-              ["Results", num.format(Math.round(r.conversions))],
+              [results, num.format(Math.round(r.conversions))],
               ["Spend", formatMoney(r.spend, r.currency)],
               ["MarketFlow leads", num.format(r.leads)],
             ].map(([k, v]) => (
@@ -202,6 +203,12 @@ export default function LiveCampaignPage() {
               </div>
             ))}
           </div>
+          {r.results_are === CHATS && r.conversions > 0 && r.leads === 0 && (
+            <p className="text-sm text-muted-foreground">
+              These chats are in the WhatsApp of the number your Page uses. They count as MarketFlow leads once that number is connected under{" "}
+              <Link href={`/${orgSlug}/settings/integrations`} className="font-medium text-primary underline-offset-2 hover:underline">Integrations</Link>.
+            </p>
+          )}
 
           {!restricted && (r.status === "active" || r.status === "paused" || r.status === "not_delivering" || r.status === "in_review") && (
             <BudgetCard platform={platform} accountId={account} campaignId={ext} campaignName={r.name} canEdit={!locked} />
@@ -224,7 +231,7 @@ export default function LiveCampaignPage() {
               <div className="overflow-x-auto">
                 <table className="w-full text-sm">
                   <thead className="text-left text-xs text-muted-foreground">
-                    <tr><th className="py-2">Day</th><th className="text-right">Impressions</th><th className="text-right">Clicks</th><th className="text-right">Results</th><th className="text-right">Spend</th></tr>
+                    <tr><th className="py-2">Day</th><th className="text-right">Impressions</th><th className="text-right">Clicks</th><th className="text-right">{results}</th><th className="text-right">Spend</th></tr>
                   </thead>
                   <tbody className="divide-y divide-border">
                     {q.data.days.map((d) => (

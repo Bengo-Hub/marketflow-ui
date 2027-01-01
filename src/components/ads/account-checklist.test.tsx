@@ -4,6 +4,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { AccountChecklist } from "./account-checklist";
 import { adsSetupApi, groupItems, summary, type SetupChecklist, type SetupItem } from "@/lib/api/ads-setup";
 
+vi.mock("next/navigation", async (orig) => ({ ...(await orig<typeof import("next/navigation")>()), useParams: () => ({ orgSlug: "shop" }) }));
+
 const account = { connected_account_id: "a1", platform: "google", external_id: "1", name: "Shop", status: "active" };
 const call: SetupItem = {
   key: "google.call", title: "Phone number on your ads", status: "warning", detail: "No number.",
@@ -97,6 +99,22 @@ describe("AccountChecklist", () => {
     expect(inside.getAttribute("href")).toBe("/shop/settings/integrations");
     expect(inside.getAttribute("target")).toBeNull();
     expect(screen.getByRole("link", { name: /Open assets/ }).getAttribute("target")).toBe("_blank");
+  });
+
+  it("puts the button to each page under its own step", async () => {
+    vi.spyOn(adsSetupApi, "checklist").mockResolvedValue({
+      ...list(),
+      items: [{
+        ...ok, status: "action", key: "meta.facebook_hold", steps: ["Open Ads Manager.", "Press Start authentication."],
+        link: { label: "Open Ads Manager", url: "https://ads.example/m" },
+        links: [{ label: "Open Ads Manager", url: "https://ads.example/m", step: 1 }, { label: "Watch it done", url: "https://video.example", step: 2 }, { label: "Connect Meta again", page: "settings/integrations" }],
+      }],
+    });
+    show();
+    const open = await screen.findByRole("link", { name: "Open Ads Manager" }); // once, not a second time as the card's own link
+    expect(open.closest("li")?.textContent).toContain("Open Ads Manager.");
+    expect(screen.getByRole("link", { name: "Watch it done" }).closest("li")?.textContent).toContain("Press Start authentication.");
+    expect(screen.getByRole("link", { name: "Connect Meta again" }).getAttribute("href")).toBe("/shop/settings/integrations");
   });
 
   it("numbers the manual steps, keeps the platform's words apart and folds what is done", async () => {

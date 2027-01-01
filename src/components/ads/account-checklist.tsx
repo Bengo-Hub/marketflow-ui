@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { RemedySteps } from "@/components/campaigns/remedy";
 import { ErrorState, Field, GlassPanel, ToneBadge } from "@/components/ui-kit";
 import { adsSetupApi, groupItems, isMarketFlowsTurn, summary, type SetupAccount, type SetupAuto, type SetupItem, type SetupStatus } from "@/lib/api/ads-setup";
 import { apiErrorMessage } from "@/lib/api/errors";
@@ -170,11 +171,11 @@ function ItemCard({ item: it, canFix, busy, onFix, onTick, onLeave }: ItemCardPr
           {it.points.map((p, i) => <li key={i}>{p}</li>)}
         </ul>
       )}
-      {it.steps && it.steps.length > 0 && (
-        <ol className="list-decimal space-y-1 break-words pl-5 text-sm">
-          {it.steps.map((p, i) => <li key={i}>{p}</li>)}
-        </ol>
-      )}
+      {(it.steps?.length || it.links?.length) ? (
+        <div className="text-sm">
+          <RemedySteps steps={it.steps} links={it.links} onLeave={onLeave} />
+        </div>
+      ) : null}
       {it.support && (
         <details className="text-xs text-muted-foreground">
           <summary className="cursor-pointer">For support</summary>
@@ -189,7 +190,7 @@ function ItemCard({ item: it, canFix, busy, onFix, onTick, onLeave }: ItemCardPr
         )}
         {it.fix && !canFix && !turn && <p className="text-xs text-muted-foreground">The account owner or an admin can fix this.</p>}
         {it.auto?.link && it.auto.link.url !== it.link?.url && <ItemLink link={it.auto.link} onLeave={onLeave} />}
-        {it.link && <ItemLink link={it.link} onLeave={onLeave} />}
+        {it.link && !it.links?.length && <ItemLink link={it.link} onLeave={onLeave} />}
         {it.confirm && canFix && (it.status === "info" || it.confirmed_at) && (
           <Button size="sm" variant="outline" disabled={busy} onClick={() => onTick(!it.confirmed_at)}>
             {it.confirmed_at ? "Not done after all" : "I have done this"}

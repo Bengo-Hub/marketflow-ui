@@ -16,7 +16,7 @@ import { AdText } from "./ad-text";
 import { RemedySteps } from "./remedy";
 import { AD_TEXT_LIMIT, adsApi, leadTermsNeeded, NO_WHATSAPP, otpRequired, remedyIn, type Boost, type GoalInput, type Objective, type Remedy } from "@/lib/api/ads";
 import { apiErrorMessage } from "@/lib/api/errors";
-import { goalLabel } from "@/lib/ads/goals";
+import { asksForOther, goalLabel } from "@/lib/ads/goals";
 
 /** Statuses whose ad can still get another goal; an ended ad is boosted again from the Studio. */
 const CHANGEABLE = new Set(["active", "paused", "failed", "launching", "in_review", "not_delivering"]);
@@ -47,7 +47,9 @@ export function ChangeGoalDialog({ boost, onClose }: { boost: Boost; onClose: ()
   const live = boost.launch?.stage === "live";
   // An ad Meta refused for the Page's missing WhatsApp number starts on the goal that needs nothing more.
   const noWhatsApp = boost.remedy?.code === NO_WHATSAPP;
-  const [goal, setGoal] = useState<Objective>(noWhatsApp ? "traffic" : boost.goal === "leads" ? "sales" : "leads");
+  // Otherwise on Leads, or on Sales when it was Leads or its text already sends people to WhatsApp.
+  const forSales = boost.goal === "leads" || (boost.goal !== "sales" && !!asksForOther("leads", boost.message ?? ""));
+  const [goal, setGoal] = useState<Objective>(noWhatsApp ? "traffic" : forSales ? "sales" : "leads");
   const [message, setMessage] = useState(boost.message ?? "");
   const [privacy, setPrivacy] = useState(boost.privacy_url ?? "");
   const [link, setLink] = useState(boost.link ?? "");

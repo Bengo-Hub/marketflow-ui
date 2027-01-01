@@ -68,6 +68,8 @@ export interface AssetGroup {
   /** PENDING while Google rates the group again after a change. */
   ad_strength?: string;
   status?: "ENABLED" | "PAUSED" | string;
+  /** Google's review of the whole group, when it holds it back: APPROVED_LIMITED or DISAPPROVED. */
+  approval?: string;
   missing?: AssetNeed[];
   counts?: Partial<Record<string, AssetCount>>;
   assets?: GoogleAsset[];

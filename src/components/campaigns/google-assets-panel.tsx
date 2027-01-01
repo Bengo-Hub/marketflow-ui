@@ -80,14 +80,23 @@ function Missing({ needs }: { needs: AssetNeed[] }) {
 }
 
 /** What Google's review limits or refuses in the group: Google's reason, and how to solve it. */
-function HeldBack({ assets, groupsLink, policyLink }: { assets: GoogleAsset[]; groupsLink?: string; policyLink?: string }) {
+function HeldBack({ assets, approval, groupsLink, policyLink }: { assets: GoogleAsset[]; approval?: string; groupsLink?: string; policyLink?: string }) {
   const held = heldBack(assets);
-  if (held.length === 0) return null;
+  if (held.length === 0 && !approval) return null;
   const count = held.reduce((n, h) => n + h.items.length, 0);
   return (
     <div className="space-y-2 rounded-lg border border-warning/40 bg-warning/5 px-3 py-2 text-sm">
-      <p className="font-medium">Google&apos;s review holds back {count === 1 ? "1 item" : `${count} items`}</p>
-      <p className="text-muted-foreground">A limited item still shows, but not to everyone. A refused item does not show.</p>
+      {held.length > 0 ? (
+        <>
+          <p className="font-medium">Google&apos;s review holds back {count === 1 ? "1 item" : `${count} items`}</p>
+          <p className="text-muted-foreground">A limited item still shows, but not to everyone. A refused item does not show.</p>
+        </>
+      ) : (
+        <>
+          <p className="font-medium">Google&apos;s review {approval === "DISAPPROVED" ? "refuses" : "limits"} this asset group as a whole</p>
+          <p className="text-muted-foreground">It does not tell MarketFlow which item it is about. Google Ads shows that.</p>
+        </>
+      )}
       {held.map((h) => (
         <div key={`${h.refused}-${h.reason}`} className="space-y-1.5">
           <p className="flex flex-wrap items-center gap-1.5">
@@ -165,7 +174,7 @@ function Group({ g, groupsLink, policyLink }: { g: AssetGroup; groupsLink?: stri
         </div>
       </div>
 
-      {g.status !== "PAUSED" && <HeldBack assets={assets} groupsLink={groupsLink} policyLink={policyLink} />}
+      {g.status !== "PAUSED" && <HeldBack assets={assets} approval={g.approval} groupsLink={groupsLink} policyLink={policyLink} />}
       {g.missing && g.status !== "PAUSED" && <Missing needs={g.missing} />}
 
       {rows.length > 0 && (

@@ -1,4 +1,5 @@
 import { apiClient } from "./client";
+import type { RemedyLink } from "./ads";
 
 /**
  * Ads account setup assistant (item 65): a checklist per connected ad account. MarketFlow makes the
@@ -56,6 +57,8 @@ export interface SetupItem {
   /** The platform's own words, for support. */
   support?: string;
   link?: { label: string; url: string };
+  /** The pages of the steps, each a button under its step; link is then the first of them. */
+  links?: RemedyLink[];
   fix?: SetupFix;
   auto?: SetupAuto;
   /** No platform lets MarketFlow read this point, so I tick it as done myself. */

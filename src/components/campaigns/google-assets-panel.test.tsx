@@ -81,6 +81,17 @@ describe("GoogleAssetsPanel", () => {
     expect(screen.getByRole("link", { name: /Open the policy manager/ }).getAttribute("href")).toContain("policymanager");
   });
 
+  it("says when Google limits the group but names no item", async () => {
+    get.mockReset().mockResolvedValue({
+      ...answer, policy_link: "https://ads.google.com/aw/policymanager",
+      groups: [{ id: "2", name: "Asset Group 1", status: "ENABLED", approval: "APPROVED_LIMITED", assets: [{ id: "1", field_type: "HEADLINE", source: "ours", type: "TEXT", text: "Fine text" }] }],
+    });
+    mount();
+    expect(await screen.findByText("Google's review limits this asset group as a whole")).toBeTruthy();
+    expect(screen.queryByText(/holds back/)).toBeNull();
+    expect(screen.getByRole("link", { name: /Open the policy manager/ })).toBeTruthy();
+  });
+
   it("reads again when asked", async () => {
     get.mockReset().mockResolvedValue({ ...answer, google_made: [{ id: "7", field_type: "", source: "google", type: "YOUTUBE_VIDEO" }] });
     mount();

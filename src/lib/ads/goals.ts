@@ -7,9 +7,9 @@ import type { Objective } from "@/lib/api/ads";
  */
 export const AD_GOALS: { value: Objective; label: string; what: string }[] = [
   { value: "leads", label: "Leads", what: "People fill a short form with their name, phone and email." },
-  { value: "sales", label: "Sales", what: "People message your WhatsApp to order." },
+  { value: "sales", label: "Sales", what: "People write to your WhatsApp to order. Choose this to sell." },
   { value: "traffic", label: "Website visits", what: "People open your page or shop." },
-  { value: "whatsapp", label: "WhatsApp chats", what: "People start a chat. Meta looks for people who write, not for buyers." },
+  { value: "whatsapp", label: "WhatsApp chats", what: "People start a chat, to order or only to ask. Meta looks for people who write, not for buyers, and lists the ad as Engagement." },
 ];
 
 /** What the ad's button does, so the last line of the text asks for the same thing. */

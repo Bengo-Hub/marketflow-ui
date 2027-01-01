@@ -67,13 +67,17 @@ describe("a campaign whose launch is not finished", () => {
         {
           code: "FACEBOOK_NEEDS_YOU", severity: "blocking", title: "This ad never started. Facebook wants to know it is you", fix: "It refuses new ads until then.",
           steps: ["Open Ads Manager on a computer.", "Press Start authentication."],
-          links: [{ label: "Open Ads Manager", url: "https://ads.example/edit" }, { label: "Open Integrations", page: "settings/integrations" }],
+          links: [{ label: "Open Ads Manager", url: "https://ads.example/edit", step: 1 }, { label: "Open Integrations", page: "settings/integrations" }],
         },
       ],
     };
     mount();
     expect((await screen.findAllByRole("listitem")).map((li) => li.textContent)).toContain("Press Start authentication.");
+    expect(screen.getByText("Why it is not running, and what to do")).toBeTruthy();
     const out = screen.getByRole("link", { name: "Open Ads Manager" });
+    // The button stands under the step it is for, one of no step below them all.
+    expect(out.closest("li")?.textContent).toContain("Open Ads Manager on a computer.");
+    expect(screen.getByRole("link", { name: "Open Integrations" }).closest("ol")).toBeNull();
     expect(out).toHaveAttribute("href", "https://ads.example/edit");
     expect(out).toHaveAttribute("target", "_blank");
     expect(screen.getByRole("link", { name: "Open Integrations" }).getAttribute("href")).toMatch(/^\/[^/]+\/settings\/integrations$/);
@@ -87,6 +91,24 @@ describe("a campaign whose launch is not finished", () => {
     expect(screen.queryByRole("button", { name: "Resume" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
     expect(getBoost).toHaveBeenCalledTimes(1);
+  });
+
+  // Owner, 2027-01-01: a running ad read "Why it is not running fully", and its chats only "Results".
+  it("says that a running ad runs, and what its results are", async () => {
+    row = {
+      ...base, status: "active", objective: "WhatsApp chats", results_are: "WhatsApp chats", conversions: 9,
+      fixes: [{ code: "LAUNCH_STARTED", severity: "info", title: "Just switched on", fix: "There is nothing to press." }],
+    };
+    mount();
+    expect(await screen.findByText("It is running")).toBeTruthy();
+    expect(screen.queryByText("Results")).toBeNull();
+    expect(screen.getAllByText("WhatsApp chats")).toHaveLength(2); // the goal and the figure
+    expect(screen.getByText(/in the WhatsApp of the number your Page uses/)).toBeTruthy();
+    cleanup();
+    row = { ...row, leads: 2, fixes: [{ code: "ACCOUNT_LIMIT_ENDS_IT", severity: "limiting", title: "Meta will stop this ad early", fix: "KES 431 left." }] };
+    mount();
+    expect(await screen.findByText("It is running, but this holds it back")).toBeTruthy();
+    expect(screen.queryByText(/in the WhatsApp of the number your Page uses/)).toBeNull();
   });
 
   it("keeps Resume for one that ran and was paused", async () => {

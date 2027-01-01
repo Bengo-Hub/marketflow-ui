@@ -7,40 +7,52 @@ import { buttonVariants } from "@/components/ui/button";
 import type { PlatformAnswer, RemedyLink } from "@/lib/api/ads";
 
 /**
- * The platform's own words, the numbered steps of a remedy and a button to each page they are done on,
- * the first one filled.
+ * The platform's own words and the numbered steps of a remedy, each with the button to its page right
+ * under it. A link that belongs to no step stands below them. The page to start with is the filled one.
  */
-export function RemedySteps({ steps, links, said }: { steps?: string[]; links?: RemedyLink[]; said?: PlatformAnswer }) {
-  const { orgSlug } = useParams<{ orgSlug: string }>();
+export function RemedySteps({ steps, links, said, onLeave }: { steps?: string[]; links?: RemedyLink[]; said?: PlatformAnswer; onLeave?: () => void }) {
   const shown = (links ?? []).filter((l) => l.url || l.page);
   if (!steps?.length && !shown.length && !said) return null;
+  const ofStep = (n: number) => shown.filter((l) => l.step === n);
+  const rest = shown.filter((l) => !l.step || l.step > (steps?.length ?? 0));
+  const buttons = (of: RemedyLink[]) =>
+    of.length > 0 && (
+      <div className="mt-2 flex flex-wrap gap-2">
+        {of.map((l) => (
+          <RemedyButton key={l.label} link={l} first={l === shown[0]} onLeave={onLeave} />
+        ))}
+      </div>
+    );
   return (
     <div className="mt-2 space-y-3 text-foreground">
       {said && <PlatformWords said={said} />}
       {!!steps?.length && (
-        <ol className="list-decimal space-y-1 pl-5">
-          {steps.map((s) => (
-            <li key={s}>{s}</li>
+        <ol className="list-decimal space-y-2 break-words pl-5">
+          {steps.map((s, i) => (
+            <li key={s}>
+              <p>{s}</p>
+              {buttons(ofStep(i + 1))}
+            </li>
           ))}
         </ol>
       )}
-      {shown.length > 0 && (
-        <div className="flex flex-wrap gap-2">
-          {shown.map((l, i) => {
-            const look = buttonVariants({ variant: i === 0 ? "default" : "outline" });
-            return l.url ? (
-              <a key={l.label} href={l.url} target="_blank" rel="noopener noreferrer" className={look}>
-                {l.label} <ExternalLink aria-hidden />
-              </a>
-            ) : (
-              <Link key={l.label} href={`/${orgSlug}/${l.page}`} className={look}>
-                {l.label} <ArrowRight aria-hidden />
-              </Link>
-            );
-          })}
-        </div>
-      )}
+      {buttons(rest)}
     </div>
+  );
+}
+
+/** A platform's page opens in a new tab, a page of MarketFlow in this one. */
+function RemedyButton({ link: l, first, onLeave }: { link: RemedyLink; first: boolean; onLeave?: () => void }) {
+  const { orgSlug } = useParams<{ orgSlug: string }>();
+  const look = buttonVariants({ variant: first ? "default" : "outline" });
+  return l.url ? (
+    <a href={l.url} target="_blank" rel="noopener noreferrer" className={look} onClick={onLeave}>
+      {l.label} <ExternalLink aria-hidden />
+    </a>
+  ) : (
+    <Link href={`/${orgSlug}/${l.page}`} className={look}>
+      {l.label} <ArrowRight aria-hidden />
+    </Link>
   );
 }
 

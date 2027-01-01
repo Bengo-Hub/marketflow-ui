@@ -40,6 +40,8 @@ export interface AdCampaignRow {
   impressions: number;
   clicks: number;
   conversions: number;
+  /** What the conversions are ("WhatsApp chats"), for an ad MarketFlow launched. */
+  results_are?: string;
   spend: number;
   leads: number;
   start_date?: string;
@@ -83,6 +85,20 @@ export interface AdCampaignDetail {
 
 /** The status code of a boost MarketFlow is still setting up: its row changes by itself. */
 export const LAUNCH_RUNNING = "LAUNCH_RUNNING";
+/** results_are of an ad that opens WhatsApp (marketflow-api adsmanager.ResultName). */
+export const CHATS = "WhatsApp chats";
+
+/**
+ * What the reasons below a campaign's name are: an ad that runs says so first, and only one that
+ * stands still asks why (owner, 2027-01-01: a running ad read "Why it is not running fully").
+ */
+export function fixesHeading(status: string, fixes: CampaignFix[]): string {
+  const has = (severity: string) => fixes.some((f) => f.severity === severity);
+  if (has("blocking")) return "Why it is not running, and what to do";
+  if (status === "in_review") return "What happens now";
+  if (status === "active") return has("limiting") ? "It is running, but this holds it back" : "It is running";
+  return "Why it is not running, and what to do";
+}
 /** A campaign the owner deleted and the platform has not removed yet; MarketFlow keeps asking. */
 export const AD_DELETING = "deleting";
 export const AD_STATUSES = ["active", "in_review", "not_delivering", "paused", "draft", "completed", "failed", AD_DELETING, "removed"] as const;
