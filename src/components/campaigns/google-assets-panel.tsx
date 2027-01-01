@@ -11,6 +11,7 @@ import {
   countRows,
   FIELD_LABEL,
   googleAssetsApi,
+  heldBack,
   humanField,
   madeText,
   needText,
@@ -23,6 +24,7 @@ import {
   type CampaignExtra,
   type GoogleAsset,
 } from "@/lib/api/google-assets";
+import { RemedySteps } from "./remedy";
 
 const fieldName = (f: string) => FIELD_LABEL[f as AssetFieldType] ?? humanField(f);
 
@@ -77,6 +79,40 @@ function Missing({ needs }: { needs: AssetNeed[] }) {
   );
 }
 
+/** What Google's review limits or refuses in the group: Google's reason, and how to solve it. */
+function HeldBack({ assets, groupsLink, policyLink }: { assets: GoogleAsset[]; groupsLink?: string; policyLink?: string }) {
+  const held = heldBack(assets);
+  if (held.length === 0) return null;
+  const count = held.reduce((n, h) => n + h.items.length, 0);
+  return (
+    <div className="space-y-2 rounded-lg border border-warning/40 bg-warning/5 px-3 py-2 text-sm">
+      <p className="font-medium">Google&apos;s review holds back {count === 1 ? "1 item" : `${count} items`}</p>
+      <p className="text-muted-foreground">A limited item still shows, but not to everyone. A refused item does not show.</p>
+      {held.map((h) => (
+        <div key={`${h.refused}-${h.reason}`} className="space-y-1.5">
+          <p className="flex flex-wrap items-center gap-1.5">
+            <ToneBadge tone={h.refused ? "danger" : "warning"}>{h.refused ? "Refused" : "Limited"}</ToneBadge>
+            <span>{h.reason ? <>Google says: <strong className="font-medium">{h.reason}</strong></> : "Google names no reason here. Google Ads shows it."}</span>
+          </p>
+          <ul className="grid gap-1.5 sm:grid-cols-2">
+            {h.items.map((a) => (
+              <AssetItem key={`${a.field_type}-${a.id}`} a={a} />
+            ))}
+          </ul>
+        </div>
+      ))}
+      <RemedySteps
+        steps={[
+          "Open the asset groups and point at the word in the Status column. Google explains the policy there.",
+          "To follow it, change these items in one go and save. Google checks the group again, usually within two working days, and shows it again after that.",
+          "Is Google wrong? Open the policy manager and press Appeal beside the item. 3 tries, a day apart.",
+        ]}
+        links={[{ label: "Open the asset groups", url: groupsLink }, { label: "Open the policy manager", url: policyLink }]}
+      />
+    </div>
+  );
+}
+
 const EXTRA_TITLE: Record<CampaignExtra["kind"], string> = { sitelink: "Sitelinks", callout: "Callouts", lead_form: "Lead form" };
 
 /** Sitelinks, callouts and the lead form: Google keeps them on the campaign, not in a group. */
@@ -112,7 +148,7 @@ function Extras({ extras, wantSitelinks }: { extras: CampaignExtra[]; wantSiteli
   );
 }
 
-function Group({ g }: { g: AssetGroup }) {
+function Group({ g, groupsLink, policyLink }: { g: AssetGroup; groupsLink?: string; policyLink?: string }) {
   const rows = countRows(g.counts);
   const assets = g.assets ?? [];
   const byField = new Map<string, GoogleAsset[]>();
@@ -129,6 +165,7 @@ function Group({ g }: { g: AssetGroup }) {
         </div>
       </div>
 
+      {g.status !== "PAUSED" && <HeldBack assets={assets} groupsLink={groupsLink} policyLink={policyLink} />}
       {g.missing && g.status !== "PAUSED" && <Missing needs={g.missing} />}
 
       {rows.length > 0 && (
@@ -234,7 +271,7 @@ export function GoogleAssetsPanel({ accountId, campaignId }: { accountId: string
         <div className="space-y-3">
           {d.groups.length === 0 && <p className="text-sm text-muted-foreground">This campaign has no asset groups.</p>}
           {d.groups.map((g) => (
-            <Group key={g.id} g={g} />
+            <Group key={g.id} g={g} groupsLink={d.groups_link} policyLink={d.policy_link} />
           ))}
           {d.extras && <Extras extras={d.extras} wantSitelinks={d.want_sitelinks} />}
           {d.google_made && (

@@ -288,6 +288,9 @@ export interface Boost {
   /** What the ad is for now, with what it needs for that goal. Missing on an older server. */
   goal?: Objective;
   message?: string;
+  headline?: string;
+  /** Nothing of the ad has run, so it can still get other words. Missing on an older server. */
+  text_changeable?: boolean;
   link?: string;
   privacy_url?: string;
   /** Says what the owner must still do after a change of goal. */
@@ -355,6 +358,12 @@ export interface GoalInput {
   otp_code?: string;
 }
 
+/** New words for an ad that has not started; without a headline it keeps its own. */
+export interface TextInput {
+  message: string;
+  headline?: string;
+}
+
 export const adsApi = {
   boostPreset: (versionId: string) => apiClient.get<BoostPreset>(`${base}/boost-preset`, { params: { version_id: versionId } }).then((r) => r.data),
   boostAudience: (versionId: string, accountID: string) =>
@@ -381,6 +390,7 @@ export const adsApi = {
   retry: (id: string) => apiClient.post<Boost>(`${base}/boosts/${id}/retry`).then((r) => r.data),
   /** Changes what the ad is for. */
   changeGoal: (id: string, b: GoalInput) => apiClient.post<Boost>(`${base}/boosts/${id}/goal`, b).then((r) => r.data),
+  changeText: (id: string, b: TextInput) => apiClient.post<Boost>(`${base}/boosts/${id}/text`, b).then((r) => r.data),
 };
 
 /**

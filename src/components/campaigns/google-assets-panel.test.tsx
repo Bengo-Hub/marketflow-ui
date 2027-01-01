@@ -9,6 +9,8 @@ vi.mock("@/lib/api/google-assets", async (orig) => ({
   googleAssetsApi: { get: (...a: unknown[]) => get(...a) },
 }));
 
+vi.mock("next/navigation", () => ({ useParams: () => ({ orgSlug: "acme" }) }));
+
 import { GoogleAssetsPanel } from "./google-assets-panel";
 
 function mount() {
@@ -54,6 +56,29 @@ describe("GoogleAssetsPanel", () => {
     expect(screen.getByText("Sitelinks: 1 of the 6 Google advises")).toBeTruthy();
     expect(screen.getByText("Shop lead form")).toBeTruthy();
     expect(screen.getByText(/Google has made nothing by itself/)).toBeTruthy();
+  });
+
+  // In a paused campaign every item says "Not showing": only the review names the one Google limits.
+  it("names what Google's review holds back, with its reason and where to solve it", async () => {
+    get.mockReset().mockResolvedValue({
+      ...answer, groups_link: "https://ads.google.com/aw/assetgroups?campaignId=1", policy_link: "https://ads.google.com/aw/policymanager",
+      groups: [{
+        id: "2", name: "Asset Group 1", status: "ENABLED", assets: [
+          { id: "1", field_type: "HEADLINE", source: "ours", type: "TEXT", text: "Fine text", primary_status: "NOT_ELIGIBLE" },
+          { id: "2", field_type: "HEADLINE", source: "ours", type: "TEXT", text: "Limited text", primary_status: "NOT_ELIGIBLE", approval: "APPROVED_LIMITED", policy_topics: ["HEALTH_IN_PERSONALIZED_ADS"] },
+          { id: "3", field_type: "DESCRIPTION", source: "ours", type: "TEXT", text: "Refused text", approval: "DISAPPROVED" },
+        ],
+      }],
+    });
+    mount();
+    expect(await screen.findByText("Google's review holds back 2 items")).toBeTruthy();
+    expect(screen.getByText("Health in personalized ads")).toBeTruthy();
+    expect(screen.getByText("Google names no reason here. Google Ads shows it.")).toBeTruthy();
+    // Each held item stands in the block and in the full list; a fine one only in the list.
+    expect(screen.getAllByText("Limited text")).toHaveLength(2);
+    expect(screen.getAllByText("Fine text")).toHaveLength(1);
+    expect(screen.getByRole("link", { name: /Open the asset groups/ }).getAttribute("href")).toContain("assetgroups?campaignId=1");
+    expect(screen.getByRole("link", { name: /Open the policy manager/ }).getAttribute("href")).toContain("policymanager");
   });
 
   it("reads again when asked", async () => {

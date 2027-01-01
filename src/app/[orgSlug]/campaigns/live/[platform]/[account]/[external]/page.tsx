@@ -19,6 +19,7 @@ import { GoogleAssetsPanel } from "@/components/campaigns/google-assets-panel";
 import { SearchThemesPanel } from "@/components/campaigns/search-themes-panel";
 import { BudgetCard } from "@/components/campaigns/budget-card";
 import { ChangeGoal } from "@/components/campaigns/change-goal";
+import { ChangeText } from "@/components/campaigns/change-text";
 import { RemedySteps } from "@/components/campaigns/remedy";
 
 const num = new Intl.NumberFormat();
@@ -158,7 +159,12 @@ export default function LiveCampaignPage() {
                     <RotateCcw /> {retry.isPending ? "Trying again..." : "Try again"}
                   </Button>
                 )}
-                {!locked && !restricted && platform === "meta" && r.campaign_id && <ChangeGoal campaignId={r.campaign_id} status={r.status} />}
+                {!locked && !restricted && platform === "meta" && r.campaign_id && (
+                  <>
+                    <ChangeText campaignId={r.campaign_id} status={r.status} />
+                    <ChangeGoal campaignId={r.campaign_id} status={r.status} />
+                  </>
+                )}
                 {!locked && !restricted && r.can_toggle && endable && (
                   <Button variant="outline" className="text-destructive" onClick={() => setEnding(true)}>
                     <CircleStop /> End campaign

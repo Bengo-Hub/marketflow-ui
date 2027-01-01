@@ -17,6 +17,7 @@ import { creditCards } from "@/lib/api/billing";
 import { canSendSMS, formatMoney, runsOnAdPlatform, type CampaignMetrics } from "@/lib/api/campaigns";
 import { useAdminLocked, useIsRestricted } from "@/hooks/use-access";
 import { ChangeGoal } from "@/components/campaigns/change-goal";
+import { ChangeText } from "@/components/campaigns/change-text";
 import { metaReviewLabel } from "@/lib/campaigns/review";
 import { isUuid } from "@/lib/utils";
 
@@ -120,7 +121,12 @@ export default function CampaignDetailPage() {
               <RotateCcw /> {retry.isPending ? "Trying again..." : "Try again"}
             </Button>
           )}
-          {!restricted && !locked && c?.platform === "meta" && runsOnAdPlatform(c) && <ChangeGoal campaignId={id} status={c.status} />}
+          {!restricted && !locked && c?.platform === "meta" && runsOnAdPlatform(c) && (
+            <>
+              <ChangeText campaignId={id} status={c.status} />
+              <ChangeGoal campaignId={id} status={c.status} />
+            </>
+          )}
           {!restricted && canSendSMS(c, smsAvailable) && <SendSMSDialog campaignId={id} campaignName={c?.name} />}
           {canSendRecap && (
             <Button variant="outline" onClick={() => setRecapOpen(true)}>

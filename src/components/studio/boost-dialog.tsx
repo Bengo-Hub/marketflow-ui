@@ -8,7 +8,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
-import { CapsuleTabs, CaptionField, Field, ToneBadge } from "@/components/ui-kit";
+import { CapsuleTabs, Field, ToneBadge } from "@/components/ui-kit";
 import { toast } from "sonner";
 import { useAdAccounts, useAdQuote, useBoost, useBoostAction, useBoostAudience, useBoostOtp, useBoostPreset, useBoostReview, useLaunchBoost } from "@/hooks/use-ads";
 import { useAdminLocked, useIsRestricted } from "@/hooks/use-access";
@@ -19,7 +19,9 @@ import { formatMoneyText } from "@/lib/money";
 import { useDebouncedValue } from "@bengo-hub/shared-ui-lib/search";
 import { usePublishAccounts } from "@/hooks/use-publishing";
 import { useBoostRetry } from "@/hooks/use-campaigns";
+import { AdText } from "@/components/campaigns/ad-text";
 import { ChangeGoal } from "@/components/campaigns/change-goal";
+import { ChangeText } from "@/components/campaigns/change-text";
 import { RemedySteps } from "@/components/campaigns/remedy";
 import {
   AD_TEXT_LIMIT,
@@ -574,7 +576,7 @@ export function BoostDialog({
             <Field label="Headline" htmlFor="boost-headline" hint="The bold line under the video: what it is and where, in under 40 characters. It is written for you; change it as you like.">
               <Input id="boost-headline" maxLength={60} value={headline} placeholder="Coding class for kids 6 to 10 in Kisumu" onChange={(e) => setHeadline(e.target.value)} />
             </Field>
-            <CaptionField id="boost-text" label="Ad text" maxLength={AD_TEXT_LIMIT} value={message} onChange={setMessage} />
+            <AdText id="boost-text" goal={objective} value={message} onChange={setMessage} />
 
             {accounts.isSuccess && !hasKES && !restricted && !locked && (
               <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border p-3 text-sm">
@@ -697,6 +699,7 @@ export function BoostProgress({ boost, onPaid, paying }: { boost?: Awaited<Retur
                 {retry.isPending ? "Trying again..." : "Try again"}
               </Button>
             )}
+            <ChangeText campaignId={boost.id} status="failed" />
             <ChangeGoal campaignId={boost.id} status="failed" />
           </div>
         </>

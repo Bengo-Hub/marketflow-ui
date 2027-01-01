@@ -34,6 +34,10 @@ export interface GoogleAsset {
   /** Google's serving status in the group (ELIGIBLE, LIMITED, NOT_ELIGIBLE, ...). */
   primary_status?: string;
   status?: string;
+  /** Set when Google's review limits or refuses it: APPROVED_LIMITED, AREA_OF_INTEREST_ONLY, DISAPPROVED. */
+  approval?: string;
+  /** The policies Google names for that, in its own words ("HEALTH_IN_PERSONALIZED_ADS"). */
+  policy_topics?: string[];
 }
 
 export interface SearchTheme {
@@ -83,6 +87,9 @@ export interface GoogleAssets {
   /** What Google made on the account, in use or not; absent when unread. */
   google_made?: GoogleAsset[];
   video_note?: string;
+  /** The campaign's asset groups in Google Ads, and Google's policy manager, for this account. */
+  groups_link?: string;
+  policy_link?: string;
   share_mode?: "approve" | "auto";
   locked?: LockedFeature[];
 }
@@ -200,6 +207,21 @@ export const PRIMARY_STATUS: Record<string, { label: string; tone: "success" | "
   PAUSED: { label: "Paused", tone: "neutral" },
   REMOVED: { label: "Removed", tone: "neutral" },
 };
+
+/** The items Google's review holds back, together under the reason it gives. Refused ones first. */
+export function heldBack(assets: GoogleAsset[] = []): { refused: boolean; reason: string; items: GoogleAsset[] }[] {
+  const by = new Map<string, { refused: boolean; reason: string; items: GoogleAsset[] }>();
+  for (const a of assets) {
+    if (!a.approval) continue;
+    const refused = a.approval === "DISAPPROVED";
+    const reason = (a.policy_topics ?? []).map(humanField).join(", ");
+    const key = `${refused}|${reason}`;
+    const held = by.get(key) ?? { refused, reason, items: [] };
+    held.items.push(a);
+    by.set(key, held);
+  }
+  return [...by.values()].sort((a, b) => Number(b.refused) - Number(a.refused));
+}
 
 /** A theme's review status in plain words. */
 export const THEME_STATUS: Record<string, string> = {
