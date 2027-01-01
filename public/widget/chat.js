@@ -118,14 +118,35 @@
   var emailHref = emailAddress ? 'mailto:' + emailAddress : '';
 
   // Dynamic subtitle — explicit override > niche default. subtitleText is HTML: the page's
-  // subtitle (the tenant's name) and the title are escaped before they go into it.
-  var subtitleText = escHTML(subtitle) || (
+  // subtitle (the tenant's name) and the title are escaped before they go into it. A subtitle that
+  // only repeats the title says "Online" instead.
+  var subtitleText = subtitle && subtitle === widgetTitle ? 'Online' : escHTML(subtitle) || (
     businessType === 'flp'            ? 'Forever Living &middot; Online'   :
     businessType === 'codevertex'     ? 'Codevertex Africa &middot; Online' :
     businessType === 'cafe'           ? escHTML(widgetTitle) + ' &middot; Online' :
     businessType === 'marketflow-crm' ? 'MarketFlow CRM &middot; Online'   :
                                         escHTML(widgetTitle) + ' &middot; Online'
   );
+
+  // Who speaks for a business (owner, 1 January 2027): a person from it, "Herine from Health &
+  // Glow", or Vera from the business; never the business itself ("I'm Herine Health & Glow").
+  // marketflow-api works it out. Our own pages pass it, widget-config brings it to every other
+  // site, and until it is here it is Vera from the business. Codevertex's own assistant and the
+  // one a signed-in team sees stay Vera.
+  var forBusiness  = mode === 'tenant' && !authUserID && tenantSlug !== 'codevertex';
+  var businessName = subtitle || (widgetTitle === 'Vera' ? '' : widgetTitle);
+  var speakerName  = forBusiness ? 'Vera' : widgetTitle;
+  var speakerLine  = forBusiness && businessName ? 'Vera from ' + businessName : speakerName;
+  function setSpeaker(name, line) {
+    if (!forBusiness || typeof name !== 'string' || typeof line !== 'string') return false;
+    name = name.trim(); line = line.trim();
+    if (!name || name.length > 60 || line.indexOf(name) !== 0 || line.length > 200) return false;
+    speakerName = name;
+    speakerLine = line;
+    return true;
+  }
+  setSpeaker(script && script.dataset.speaker, script && script.dataset.speakerLine);
+  function askLabel() { return 'Ask ' + (speakerName === 'Vera' ? widgetTitle : speakerName) + ' anything…'; }
 
   // Session history
   var SESSION_KEY   = 'vera_session_' + tenantSlug;
@@ -574,7 +595,7 @@
   var fabInitial = escHTML(widgetTitle.charAt(0).toUpperCase());
   var fab = document.createElement('button');
   fab.className = 'fab';
-  fab.setAttribute('aria-label', 'Chat with ' + escHTML(widgetTitle));
+  fab.setAttribute('aria-label', 'Chat with ' + widgetTitle); // setAttribute takes plain text
   // Puts the logo in an avatar circle; a logo that fails to load falls back to the initial.
   function showLogo(el) {
     if (!logoUrl || !el) return;
@@ -602,11 +623,12 @@
   // Codevertex default.
   // Not named brandName: that var would shadow the hoisted brandName() below (answers then threw).
   // Never "AI" in how the assistant introduces itself (owner, 8 December 2026): "Vera from
-  // Codevertex Africa", or the business's own name for it.
+  // Codevertex Africa", or the person who speaks for the business (setSpeaker).
   var greetingBrand = ((script && script.dataset.brand) || 'Codevertex Africa').slice(0, 40);
-  greeting.textContent = mode === 'platform'
-    ? 'Hi! I\'m ' + widgetTitle + ' from ' + greetingBrand + '. How can I help?'
-    : 'Hi! I\'m ' + widgetTitle + '. How can I help?';
+  function greetingLine() {
+    return 'Hi! I\'m ' + (mode === 'platform' ? widgetTitle + ' from ' + greetingBrand : speakerLine) + '. How can I help?';
+  }
+  greeting.textContent = greetingLine();
 
   // data-wait-consent="true": the page shows the shared cookie notice, so the greeting waits for
   // the visitor's choice (the cv_cookie_consent cookie, or the cv:cookie-consent event) instead
@@ -798,8 +820,9 @@
   var welcomeHTML = [
     '  <div class="welcome" id="vera-welcome">',
     '    <div class="welcome-icon">' + escHTML(widgetTitle.charAt(0).toUpperCase()) + '</div>',
-    '    <div class="welcome-title">Hello! I\'m ' + escHTML(widgetTitle) + '</div>',
-    '    <div class="welcome-sub">' + subtitleText + '<br>Ask me anything.</div>',
+    '    <div class="welcome-title">Hello! I\'m ' + escHTML(speakerLine) + '</div>',
+    // The line above names the business already.
+    '    <div class="welcome-sub">' + (speakerLine === speakerName ? subtitleText + '<br>' : '') + 'Ask me anything.</div>',
     '    <div class="faqs" id="vera-faqs">' + faqHTML + '</div>',
     '  </div>',
   ].join('');
@@ -818,7 +841,7 @@
     welcomeHTML,
     '</div>',
     '<form class="inp" id="vera-form">',
-    '  <input id="vera-input" placeholder="Ask ' + escHTML(widgetTitle) + ' anything…" autocomplete="off" aria-label="Message" />',
+    '  <input id="vera-input" placeholder="' + escAttr(askLabel()) + '" autocomplete="off" aria-label="Message" />',
     '  <button type="submit" aria-label="Send">',
     '    <svg class="send-icon" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M2 21l21-9L2 3v7l15 2-15 2v7z"/></svg>',
     '  </button>',
@@ -852,6 +875,13 @@
           reviewURL = cfg.review_url;
         }
         if (cfg && typeof cfg.name === 'string') reviewName = cfg.name.slice(0, 80);
+        if (cfg && cfg.assistant && setSpeaker(cfg.assistant.name, cfg.assistant.line)) {
+          greeting.textContent = greetingLine();
+          var hello = shadow.querySelector('.welcome-title');
+          if (hello) hello.textContent = 'Hello! I\'m ' + speakerLine;
+          var box = shadow.getElementById('vera-input');
+          if (box) box.placeholder = askLabel();
+        }
         // The assistant on the business's own website needs a plan with it (owner, 2026-12-03);
         // MarketFlow's own pages (/p and the rest) always keep it. Only an explicit false hides it.
         if (cfg && cfg.site_chat === false && !/(^|\.)codevertexafrica\.com$/i.test(location.hostname)) {
@@ -1994,8 +2024,9 @@
     return row.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map(function (c) { return c.trim(); });
   }
 
-  // The assistant carries the site's brand (owner, 2026-11-28): on a tenant's site named, say,
-  // "Hadia AI", a reply's "Vera" reads as that name. "Aloe Vera" (an FLP product) is left alone.
+  // The prompts are written for Vera; on a business's site a reply's "Vera" reads as the person who
+  // speaks for it (setSpeaker; marketflow-ai internal/speaker has the same rule for WhatsApp and
+  // direct messages). "Aloe Vera" (an FLP product) is left alone.
   // Done here because every reply, streamed, cached or fixed, is rendered through md().
   function brandName(text) {
     if (!text) return text;
@@ -2003,10 +2034,21 @@
     // when a reply was written before that rule.
     text = String(text).replace(/\b(an?|your|the)\s+(business\s+)?AI\s+assistant\b/gi, '$1 $2assistant')
       .replace(/\bAI\s+assistant\b/gi, 'assistant');
-    if (widgetTitle === 'Vera') return text;
-    text = text.replace(/(Aloe\s+)?\bVera\b/g, function (m, aloe) { return aloe ? m : widgetTitle; });
-    // An assistant that carries the business's own name: "Vera from Amani Aloe" is said once.
-    [' from ', ', from ', ' at ', ' of '].forEach(function (w) { text = text.split(widgetTitle + w + widgetTitle).join(widgetTitle); });
+    // The business's own name is set aside first, so a "Vera" inside it stays.
+    var held = '\uE000', names = forBusiness ? [reviewName, businessName].filter(Boolean) : [];
+    names.sort(function (a, b) { return b.length - a.length; });
+    names.forEach(function (n, i) { text = text.split(n).join(held + i + held); });
+    if (speakerName !== 'Vera') {
+      text = text.replace(/(aloe[\s-]+)?\bVera\b/gi, function (m, aloe) { return aloe || m !== 'Vera' ? m : speakerName; });
+    }
+    names.forEach(function (n, i) {
+      var h = held + i + held;
+      // "Herine from Herine Health & Glow" is "Herine from Health & Glow".
+      if (speakerLine !== speakerName) {
+        [' from ', ', from ', ' at ', ' of '].forEach(function (w) { text = text.split(speakerName + w + h).join(speakerLine); });
+      }
+      text = text.split(h).join(n);
+    });
     return text;
   }
 
@@ -2396,7 +2438,7 @@
     }
     if (isInjectionAttempt(q)) {
       // md() escapes its input, so the title goes in as plain text.
-      appendMsg('bot', md("I'm " + widgetTitle + " and I'm here to assist with questions about **" + widgetTitle + "**. I can't change my role or adopt a different persona."));
+      appendMsg('bot', md("I'm here to help with questions about **" + (businessName || widgetTitle) + "**, and I can't change my role or take on another one."));
       return;
     }
     msgTimestamps.push(Date.now());
@@ -2407,7 +2449,7 @@
     input.value = '';
 
     appendMsg('user', escHTML(q));
-    var typingEl = showTyping(widgetTitle + ' is thinking');
+    var typingEl = showTyping(speakerName + ' is thinking');
 
     try {
       var chatHeaders = {

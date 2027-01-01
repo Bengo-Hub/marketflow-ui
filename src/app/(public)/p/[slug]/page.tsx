@@ -276,6 +276,7 @@ export default async function PublicProfilePage({
       <TenantAssistant
         slug={profile.slug}
         name={v.name}
+        speaker={profile.assistant}
         color={color}
         logo={v.logo}
         isFLP={v.isFLP}

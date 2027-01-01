@@ -39,6 +39,7 @@ export function TenantFrame({
       <TenantAssistant
         slug={b.slug}
         name={b.name}
+        speaker={b.profile?.assistant}
         color={b.color}
         logo={b.logo}
         isFLP={b.isFLP}

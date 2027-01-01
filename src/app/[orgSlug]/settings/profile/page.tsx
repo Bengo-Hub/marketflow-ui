@@ -35,6 +35,8 @@ type Meta = Pick<
   privacy_url?: string;
   /** Private: how the business name is said aloud, so its ad voice-overs say it right. */
   brand_say?: string;
+  /** Who the chat assistant introduces itself as (marketflow-api assistant.MetaKey). */
+  assistant_name?: string;
 };
 
 const SOCIALS: Array<{ key: keyof Socials; label: string }> = [
@@ -82,6 +84,7 @@ function initialMeta(data: TenantProfile): Meta {
     business_city: m.business_city as string | undefined,
     privacy_url: m.privacy_url as string | undefined,
     brand_say: m.brand_say as string | undefined,
+    assistant_name: m.assistant_name as string | undefined,
     socials: (m.socials as Socials) ?? {},
     offerings: Array.isArray(m.offerings) ? (m.offerings as Offering[]) : [],
   };
@@ -133,6 +136,7 @@ function ProfileForm({ data, draft }: { data: TenantProfile; draft?: BrandDraft 
     for (const k of ["video_url", "logo_url", "cover_url"] as const) if (!isHttp(meta[k])) e[k] = "Use a full link starting with https://";
     if (meta.contact_email && !/^\S+@\S+\.\S+$/.test(meta.contact_email)) e.contact_email = "Enter a valid email address.";
     if (meta.privacy_url?.trim() && !/^https:\/\/\S+$/i.test(meta.privacy_url.trim())) e.privacy_url = "Use a full link starting with https://";
+    if (meta.assistant_name?.trim() && !/^[\p{L}\p{M} .'’-]+$/u.test(meta.assistant_name.trim())) e.assistant_name = "Use letters only.";
     for (const s of SOCIALS) if (!isHttp(meta.socials[s.key])) e[`social_${s.key}`] = "Use a full link starting with https://";
     return e;
   }, [form, meta]);
@@ -233,6 +237,14 @@ function ProfileForm({ data, draft }: { data: TenantProfile; draft?: BrandDraft 
           </Field>
           <Field label="How to say your business name" hint="Spell it the way it sounds, so your video ads say it right. Leave it empty if it reads plainly." htmlFor="pf-brand-say">
             <Input id="pf-brand-say" maxLength={60} value={meta.brand_say ?? ""} onChange={(e) => setM({ brand_say: e.target.value })} placeholder="For example: Code-ver-tex" />
+          </Field>
+          <Field
+            label="Name in your chat"
+            hint={data.assistant ? <>Your chat says: <span className="font-medium text-foreground">I&apos;m {data.assistant.line}</span>. Type another name to change who speaks.</> : "Who your chat introduces itself as."}
+            error={errors.assistant_name}
+            htmlFor="pf-assistant-name"
+          >
+            <Input id="pf-assistant-name" maxLength={40} value={meta.assistant_name ?? ""} onChange={(e) => setM({ assistant_name: e.target.value })} placeholder={data.assistant?.name ?? "Vera"} />
           </Field>
           <Field label="Tagline" hint="A few words under your name." htmlFor="pf-tagline" action={<AIFieldButton field="tagline" form={profileValues} onResult={(s) => s.text && setM({ tagline: s.text })} />}>
             <Input id="pf-tagline" maxLength={80} value={meta.tagline ?? ""} onChange={(e) => setM({ tagline: e.target.value })} placeholder={isFLP ? "For example: Forever Business Owner" : "For example: Bridal and events makeup in Nairobi"} />

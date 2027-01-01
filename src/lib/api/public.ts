@@ -54,6 +54,14 @@ export interface PublicProfile {
   metadata?: PublicMetadata;
   /** The plan includes white label (Business): the public pages hide "Powered by Codevertex". */
   white_label?: boolean;
+  /** Who the chat assistant speaks as (marketflow-api assistant.For); line follows "I'm". */
+  assistant?: Speaker;
+}
+
+/** "Herine from Health & Glow"; Vera for a business that names nobody. */
+export interface Speaker {
+  name: string;
+  line: string;
 }
 
 export interface Testimonial {

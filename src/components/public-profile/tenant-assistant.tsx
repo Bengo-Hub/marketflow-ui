@@ -1,10 +1,12 @@
 import { normalizeHex, DEFAULT_BRAND_COLOR } from "@/lib/brand";
 import { AI_API_URL } from "@/lib/urls";
+import type { Speaker } from "@/lib/api/public";
 
 /**
- * The assistant on a business's page wears that business's name alone (owner, 2026-12-03: no
- * "AI" after it), for example "Urban Loft"; "Vera" stays on Codevertex's own sites, also without
- * "AI". A long name keeps its first words.
+ * The name on the chat window and on the buttons that open it: the business's alone (owner,
+ * 2026-12-03: no "AI" after it), for example "Urban Loft"; "Vera" stays on Codevertex's own sites.
+ * Who introduces themselves inside is the speaker, a person from the business (owner, 1 January
+ * 2027). A long name keeps its first words.
  */
 export function assistantName(business?: string): string {
   const name = (business ?? "").replace(/\s+/g, " ").trim();
@@ -21,6 +23,7 @@ export function assistantName(business?: string): string {
 export function TenantAssistant({
   slug,
   name,
+  speaker,
   color,
   logo,
   isFLP,
@@ -30,6 +33,7 @@ export function TenantAssistant({
 }: {
   slug: string;
   name: string;
+  speaker?: Speaker;
   color?: string | null;
   logo?: string | null;
   isFLP: boolean;
@@ -47,6 +51,8 @@ export function TenantAssistant({
       data-api-url={AI_API_URL}
       data-mode="tenant"
       data-widget-title={assistantName(name)}
+      data-speaker={speaker?.name}
+      data-speaker-line={speaker?.line}
       data-primary-color={normalizeHex(color) ?? DEFAULT_BRAND_COLOR}
       // Only Forever pages name a persona; for any other business marketflow-ai uses the
       // business type the tenant chose (the MarketFlow CRM persona is for MarketFlow's own site).

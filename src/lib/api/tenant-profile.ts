@@ -1,5 +1,5 @@
 import { apiClient } from "./client";
-import type { PublicMetadata } from "./public";
+import type { PublicMetadata, Speaker } from "./public";
 import type { BusinessTypeOption } from "@/lib/business-types";
 import type { LeadFilterResponse, LeadFilterWords } from "@/lib/leads/lead-filter-settings";
 import type { LeadResponseResponse, LeadResponseView } from "@/lib/leads/lead-response-settings";
@@ -24,6 +24,8 @@ export interface TenantProfile {
   currency?: string;
   /** Where it came from: the owner's choice, the SSO country, or the platform default. */
   currency_source?: "tenant" | "country" | "platform";
+  /** Who the chat assistant speaks as, from the saved profile. */
+  assistant?: Speaker;
 }
 
 export interface TenantProfileUpdate {

@@ -328,11 +328,53 @@ describe("chat widget forms on a Forever business's page", () => {
     expect((shadow.querySelector("#vf-phone") as HTMLInputElement).value).toBe("0712 345 678");
   });
 
-  it("says the business's name once when the assistant carries that name", async () => {
-    const shadow = loadWidget({ ...page, "widget-title": "Amani Aloe" });
-    await askAs(shadow, "Hi", "Hi, I am Vera from Amani Aloe. Our Aloe Vera Gel is in stock.");
-    const said = shadow.querySelector(".msg.bot")!.textContent;
-    expect(said).toContain("I am Amani Aloe. Our Aloe Vera Gel");
+});
+
+// Owner, 1 January 2027: "I'm Herine Health & Glow" makes no sense, a person speaks for the business.
+describe("chat widget introduction", () => {
+  const amani = { tenant: "demo-aloe", "widget-title": "Amani Health & Glow", subtitle: "Amani Health & Glow" };
+  const hello = (s: ShadowRoot) => [s.querySelector(".greeting")!.textContent, s.querySelector(".welcome-title")!.textContent];
+
+  it("introduces the person the page names, and shows the business once", async () => {
+    const shadow = loadWidget({ ...amani, speaker: "Amani", "speaker-line": "Amani from Health & Glow" });
+    expect(hello(shadow)).toEqual(["Hi! I'm Amani from Health & Glow. How can I help?", "Hello! I'm Amani from Health & Glow"]);
+    expect(shadow.querySelector(".hdr-name")!.textContent).toBe("Amani Health & Glow");
+    expect(shadow.querySelector(".hdr-sub")!.textContent).toBe("Online");
+    expect((shadow.getElementById("vera-input") as HTMLInputElement).placeholder).toBe("Ask Amani anything…");
+    expect(shadow.querySelector("[aria-label='Chat with Amani Health & Glow']")).not.toBeNull();
+    const said = await ask(shadow, "Hi, I'm Vera from Amani Health & Glow. Our Aloe Vera Gel is in stock at Amani Health & Glow.");
+    expect(said.textContent).toContain("I'm Amani from Health & Glow. Our Aloe Vera Gel is in stock at Amani Health & Glow.");
+  });
+
+  it("takes the person from the server on a site that names none", async () => {
+    stubConfig({ name: "The Corner Cafe", assistant: { name: "Zuri", line: "Zuri from The Corner Cafe" } });
+    const shadow = loadWidget({ tenant: "corner-cafe", "widget-title": "Corner" });
+    expect(hello(shadow)[1]).toBe("Hello! I'm Vera from Corner");
+    await vi.waitFor(() => expect(hello(shadow)[1]).toBe("Hello! I'm Zuri from The Corner Cafe"));
+    expect(hello(shadow)[0]).toBe("Hi! I'm Zuri from The Corner Cafe. How can I help?");
+  });
+
+  it("is Vera from the business when nobody is named", async () => {
+    const shadow = loadWidget({ tenant: "corner-cafe", "widget-title": "Corner Cafe" });
+    expect(hello(shadow)[0]).toBe("Hi! I'm Vera from Corner Cafe. How can I help?");
+    const said = await ask(shadow, "I am Vera from Corner Cafe. We open at 8.");
+    expect(said.textContent).toContain("I am Vera from Corner Cafe. We open at 8.");
+  });
+
+  it("stays Vera for Codevertex and for the signed-in team", () => {
+    expect(hello(loadWidget({ tenant: "codevertex", mode: "platform" }))[0]).toBe("Hi! I'm Vera from Codevertex Africa. How can I help?");
+    delete (window as unknown as { __veraLoaded?: boolean }).__veraLoaded;
+    document.body.innerHTML = "";
+    expect(hello(loadWidget({ tenant: "corner-cafe", "user-id": "u1", speaker: "Zuri", "speaker-line": "Zuri from Corner" }))[0])
+      .toBe("Hi! I'm Vera. How can I help?");
+  });
+
+  it("shows the introduction as text, never as markup, and only for the name it gives", () => {
+    const shadow = loadWidget({ ...amani, speaker: "Amani", "speaker-line": "Amani from <img src=x onerror=alert(1)>" });
+    expect(shadow.querySelector(".welcome-title img")).toBeNull();
+    delete (window as unknown as { __veraLoaded?: boolean }).__veraLoaded;
+    document.body.innerHTML = "";
+    expect(hello(loadWidget({ ...amani, speaker: "Amani", "speaker-line": "Somebody else" }))[1]).toBe("Hello! I'm Vera from Amani Health & Glow");
   });
 });
 
