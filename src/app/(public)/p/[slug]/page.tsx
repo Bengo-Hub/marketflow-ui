@@ -198,7 +198,7 @@ export default async function PublicProfilePage({
           </section>
         )}
 
-        {v.isFLP && <FlpOpportunity text={v.m.opportunity_text} joinUrl={v.join} />}
+        {v.isFLP && <FlpOpportunity text={v.m.opportunity_text} joinUrl={v.join} callHref={v.booking ? "#booking" : null} />}
 
         {testimonials.length > 0 && (
           <section aria-labelledby="testimonials">
@@ -353,7 +353,7 @@ function OfferingCard({ offering: o, href }: { offering: Offering; href: string 
         <h3 className="font-display text-[15px] font-semibold leading-snug">{o.name}</h3>
         {o.description && <p className="mt-1 line-clamp-3 text-sm text-muted-foreground">{o.description}</p>}
         <div className="mt-auto flex items-center justify-between gap-2 pt-3 text-sm">
-          <span className="font-semibold tabular">{o.price_label ?? (o.cc ? `CC ${o.cc}` : "")}</span>
+          <span className="font-semibold tabular">{o.price_label}</span>
           {href && <span className="font-semibold text-primary">{o.flp_item_code ? "Shop" : "View"}</span>}
         </div>
       </div>

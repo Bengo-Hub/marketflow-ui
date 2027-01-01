@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ExternalLink } from "lucide-react";
@@ -17,20 +18,44 @@ const STATUS: Record<CampaignSetupItem["status"], { label: string; tone: Tone }>
   unknown: { label: "Not read", tone: "neutral" },
 };
 
+/** Work that goes on after the answer is looked for this long; every look reads Google again. */
+const WORKING_FOR_MS = 5 * 60_000;
+const WORKING_REFRESH_MS = 30_000;
+
+const leadPageDone = (items?: CampaignSetupItem[]) => items?.find((i) => i.key === LEAD_PAGE_ITEM)?.status === "ok";
+
 /**
  * Setup list of one Google campaign (growth plan Phase 1): lead page or funnel, booking link,
  * lead form, conversions, logo and privacy link, each done or with the exact page that fixes it.
  */
 export function CampaignSetupPanel({ accountId, campaignId, canEdit = false }: { accountId: string; campaignId: string; canEdit?: boolean }) {
-  const q = useQuery({ queryKey: ["campaign-setup", accountId, campaignId], queryFn: () => campaignSetupApi.get(accountId, campaignId), staleTime: 60_000 });
+  const [working, setWorking] = useState(false);
+  const q = useQuery({
+    queryKey: ["campaign-setup", accountId, campaignId],
+    queryFn: () => campaignSetupApi.get(accountId, campaignId),
+    staleTime: 60_000,
+    refetchInterval: (query) => (working && !leadPageDone(query.state.data?.items) ? WORKING_REFRESH_MS : false),
+  });
   const qc = useQueryClient();
   const leadPage = useMutation({
     mutationFn: () => campaignSetupApi.linkLeadPage(accountId, campaignId),
+    onSuccess: (r) => setWorking(!!r.working),
     onSettled: () => {
       for (const key of ["campaign-setup", "ads-optimise", "google-assets"]) void qc.invalidateQueries({ queryKey: [key] });
     },
   });
-  const made = leadPage.data;
+  useEffect(() => {
+    if (!working) return;
+    const stop = setTimeout(() => setWorking(false), WORKING_FOR_MS);
+    return () => clearTimeout(stop);
+  }, [working]);
+  const wentOn = !!leadPage.data?.working;
+  const arrived = wentOn && leadPageDone(q.data?.items);
+  useEffect(() => {
+    if (!arrived) return;
+    for (const key of ["ads-optimise", "google-assets"]) void qc.invalidateQueries({ queryKey: [key] });
+  }, [arrived, qc]);
+  const made = wentOn ? undefined : leadPage.data;
   if (q.isSuccess && q.data === null) return null;
   const items = q.data?.items ?? [];
   const left = items.filter((i) => i.status === "action" || i.status === "warning").length;
@@ -47,7 +72,14 @@ export function CampaignSetupPanel({ accountId, campaignId, canEdit = false }: {
                   {i.title} <ToneBadge tone={s.tone}>{s.label}</ToneBadge>
                 </p>
                 <p className="text-xs text-muted-foreground wrap-break-word">{i.detail}</p>
-                {i.key === LEAD_PAGE_ITEM && canEdit && i.status !== "ok" && !made?.linked && (
+                {i.key === LEAD_PAGE_ITEM && wentOn && i.status !== "ok" && !leadPage.isPending && (
+                  <p role="status" className="mt-2 text-xs">
+                    {working
+                      ? "Google takes a little longer. MarketFlow goes on by itself, and the result shows here."
+                      : "The page is not linked yet. Press the button again to see what Google says."}
+                  </p>
+                )}
+                {i.key === LEAD_PAGE_ITEM && canEdit && i.status !== "ok" && !made?.linked && !working && (
                   <div className="mt-2 space-y-1">
                     <Button size="sm" disabled={leadPage.isPending} onClick={() => leadPage.mutate()}>
                       {leadPage.isPending ? "Making the page..." : "Make and link a lead page"}

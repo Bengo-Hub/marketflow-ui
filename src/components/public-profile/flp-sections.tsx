@@ -1,4 +1,4 @@
-import { Handshake } from "lucide-react";
+import { CalendarDays, Handshake } from "lucide-react";
 
 /**
  * Forever Living opportunity section, shown only for business_type "flp". Wording follows
@@ -13,7 +13,7 @@ const BENEFITS = [
   { img: "/images/public-profile/inheritable-business.jpg", title: "A business you can pass on", body: "Forever's rules let a qualifying business be passed to family." },
 ];
 
-export function FlpOpportunity({ text, joinUrl }: { text?: string; joinUrl: string | null }) {
+export function FlpOpportunity({ text, joinUrl, callHref }: { text?: string; joinUrl: string | null; callHref: string | null }) {
   return (
     <section aria-labelledby="opportunity" className="space-y-6">
       <div className="max-w-2xl">
@@ -38,18 +38,34 @@ export function FlpOpportunity({ text, joinUrl }: { text?: string; joinUrl: stri
           </article>
         ))}
       </div>
-      {joinUrl && (
-        <a
-          href={joinUrl}
-          target="_blank"
-          rel="noreferrer"
-          data-track="cta_click"
-          data-track-meta='{"cta":"join"}'
-          className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-border bg-background/70 px-5 text-sm font-semibold hover:border-primary/50"
-        >
-          <Handshake className="h-4 w-4 text-primary" />
-          Join my team
-        </a>
+      {(callHref || joinUrl) && (
+        <div className="flex flex-wrap items-center gap-2.5">
+          {callHref && (
+            <a
+              href={callHref}
+              data-track="book_click"
+              data-track-meta='{"cta":"opportunity"}'
+              className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground shadow-soft hover:bg-primary-dark"
+            >
+              <CalendarDays className="h-4 w-4" />
+              Book a call
+            </a>
+          )}
+          {joinUrl && (
+            <a
+              href={joinUrl}
+              target="_blank"
+              rel="noreferrer"
+              data-track="cta_click"
+              data-track-meta='{"cta":"join"}'
+              className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-border bg-background/70 px-5 text-sm font-semibold hover:border-primary/50"
+            >
+              <Handshake className="h-4 w-4 text-primary" />
+              Join my team
+            </a>
+          )}
+          {callHref && <p className="text-sm text-muted-foreground">A free one-to-one call. Ask anything about how it works.</p>}
+        </div>
       )}
       <p className="max-w-2xl text-xs leading-relaxed text-muted-foreground">
         Profits and bonuses described here are illustrations and do not reflect typical earnings. Results vary with

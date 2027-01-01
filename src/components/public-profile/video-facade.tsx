@@ -13,6 +13,8 @@ export function VideoFacade({ src, thumb, title }: { src: string; thumb: string 
         title={title}
         className="aspect-video w-full rounded-[1.25rem]"
         allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
+        // YouTube does not play (error 153) without a referrer.
+        referrerPolicy="strict-origin-when-cross-origin"
         allowFullScreen
       />
     );

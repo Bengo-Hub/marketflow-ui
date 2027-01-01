@@ -140,6 +140,7 @@
   // summary email): the session lives in localStorage, shared by every tab of the site, and ends
   // after 30 quiet minutes, the same quiet time after which MarketFlow emails the conversation.
   var ACTIVE_KEY    = 'vera_active_' + tenantSlug;
+  var FORM_KEY      = 'vera_form_' + tenantSlug;
   var IDLE_MS       = 30 * 60 * 1000;
   var chatStore = (function () {
     try { localStorage.setItem('vera_probe', '1'); localStorage.removeItem('vera_probe'); return localStorage; } catch { }
@@ -156,8 +157,12 @@
   function storeDel(k) { try { if (chatStore) chatStore.removeItem(k); } catch { } }
   var lastActive = parseInt(storeGet(ACTIVE_KEY) || '0', 10) || 0;
   if (lastActive && Date.now() - lastActive > IDLE_MS) {
-    storeDel(SESSION_KEY); storeDel(HISTORY_KEY); storeDel(TURNS_KEY); storeDel(ACTIVE_KEY);
+    storeDel(SESSION_KEY); storeDel(HISTORY_KEY); storeDel(TURNS_KEY); storeDel(ACTIVE_KEY); storeDel(FORM_KEY);
   }
+  // A form the visitor closed or sent is not offered again in this conversation: a "no" is a no, and
+  // nobody types their number twice. The server hears it too (no_form), so no answer points to one.
+  var formSettled = storeGet(FORM_KEY) === '1';
+  function settleForm() { formSettled = true; storeSet(FORM_KEY, '1'); }
   sessionID = storeGet(SESSION_KEY);
   try {
     var _h = storeGet(HISTORY_KEY);
@@ -449,6 +454,27 @@
 }\
 .vera-form .vf-submit:hover{opacity:.9}\
 .vera-form .vf-submit:disabled{opacity:.4;cursor:not-allowed}\
+.vera-form .vf-title{align-items:flex-start;gap:8px}\
+.vera-form .vf-intro{font-size:12.5px;line-height:1.5;color:#4b5563;margin:-4px 0 10px}\
+.vera-form .vf-label{display:block;font-size:12px;font-weight:600;color:#374151;margin:0 0 4px}\
+.vera-form .vf-note{font-size:11px;color:#6b7280;margin:8px 0 0;text-align:center}\
+.vera-form .vf-note a{color:inherit;text-decoration:underline}\
+.vera-form button:focus-visible,.vera-video button:focus-visible,.vera-call .vc-go:focus-visible{outline:2px solid ' + primaryColor + ';outline-offset:2px}\
+\
+.vera-video{border:1px solid #e5e7eb;border-radius:14px;overflow:hidden;background:#fff;margin-bottom:8px;max-width:94%}\
+.vera-video .vv-play{display:block;position:relative;width:100%;aspect-ratio:16/9;padding:0;border:0;cursor:pointer;background:linear-gradient(135deg,' + primaryColor + ',' + accentColor + ')}\
+.vera-video .vv-play img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}\
+.vera-video .vv-icon{position:absolute;left:50%;top:50%;width:52px;height:52px;margin:-26px 0 0 -26px;border-radius:50%;background:rgba(255,255,255,.94);box-shadow:0 2px 10px rgba(0,0,0,.3);transition:transform .15s}\
+.vera-video .vv-icon::after{content:"";position:absolute;left:20px;top:15px;border-style:solid;border-width:11px 0 11px 17px;border-color:transparent transparent transparent ' + primaryColor + '}\
+.vera-video .vv-play:hover .vv-icon{transform:scale(1.06)}\
+.vera-video .vv-foot{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 12px;font-size:12px;font-weight:600;color:#111827}\
+.vera-video .vv-foot a{font-weight:500;color:#6b7280;white-space:nowrap}\
+\
+.vera-call{display:flex;justify-content:space-between;align-items:center;gap:12px;border:1px solid #e5e7eb;border-radius:14px;background:#fff;padding:12px;margin-bottom:8px;max-width:94%}\
+.vera-call .ct{font-weight:600;font-size:12.5px;line-height:1.35;color:#111827}\
+.vera-call .cm{font-size:11.5px;line-height:1.4;color:#6b7280;margin-top:2px}\
+.vera-call .vc-go{flex-shrink:0;display:inline-flex;align-items:center;min-height:36px;padding:0 14px;border:0;border-radius:18px;background:linear-gradient(135deg,' + primaryColor + ',' + accentColor + ');color:#fff;font-family:inherit;font-size:12px;font-weight:700;text-decoration:none;cursor:pointer}\
+@media (max-width:640px){.vera-form input,.vera-form textarea,.vera-form select{font-size:16px}.vera-video .vv-play .vv-icon{transition:none}}\
 \
 .inp{\
   display:flex;padding:10px 12px;border-top:1px solid #f1f5f9;\
@@ -504,6 +530,10 @@
 :host(.dark) .vera-form{background:#2a3448;border-color:#374357}\
 :host(.dark) .vera-form input,:host(.dark) .vera-form textarea,:host(.dark) .vera-form select{background:#131c2e;color:#f1f5f9;border-color:#374357}\
 :host(.dark) .vera-form .vf-title{color:#f1f5f9}\
+:host(.dark) .vera-form .vf-intro,:host(.dark) .vera-form .vf-label{color:#cbd5e1}\
+:host(.dark) .vera-form .vf-note,:host(.dark) .vera-call .cm,:host(.dark) .vera-video .vv-foot a{color:#94a3b8}\
+:host(.dark) .vera-video,:host(.dark) .vera-call{background:#2a3448;border-color:#374357}\
+:host(.dark) .vera-video .vv-foot,:host(.dark) .vera-call .ct{color:#f1f5f9}\
 :host(.dark) .card{background:#2a3448;border-color:#374357}\
 :host(.dark) .card .ct{color:#f1f5f9}\
 :host(.dark) .card .cm{color:#94a3b8}\
@@ -1042,7 +1072,8 @@
       sessionID = null;
       chatHistory = [];
       turnCount = 0;
-      storeDel(SESSION_KEY); storeDel(HISTORY_KEY); storeDel(TURNS_KEY); storeDel(ACTIVE_KEY);
+      storeDel(SESSION_KEY); storeDel(HISTORY_KEY); storeDel(TURNS_KEY); storeDel(ACTIVE_KEY); storeDel(FORM_KEY);
+      formSettled = false;
       formSubmitCount = 0;
       body.innerHTML = welcomeHTML;
       syncClearButton();
@@ -1072,9 +1103,17 @@
     titleBar.innerHTML = escHTML(config.title) + '<button class="vf-close" aria-label="Close">&#x2715;</button>';
     titleBar.querySelector('.vf-close').addEventListener('click', function () {
       wrap.remove();
+      if (!config.help) settleForm();
       appendMsg('bot', md("No problem! Is there anything else I can help with?"));
     });
     wrap.appendChild(titleBar);
+    // What the visitor gets for the details, right under the title.
+    if (config.intro) {
+      var intro = document.createElement('p');
+      intro.className = 'vf-intro';
+      intro.textContent = config.intro;
+      wrap.appendChild(intro);
+    }
 
     var fields = {};
     config.fields.forEach(function (f) {
@@ -1096,11 +1135,12 @@
         el.placeholder = f.placeholder || f.label;
         el.rows = 3;
       } else if (f.type === 'checkbox') {
-        // A consent tick: unticked by default, read through .checked (see the submit handler).
+        // A tick, read through .checked (see the submit handler). f.checked: ticked from the start.
         var row = document.createElement('label');
         row.style.cssText = 'display:flex;gap:8px;align-items:flex-start;font-size:12px;line-height:1.4;margin:2px 0 8px;cursor:pointer';
         el = document.createElement('input');
         el.type = 'checkbox';
+        el.checked = !!f.checked;
         el.style.cssText = 'width:auto;margin-top:2px';
         var txt = document.createElement('span');
         txt.textContent = f.label;
@@ -1117,6 +1157,15 @@
       }
       el.id = 'vf-' + f.name;
       el.setAttribute('aria-label', f.label);
+      if (f.autocomplete) el.autocomplete = f.autocomplete;
+      // A question stays readable while it is answered; a placeholder disappears.
+      if (f.showLabel) {
+        var lab = document.createElement('label');
+        lab.className = 'vf-label';
+        lab.htmlFor = el.id;
+        lab.textContent = f.label;
+        wrap.appendChild(lab);
+      }
       if (f.maxLength) el.maxLength = f.maxLength;
       // Pre-fill with default value when provided (signed-in user data, or details the
       // visitor already typed in the chat)
@@ -1178,6 +1227,18 @@
       onSubmit(data, ctl);
     });
     wrap.appendChild(submitBtn);
+    // The WhatsApp box is ticked from the start, and silence is no consent in Kenya's Data Protection
+    // Act (section 2, General Regulations 4(4)(a)). So the button says what sending agrees to.
+    var privacy = config.privacy && /^https?:\/\//.test(config.privacy)
+      ? ' <a href="' + escAttr(config.privacy) + '" target="_blank" rel="noreferrer">Privacy policy</a>' : '';
+    if (privacy || fields.whatsapp_consent) {
+      var note = document.createElement('p');
+      note.className = 'vf-note';
+      note.innerHTML = (fields.whatsapp_consent
+        ? 'By sending, you agree that we contact you about this, on WhatsApp too while the box is ticked.'
+        : 'Only used to answer you.') + privacy;
+      wrap.appendChild(note);
+    }
 
     body.appendChild(wrap);
     scrollBottom();
@@ -1218,7 +1279,7 @@
   // formFailure turns a failed postForm result into words for the visitor.
   function formFailure(res) {
     if (res.status === 429) return 'Too many requests just now. Please wait a minute and try again.';
-    if (res.status === 0) return 'We could not reach our team. Check your connection and try again.';
+    if (res.status === 0) return 'That did not reach us. Check your connection and try again.';
     var msg = res.data && (res.data.error && res.data.error.message || res.data.message || res.data.error);
     if (res.status >= 400 && res.status < 500 && typeof msg === 'string' && msg.length < 160) return msg;
     return 'That did not go through on our side. Please try again, or reach us on WhatsApp.';
@@ -1280,6 +1341,8 @@
       // The lead's own WhatsApp consent tick; follow-ups use WhatsApp only when it is true.
       whatsapp_consent: data.whatsapp_consent === 'yes',
     };
+    // The box was ticked when the form opened, so an empty one is the visitor's "no".
+    if (data.whatsapp_consent !== undefined) payload.whatsapp_preselected = true;
     if (opts && opts.interest) payload.interest = opts.interest;
     // What the visitor typed before the form, and the chat itself: marketflow-api reads both, so
     // an applicant is never saved as a lead, and links a real lead to its chat.
@@ -1293,7 +1356,169 @@
       if (!res.ok) { ctl.fail(formFailure(res)); return; }
       ctl.done();
       formSubmitCount++;
+      settleForm();
       onDone();
+    });
+  }
+
+  // ── Next step under an answer ─────────────────────────────────────
+  // The server names it (marketflow-ai internal/rag/closing.go, Next): the short form that fits the
+  // question, a video that plays here and a call. Its texts belong to the business's type.
+  // Ticked from the start (owner, 31 December 2026): a visitor who wants WhatsApp easily misses an
+  // empty box, and one who does not unticks it.
+  function whatsAppBox() {
+    return { name: 'whatsapp_consent', type: 'checkbox', label: 'OK to contact me on WhatsApp', checked: true };
+  }
+
+  function contactFields() {
+    return [
+      { name: 'name',  type: 'text',  label: 'Your name',        required: true, maxLength: 120, autocomplete: 'name', defaultValue: authUserName || '' },
+      { name: 'phone', type: 'tel',   label: 'Phone / WhatsApp', required: true, maxLength: 32, autocomplete: 'tel', defaultValue: typedPhone() },
+      { name: 'email', type: 'email', label: 'Email',            required: true, maxLength: 254, autocomplete: 'email', defaultValue: authUserEmail || '' },
+      whatsAppBox(),
+    ];
+  }
+
+  function showNextForm(f) {
+    var ask = f.ask || {};
+    var options = Array.isArray(ask.options) ? ask.options : [];
+    var fields = contactFields();
+    if (ask.label) {
+      fields.unshift({
+        name: 'ask', type: options.length ? 'select' : 'text', label: ask.label, showLabel: true, maxLength: 300,
+        placeholder: ask.placeholder || (options.length ? 'Choose one' : ' '), options: options,
+        defaultValue: !options.length || options.indexOf(f.value) !== -1 ? f.value || '' : '',
+      });
+    }
+    buildForm({ title: f.title, intro: f.benefit, submitLabel: f.button, privacy: f.privacy, fields: fields }, function (data, ctl) {
+      var answers = { step: f.key };
+      if (data.ask) answers[ask.name === 'time' ? 'time' : 'wants'] = data.ask;
+      sendLead(data, 'vera_widget_next', { answers: answers }, ctl, function () {
+        appendMsg('bot', md((f.done || 'Thank you! It comes to you on {phone}.').replace('{phone}', '**' + data.phone + '**')));
+        if (waHref) renderActionChips([{ label: '💬 WhatsApp us', href: waHref }]);
+      });
+    });
+  }
+
+  // playable reads a YouTube or Vimeo address; anything else opens as a link.
+  function playable(url) {
+    var yt = /^https?:\/\/(?:(?:www\.|m\.)?youtube(?:-nocookie)?\.com\/(?:watch\?(?:[^#]*&)?v=|embed\/|shorts\/|live\/)|youtu\.be\/)([\w-]{11})(?![\w-])/.exec(url || '');
+    if (yt) {
+      return { src: 'https://www.youtube-nocookie.com/embed/' + yt[1] + '?autoplay=1&rel=0&playsinline=1',
+        still: 'https://i.ytimg.com/vi/' + yt[1] + '/hqdefault.jpg', page: 'https://www.youtube.com/watch?v=' + yt[1], site: 'YouTube' };
+    }
+    var vm = /^https?:\/\/(?:www\.|player\.)?vimeo\.com\/(?:video\/)?(\d{6,12})(?!\d)/.exec(url || '');
+    if (vm) return { src: 'https://player.vimeo.com/video/' + vm[1] + '?autoplay=1', still: '', page: 'https://vimeo.com/' + vm[1], site: 'Vimeo' };
+    return null;
+  }
+
+  // showVideo puts the video under the answer, ready to play. The player loads on a tap only, so a
+  // visitor who does not watch costs no data. One that is playing stays where it is.
+  function showVideo(v) {
+    var old = body.querySelector('.vera-video');
+    if (old && old.querySelector('iframe')) return;
+    if (old) old.remove();
+    var title = v.title || 'See how it works';
+    var p = playable(v.url);
+    if (!p) {
+      if (/^https:\/\//.test(v.url || '')) renderActionChips([{ label: '▶ ' + title, href: v.url }]);
+      return;
+    }
+    var card = document.createElement('div');
+    card.className = 'vera-video';
+    card.innerHTML =
+      '<button type="button" class="vv-play" aria-label="Play video: ' + escAttr(title) + '">' +
+      (p.still ? '<img src="' + escAttr(p.still) + '" alt="">' : '') + '<span class="vv-icon" aria-hidden="true"></span></button>' +
+      '<div class="vv-foot"><span>' + escHTML(title) + '</span><a href="' + escAttr(p.page) + '" target="_blank" rel="noreferrer">Open on ' + p.site + '</a></div>';
+    var btn = card.querySelector('.vv-play');
+    var still = btn.querySelector('img');
+    if (still) still.addEventListener('error', function () { still.remove(); });
+    btn.addEventListener('click', function () {
+      var frame = document.createElement('iframe');
+      frame.className = 'vv-play';
+      frame.title = title;
+      frame.allow = 'autoplay; fullscreen; encrypted-media; picture-in-picture';
+      frame.allowFullscreen = true;
+      // YouTube refuses to play (error 153) on a page that sends no referrer.
+      frame.referrerPolicy = 'strict-origin-when-cross-origin';
+      frame.src = p.src;
+      btn.replaceWith(frame);
+      frame.focus();
+    });
+    body.appendChild(card);
+    scrollBottom();
+  }
+
+  // showCall is the "Book a call" button: the business's booking page, else the call form.
+  function showCall(c) {
+    var old = body.querySelector('.vera-call');
+    if (old) old.remove();
+    var card = document.createElement('div');
+    card.className = 'vera-call';
+    var title = c.title || 'Book a call';
+    card.innerHTML = '<div><div class="ct">' + escHTML(title) + '</div><div class="cm">A short one-to-one call, at a time that suits you.</div></div>';
+    var go;
+    if (/^https?:\/\//.test(c.url || '')) {
+      go = document.createElement('a');
+      go.href = c.url;
+      go.target = '_blank';
+      go.rel = 'noreferrer';
+    } else {
+      go = document.createElement('button');
+      go.type = 'button';
+      go.addEventListener('click', function () { if (!shadow.querySelector('.vera-form')) openCallForm(title); });
+    }
+    go.className = 'vc-go';
+    go.textContent = c.label || 'Book a call';
+    card.appendChild(go);
+    body.appendChild(card);
+    scrollBottom();
+  }
+
+  function openCallForm(title) {
+    var topicOptions = businessType === 'flp'
+      ? ['Product questions', 'How the business works', 'Getting started', 'Something else']
+      : businessType === 'codevertex'
+      ? ['Software Development', 'AI / Analytics', 'Digitika Training', 'Platform Demo', 'General Inquiry']
+      : ['Product / service demo', 'Business consultation', 'Partnership enquiry', 'General Inquiry'];
+    buildForm({
+      title: title || 'Book a call',
+      submitLabel: 'Book my call',
+      fields: contactFields().concat([
+        { name: 'time',  type: 'text',   label: 'Preferred date & time', placeholder: 'e.g. Tuesday 2pm EAT', maxLength: 80 },
+        { name: 'topic', type: 'select', label: 'Topic', options: topicOptions },
+      ]),
+    }, function (data, ctl) {
+      sendLead(data, 'vera_widget_booking', {
+        answers: { wants: 'call', preferred_time: data.time, topic: data.topic },
+      }, ctl, function () {
+        appendMsg('bot', md('Your call request is in. We\'ll reach you on **' + (data.phone) + '** to confirm the time.' +
+          (waHref || callHref ? '\n\nNeed to talk now?' : '')));
+        var chips = [];
+        if (waHref) chips.push({ label: '💬 WhatsApp now', href: waHref });
+        if (callHref) chips.push({ label: '📞 Call now', href: callHref });
+        renderActionChips(chips);
+      });
+    });
+  }
+
+  function openJoinForm() {
+    buildForm({
+      title: 'Join the business',
+      submitLabel: 'Show me how to start',
+      fields: contactFields().concat([
+        { name: 'country', type: 'text', label: 'Country', placeholder: 'e.g. Kenya', maxLength: 60 },
+        { name: 'goal', type: 'select', label: 'Main goal', options: ['Extra income', 'Full-time business', 'Personal use & discounts', 'Just exploring'] },
+      ]),
+    }, function (data, ctl) {
+      sendLead(data, 'vera_widget_flp', {
+        leadType: 'recruit', interest: 'business_opportunity',
+        answers: { country: data.country, goal: data.goal },
+      }, ctl, function () {
+        appendMsg('bot', md('Thank you! We will reach you on **' + (data.phone) + '** and walk you through getting started.' +
+          (waHref ? '\n\nYou can also message us now:' : '')));
+        if (waHref) renderActionChips([{ label: '💬 WhatsApp us', href: waHref }]);
+      });
     });
   }
 
@@ -1502,6 +1727,9 @@
     if (intent === 'applicant' || (!intent && APPLICANT.test(t))) return; // an applicant gets no form
     if (!intent && ACCOUNT_HELP.test(t)) intent = 'support_request';
     var serverForm = (meta && meta.form) || null;
+    var next = (meta && meta.next) || null;
+    if (next && next.video) showVideo(next.video);
+    if (next && next.call) showCall(next.call);
     if (shadow.querySelector('.vera-form')) return; // only one form at a time
     // Enforce per-session form submission limit to prevent lead/ticket spam.
     if (formSubmitCount >= FORM_SUBMIT_LIMIT) return;
@@ -1555,7 +1783,7 @@
           formSubmitCount++;
           integrationSent = true;
           appendMsg('bot', md('Thanks, **' + (data.name) + '**. Your request is in (' + (data.request_type) +
-            '). Our team will reply at **' + (data.email) + '** within one business day.'));
+            '). We reply to **' + (data.email) + '** within one business day.'));
           if (waHref) renderActionChips([{ label: '💬 WhatsApp us', href: waHref }]);
         });
       });
@@ -1590,6 +1818,7 @@
         title: 'Get help',
         submitLabel: 'Send →',
         fields: ticketFields,
+        help: true, // closing it says nothing about an offer
       }, function (data, ctl) {
         ctl.done();
         showOTPVerification(data.email, function (token) {
@@ -1626,7 +1855,7 @@
               appendMsg('bot', md(d.message));
               return;
             }
-            appendMsg('bot', md('Ticket **' + (d.ticket_number || '') + '** created. Our team will reply to **' +
+            appendMsg('bot', md('Ticket **' + (d.ticket_number || '') + '** created. The reply comes to **' +
               (data.email) + '**.'));
             if (waHref) renderActionChips([{ label: '💬 WhatsApp for urgent help', href: waHref }]);
           });
@@ -1635,30 +1864,19 @@
       return;
     }
 
+    // The form the answer points to ("fill in the short form below") wins over the ones guessed
+    // from words here.
+    if (next && next.form && next.form.key !== 'confirm' && !asksCall && !formSettled) {
+      showNextForm(next.form);
+      return;
+    }
+
     // FLP: Join the Business / recruitment
     // A question about how it works ("How does the business work?") is answered first, without a form.
     if (asksToJoin && !asksCall) {
-      buildForm({
-        title: 'Join the Business',
-        submitLabel: 'Send Interest →',
-        fields: [
-          { name: 'name',  type: 'text',  label: 'Full name',        required: true, maxLength: 120 },
-          { name: 'email', type: 'email', label: 'Email',             required: true, maxLength: 254 },
-          { name: 'phone', type: 'text',  label: 'Phone / WhatsApp',  required: true, maxLength: 32, defaultValue: typedPhone() },
-          { name: 'whatsapp_consent', type: 'checkbox', label: 'OK to contact me on WhatsApp' },
-          { name: 'country', type: 'text', label: 'Country', placeholder: 'e.g. Kenya', maxLength: 60 },
-          { name: 'goal', type: 'select', label: 'Main goal', options: ['Extra income', 'Full-time business', 'Personal use & discounts', 'Just exploring'] },
-        ],
-      }, function (data, ctl) {
-        sendLead(data, 'vera_widget_flp', {
-          leadType: 'recruit', interest: 'business_opportunity',
-          answers: { country: data.country, goal: data.goal },
-        }, ctl, function () {
-          appendMsg('bot', md('Thank you! We will reach you on **' + (data.phone) + '** and walk you through getting started.' +
-            (waHref ? '\n\nYou can also message us now:' : '')));
-          if (waHref) renderActionChips([{ label: '💬 WhatsApp us', href: waHref }]);
-        });
-      });
+      // Someone who closed or sent a form gets a button they can press, not the form again.
+      if (formSettled) renderActionChips([{ label: 'Join the business', onclick: function () { if (!shadow.querySelector('.vera-form')) openJoinForm(); } }]);
+      else openJoinForm();
       return;
     }
 
@@ -1674,7 +1892,7 @@
           { name: 'name',  type: 'text',  label: 'Full name',        required: true, maxLength: 120 },
           { name: 'email', type: 'email', label: 'Email',             required: true, maxLength: 254 },
           { name: 'phone', type: 'text',  label: 'Phone / WhatsApp',  required: true, maxLength: 32 },
-          { name: 'whatsapp_consent', type: 'checkbox', label: 'OK to contact me on WhatsApp' },
+          whatsAppBox(),
           { name: 'experience', type: 'select', label: 'Experience level', options: ['Complete Beginner', 'Some Basics', 'Intermediate', 'Advanced'] },
           { name: 'howHeard', type: 'select', label: 'How did you hear about us?', options: ['Social Media', 'WhatsApp', 'Referral', 'Google Search', 'Other'] },
         ],
@@ -1682,7 +1900,7 @@
         sendLead(data, 'vera_widget_enrollment', {
           answers: { experience: data.experience, how_heard: data.howHeard, wants: 'course_enrollment' },
         }, ctl, function () {
-          appendMsg('bot', md('Thanks! Our team will contact **' + (data.email) + '** with payment and cohort details.'));
+          appendMsg('bot', md('Thanks! The payment and cohort details come to **' + (data.email) + '**.'));
           var chips = [{ label: '🎓 View all courses', href: 'https://codevertexafrica.com/digitika' }];
           if (waHref) chips.push({ label: '💬 WhatsApp us', href: waHref });
           renderActionChips(chips);
@@ -1693,35 +1911,7 @@
 
     // Book a call / meeting — all niches (with niche-appropriate topics)
     if (asksCall) {
-      var topicOptions = businessType === 'flp'
-        ? ['Product questions', 'How the business works', 'Getting started', 'Something else']
-        : businessType === 'codevertex'
-        ? ['Software Development', 'AI / Analytics', 'Digitika Training', 'Platform Demo', 'General Inquiry']
-        : ['Product / service demo', 'Business consultation', 'Partnership enquiry', 'General Inquiry'];
-
-      buildForm({
-        title: 'Book a Call',
-        submitLabel: 'Book Call →',
-        fields: [
-          { name: 'name',  type: 'text',  label: 'Full name',               required: true, maxLength: 120 },
-          { name: 'email', type: 'email', label: 'Email',                    required: true, maxLength: 254 },
-          { name: 'phone', type: 'text',  label: 'Phone / WhatsApp',         required: true, maxLength: 32, defaultValue: typedPhone() },
-          { name: 'whatsapp_consent', type: 'checkbox', label: 'OK to contact me on WhatsApp' },
-          { name: 'time',  type: 'text',  label: 'Preferred date & time', placeholder: 'e.g. Tuesday 2pm EAT', maxLength: 80 },
-          { name: 'topic', type: 'select', label: 'Topic', options: topicOptions },
-        ],
-      }, function (data, ctl) {
-        sendLead(data, 'vera_widget_booking', {
-          answers: { wants: 'call', preferred_time: data.time, topic: data.topic },
-        }, ctl, function () {
-          appendMsg('bot', md('Your call request is in. We\'ll reach you on **' + (data.phone) + '** to confirm the time.' +
-            (waHref || callHref ? '\n\nNeed to talk now?' : '')));
-          var chips = [];
-          if (waHref) chips.push({ label: '💬 WhatsApp now', href: waHref });
-          if (callHref) chips.push({ label: '📞 Call now', href: callHref });
-          renderActionChips(chips);
-        });
-      });
+      openCallForm();
       return;
     }
 
@@ -1745,7 +1935,11 @@
           if (waHref) renderActionChips([{ label: '💬 WhatsApp for a faster reply', href: waHref }]);
         });
       });
+      return;
     }
+
+    // "I'll confirm that for you": where the answer should go.
+    if (next && next.form && !formSettled) showNextForm(next.form);
   }
 
   // ── Markdown renderer ────────────────────────────────────────────
@@ -1963,7 +2157,13 @@
   // ── Response renderer ────────────────────────────────────────────
   function renderAnswer(text, meta) {
     var bubble = appendMsg('bot', md(text));
+    finishAnswer(text, meta);
+    return bubble;
+  }
 
+  // finishAnswer puts the cards, the next step and the chips under a finished answer. Product codes
+  // and case credits are the business's own bookkeeping: no customer sees them (owner, 31 December 2026).
+  function finishAnswer(text, meta) {
     if (meta && Array.isArray(meta.courses)) {
       meta.courses.slice(0, 2).forEach(function (c) {
         var card = document.createElement('div');
@@ -1984,24 +2184,20 @@
         card.className = 'card';
         card.innerHTML =
           (p.image_url ? '<img src="' + escAttr(p.image_url) + '" alt="" loading="lazy" />' : '') +
-          '<div class="cb"><div class="ct">' + escHTML(p.name || p.product_code || 'Product') + '</div>' +
-          '<div class="cm">' + (p.price ? escHTML(p.price) + ' &middot; ' : '') + (p.cc_value ? 'CC ' + escHTML(String(p.cc_value)) : '') + '</div>' +
-          (p.buy_url ? '<a class="cc-link" target="_blank" rel="noreferrer" href="' + escAttr(safeUrl(p.buy_url)) + '">View &rarr;</a>' : '') +
+          '<div class="cb"><div class="ct">' + escHTML(p.name || 'Product') + '</div>' +
+          (p.price ? '<div class="cm">' + escHTML(p.price) + '</div>' : '') +
+          (p.buy_url ? '<a class="cc-link" target="_blank" rel="noreferrer" href="' + escAttr(safeUrl(p.buy_url)) + '">Order online &rarr;</a>' : '') +
           '</div>';
         body.appendChild(card);
       });
     }
 
     afterAnswer();
-    // Show form if intent warrants it (only if no form visible already)
-    if (!shadow.querySelector('.vera-form')) {
-      maybeShowForm(text, meta);
-    } else {
-      renderActionChips(extractChips(text, meta));
-    }
-
+    // A form already open stays the only one; the links of this answer come as chips then.
+    var open = shadow.querySelector('.vera-form');
+    maybeShowForm(text, meta);
+    if (open) renderActionChips(extractChips(text, meta));
     scrollBottom();
-    return bubble;
   }
 
   // remember stores a completed answer as the session's next turn and gives its bubble a delete button.
@@ -2233,6 +2429,7 @@
           attribution: visitAttribution(),
           // A verified account owner's token (showOwnerVerify), when there is one.
           owner_token: ownerToken() || undefined,
+          no_form: formSettled || undefined,
         }),
       });
 
@@ -2254,6 +2451,7 @@
         // The intent and any prefilled form ride beside the result on the JSON path.
         if (data.result && data.result.intent && !meta.intent) meta.intent = data.result.intent;
         if (data.form) meta.form = data.form;
+        if (data.result && data.result.next) meta.next = data.result.next;
         if (answer) {
           remember(renderAnswer(answer, meta), q, answer);
         } else {
@@ -2298,6 +2496,10 @@
                 sessionID = evt.data.session_id;
                 storeSet(SESSION_KEY, sessionID);
               }
+            } else if (evt.type === 'next') {
+              // The finished answer made a promise, so the form to send it to comes last.
+              if (!finalMeta) finalMeta = {};
+              finalMeta.next = evt.data;
             } else if (evt.type === 'replace' && evt.content) {
               accumulated = evt.content;
               botBubble.innerHTML = md(accumulated);
@@ -2318,41 +2520,7 @@
       if (accumulated) {
         botBubble.innerHTML = md(accumulated);
         remember(botBubble, q, accumulated);
-        // Render meta cards + action chips after streaming completes
-        if (finalMeta) {
-          if (Array.isArray(finalMeta.courses)) {
-            finalMeta.courses.slice(0, 2).forEach(function (c) {
-              var card = document.createElement('div');
-              card.className = 'card';
-              card.innerHTML =
-                '<div class="cb"><div class="ct">' + escHTML(c.name || c.title) + '</div>' +
-                '<div class="cm">' + escHTML(c.duration || '') + (c.mode ? ' &middot; ' + escHTML(c.mode) : '') + '</div>' +
-                (c.price ? '<div class="cm" style="font-weight:700;color:' + primaryColor + '">KSh ' + escHTML(String(c.price)) + '</div>' : '') +
-                '<a class="cc-link" href="' + escAttr(safeUrl(c.enroll_url || 'https://codevertexafrica.com/digitika')) + '" target="_blank" rel="noreferrer">View course &rarr;</a>' +
-                '</div>';
-              body.appendChild(card);
-            });
-          }
-          if (Array.isArray(finalMeta.products)) {
-            finalMeta.products.slice(0, 3).forEach(function (p) {
-              var card = document.createElement('div');
-              card.className = 'card';
-              card.innerHTML =
-                (p.image_url ? '<img src="' + escAttr(p.image_url) + '" alt="" loading="lazy" />' : '') +
-                '<div class="cb"><div class="ct">' + escHTML(p.name || p.product_code || 'Product') + '</div>' +
-                '<div class="cm">' + (p.price ? escHTML(p.price) + ' &middot; ' : '') + (p.cc_value ? 'CC ' + escHTML(String(p.cc_value)) : '') + '</div>' +
-                (p.buy_url ? '<a class="cc-link" target="_blank" rel="noreferrer" href="' + escAttr(safeUrl(p.buy_url)) + '">View &rarr;</a>' : '') +
-                '</div>';
-              body.appendChild(card);
-            });
-          }
-          afterAnswer();
-          if (!shadow.querySelector('.vera-form')) {
-            maybeShowForm(accumulated, finalMeta);
-          } else {
-            renderActionChips(extractChips(accumulated, finalMeta));
-          }
-        }
+        if (finalMeta) finishAnswer(accumulated, finalMeta);
       } else {
         botBubble.innerHTML = md("I didn't get a response. Please try again.");
         addTools(botBubble, null);

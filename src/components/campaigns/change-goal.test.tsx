@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactElement } from "react";
 import type { Boost } from "@/lib/api/ads";
@@ -112,6 +112,45 @@ describe("Make and link a lead page", () => {
     expect(screen.getByText("Second group: not eligible")).toBeInTheDocument();
     expect(linkLeadPage).toHaveBeenCalledWith("a1", "7");
     expect(screen.queryByRole("button", { name: "Make and link a lead page" })).toBeNull();
+  });
+
+  it("says the work goes on when Google takes longer, and shows the page once it is linked", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      setup.mockResolvedValue({ campaign_id: "7", items });
+      linkLeadPage.mockResolvedValue({ page: "", linked: 0, refused: null, working: true });
+      show(<CampaignSetupPanel accountId="a1" campaignId="7" canEdit />);
+      fireEvent.click(await screen.findByRole("button", { name: "Make and link a lead page" }));
+      expect(await screen.findByText(/MarketFlow goes on by itself/)).toBeInTheDocument();
+      expect(screen.queryByText(/The page is ready/)).toBeNull();
+      expect(screen.queryByRole("button", { name: "Make and link a lead page" })).toBeNull();
+
+      setup.mockResolvedValue({ campaign_id: "7", items: [{ ...items[0], status: "ok", detail: "Your ads open the page." }] });
+      await act(() => vi.advanceTimersByTimeAsync(31_000));
+      expect(await screen.findByText("Your ads open the page.")).toBeInTheDocument();
+      expect(screen.queryByText(/MarketFlow goes on by itself/)).toBeNull();
+      const looks = setup.mock.calls.length;
+      await act(() => vi.advanceTimersByTimeAsync(90_000));
+      expect(setup.mock.calls.length).toBe(looks);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("gives the button back when nothing arrived after five minutes", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      setup.mockResolvedValue({ campaign_id: "7", items });
+      linkLeadPage.mockResolvedValue({ page: "", linked: 0, refused: null, working: true });
+      show(<CampaignSetupPanel accountId="a1" campaignId="7" canEdit />);
+      fireEvent.click(await screen.findByRole("button", { name: "Make and link a lead page" }));
+      await screen.findByText(/MarketFlow goes on by itself/);
+      await act(() => vi.advanceTimersByTimeAsync(301_000));
+      expect(screen.getByText(/The page is not linked yet/)).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Make and link a lead page" })).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("is hidden from people who cannot change ads and once the page is linked", async () => {

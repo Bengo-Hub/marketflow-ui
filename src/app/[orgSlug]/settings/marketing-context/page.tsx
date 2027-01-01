@@ -18,6 +18,7 @@ import { AIFieldButton } from "@/components/marketing-os/ai-field-button";
 import { ActorNamesFields } from "@/components/marketing-os/actor-names-fields";
 import { AILabelPanel } from "@/components/marketing-os/ai-label-panel";
 import { ContactProfilesPanel } from "@/components/marketing-os/contact-profiles-panel";
+import { SalesPlayPanel } from "@/components/marketing-os/sales-play-panel";
 import { BrandFacesPanel } from "@/components/media/brand-faces-panel";
 import { BrandImagesPanel } from "@/components/media/brand-images-panel";
 import { ScreenshotsPanel } from "@/components/media/screenshots-panel";
@@ -435,7 +436,7 @@ export default function MarketingContextPage() {
           <div>
             <p className="text-sm font-medium">Vera chat summaries by email</p>
             <p className="mt-1 text-sm text-muted-foreground">
-              When a visitor&apos;s chat with Vera on your website goes quiet for 30 minutes, admins get what they asked, whether they left their details, and a link to the conversation.
+              When a visitor&apos;s chat with Vera on your website goes quiet for 30 minutes, admins get the whole conversation, the visitor&apos;s details, and what to do next.
             </p>
           </div>
           <Switch
@@ -472,6 +473,9 @@ export default function MarketingContextPage() {
           </div>
         </div>
       </GlassPanel>
+      {settingsQ.data?.sales_play && (
+        <SalesPlayPanel key={JSON.stringify(settingsQ.data.sales_play)} saved={settingsQ.data.sales_play} inherited={settingsQ.data.sales_play_inherited} orgSlug={orgSlug} />
+      )}
       <ContactProfilesPanel settings={settingsQ.data} loading={settingsQ.isLoading} orgSlug={orgSlug} />
       {settingsQ.isSuccess && <CompetitorsPanel key={(settingsQ.data?.competitors ?? []).join("|")} saved={settingsQ.data?.competitors ?? []} orgSlug={orgSlug} />}
       {settingsQ.isSuccess && (

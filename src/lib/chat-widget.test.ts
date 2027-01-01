@@ -39,6 +39,7 @@ beforeEach(() => {
   delete (window as unknown as { __veraLoaded?: boolean }).__veraLoaded;
   document.body.innerHTML = "";
   sessionStorage.clear();
+  localStorage.clear();
   // The widget reads its config at load; no test reaches the network.
   vi.stubGlobal("fetch", vi.fn(async () => ({ ok: false, status: 503, json: async () => ({}) })));
 });
@@ -299,14 +300,14 @@ describe("chat widget forms", () => {
 describe("chat widget forms on a Forever business's page", () => {
   const page = { tenant: "demo-aloe", "business-type": "flp" };
   const cases: { ask: string; intent?: string; form: string | null }[] = [
-    { ask: "Book a call", intent: "book_call", form: "Book a Call" },
-    { ask: "Book a call", intent: "escalate", form: "Book a Call" },
-    { ask: "Please call me tomorrow", form: "Book a Call" },
+    { ask: "Book a call", intent: "book_call", form: "Book a call" },
+    { ask: "Book a call", intent: "escalate", form: "Book a call" },
+    { ask: "Please call me tomorrow", form: "Book a call" },
     { ask: "Can I talk to a person?", intent: "escalate", form: "Send a Message" },
     { ask: "Send us a message", form: "Send a Message" },
     { ask: "My order arrived broken, can I talk to someone?", intent: "escalate", form: "Get help" },
-    { ask: "I want to join", form: "Join the Business" },
-    { ask: "Nataka kujiunga", form: "Join the Business" },
+    { ask: "I want to join", form: "Join the business" },
+    { ask: "Nataka kujiunga", form: "Join the business" },
     { ask: "How do I learn more about the aloe gel?", form: null },
     { ask: "How does the business work?", intent: "business_opp", form: null },
     { ask: "gshsj hdhd", intent: "unclear", form: null },
@@ -333,4 +334,156 @@ describe("chat widget forms on a Forever business's page", () => {
     const said = shadow.querySelector(".msg.bot")!.textContent;
     expect(said).toContain("I am Amani Aloe. Our Aloe Vera Gel");
   });
+});
+
+// 31 December 2026: a visitor who asked for a price or a town got a question back ("what's your
+// number?") and nothing to answer it with. The server names the next step (marketflow-ai
+// internal/rag/closing.go) and the window opens it.
+describe("chat widget next step", () => {
+  const page = { tenant: "demo-aloe", "business-type": "flp" };
+  const form = {
+    key: "price_and_delivery", title: "Get the full price to your town", benefit: "I'll send you the total with the best courier.", button: "Send me the total",
+    done: "Thank you! The total comes to you on {phone}.", ask: { name: "wants", label: "Which product, and your town", placeholder: "e.g. aloe gel, Kisumu" },
+    value: "Toothgel, Kisumu", privacy: "https://example.com/privacy",
+  };
+  const video = { url: "https://www.youtube.com/watch?v=abcdefghijk", title: "See how it works" };
+
+  // The window takes one message every two seconds: each question here comes five seconds later.
+  const realNow = Date.now.bind(Date);
+  let later = 0;
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  /** Sends a question; the answer streams back with these events, as marketflow-ai sends them. */
+  async function stream(shadow: ShadowRoot, question: string, answer: string, meta: Record<string, unknown>, late?: unknown) {
+    const events = [{ type: "meta", data: { session_id: "5b0c1f4e-7d1e-4c55-9a51-3f3f0d0b7a10", ...meta } }, { type: "delta", content: answer }];
+    const lines = [...events, ...(late === undefined ? [] : [{ type: "next", data: late }])].map((e) => `data: ${JSON.stringify(e)}\n\n`).join("");
+    const mock = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>(async () => new Response(`${lines}data: [DONE]\n\n`, { headers: { "Content-Type": "text/event-stream" } }));
+    vi.stubGlobal("fetch", mock);
+    later += 5000;
+    vi.spyOn(Date, "now").mockImplementation(() => realNow() + later);
+    const before = shadow.querySelectorAll(".msg.bot .msg-tools").length;
+    (shadow.getElementById("vera-input") as HTMLInputElement).value = question;
+    shadow.getElementById("vera-form")!.dispatchEvent(new Event("submit", { cancelable: true }));
+    await vi.waitFor(() => expect(shadow.querySelectorAll(".msg.bot .msg-tools").length).toBe(before + 1));
+    await vi.waitFor(() => expect((shadow.querySelector("#vera-form button[type=submit]") as HTMLButtonElement).disabled).toBe(false));
+    return JSON.parse(String(mock.mock.calls[0][1]?.body));
+  }
+  const fill = (shadow: ShadowRoot, values: Record<string, string>) => {
+    for (const [k, v] of Object.entries(values)) (shadow.querySelector(`#vf-${k}`) as HTMLInputElement).value = v;
+  };
+
+  it("opens the form with what the visitor said and sends it with the step's name", async () => {
+    const shadow = loadWidget(page);
+    const sent = await stream(shadow, "How much is the toothgel to Kisumu?", "It is KES 1,372.", { intent: "product_qa", next: { topic: "buy", form } });
+    expect(sent.no_form).toBeUndefined();
+    const box = shadow.querySelector(".vera-form")!;
+    expect(box.textContent).toContain(form.title);
+    expect(box.textContent).toContain(form.benefit);
+    expect(box.querySelector("label.vf-label")?.textContent).toBe(form.ask.label);
+    expect((shadow.querySelector("#vf-ask") as HTMLInputElement).value).toBe("Toothgel, Kisumu");
+    expect((shadow.querySelector("#vf-whatsapp_consent") as HTMLInputElement).checked).toBe(true);
+    expect(box.querySelector(".vf-note")?.textContent).toContain("on WhatsApp too while the box is ticked");
+    expect(box.querySelector(".vf-note a")?.getAttribute("href")).toBe(form.privacy);
+
+    const posted = vi.fn<(url: string, init?: RequestInit) => Promise<unknown>>(async () => ({ ok: true, status: 201, json: async () => ({ id: "l" }) }));
+    vi.stubGlobal("fetch", posted);
+    fill(shadow, { name: "Jane Doe", email: "jane@example.com" });
+    (box.querySelector(".vf-submit") as HTMLButtonElement).click();
+    expect(box.textContent).toContain("Please fill in: Phone / WhatsApp"); // email and phone on every form
+    expect(posted).not.toHaveBeenCalled();
+    fill(shadow, { phone: "0712 345 678" });
+    (box.querySelector(".vf-submit") as HTMLButtonElement).click();
+    await vi.waitFor(() => expect(shadow.querySelector(".vera-form")).toBeNull());
+    const body = JSON.parse(String(posted.mock.calls[0][1]?.body));
+    expect(body).toMatchObject({ source: "vera_widget_next", answers: { step: "price_and_delivery", wants: "Toothgel, Kisumu" }, whatsapp_consent: true, whatsapp_preselected: true, session_id: "5b0c1f4e-7d1e-4c55-9a51-3f3f0d0b7a10" });
+    const bubbles = shadow.querySelectorAll(".msg.bot");
+    expect(bubbles[bubbles.length - 1].textContent).toContain("The total comes to you on 0712 345 678.");
+
+    // Sent once: the server is told, and nothing opens by itself any more.
+    const next = await stream(shadow, "And the lotion?", "It is KES 2,374.", { intent: "product_qa", next: { topic: "buy", form } });
+    expect(next.no_form).toBe(true);
+    expect(shadow.querySelector(".vera-form")).toBeNull();
+  });
+
+  it("does not bring a closed form back, but keeps the way open for someone who asks", async () => {
+    const shadow = loadWidget(page);
+    await stream(shadow, "How much is the toothgel?", "It is KES 1,372.", { intent: "product_qa", next: { topic: "buy", form } });
+    (shadow.querySelector(".vera-form .vf-close") as HTMLButtonElement).click();
+    expect((await stream(shadow, "ok, and the gelly?", "KES 2,374.", { intent: "product_qa", next: { topic: "buy", form } })).no_form).toBe(true);
+    expect(shadow.querySelector(".vera-form")).toBeNull();
+    await stream(shadow, "How do I join?", "Happy to have you.", { intent: "recruitment" });
+    expect(shadow.querySelector(".vera-form")).toBeNull();
+    const chip = [...shadow.querySelectorAll<HTMLButtonElement>("button.chip")].find((b) => b.textContent === "Join the business")!;
+    chip.click();
+    expect(shadow.querySelector(".vera-form")?.textContent).toContain("Join the business");
+    (shadow.querySelector(".vera-form .vf-close") as HTMLButtonElement).click();
+    await stream(shadow, "Please call me", "Of course.", { intent: "book_call" });
+    expect(shadow.querySelector(".vera-form")?.textContent).toContain("Book a call");
+  });
+
+  it("offers a choice when the step has one", async () => {
+    const shadow = loadWidget(page);
+    const pick = { ...form, key: "match", ask: { name: "wants", label: "What would you like to look after?", options: ["Skin and face", "Hair and body"] }, value: "" };
+    await stream(shadow, "which one is good?", "Tell me more.", { intent: "product_qa", next: { topic: "advice", form: pick } });
+    const select = shadow.querySelector("#vf-ask") as HTMLSelectElement;
+    expect([...select.options].map((o) => o.value)).toEqual(["", "Skin and face", "Hair and body"]);
+    expect(select.value).toBe("");
+  });
+
+  it("plays the video in the chat after a tap and links the booking page", async () => {
+    const shadow = loadWidget(page);
+    await stream(shadow, "How does the business work?", "You join under us.", {
+      intent: "business_opp", next: { topic: "business", video, call: { title: "Talk to a business owner", label: "Book a call", url: "https://example.com/book/amani" } },
+    });
+    const card = shadow.querySelector(".vera-video")!;
+    expect(card.querySelector("iframe")).toBeNull(); // no player before the tap
+    expect(card.querySelector("img")?.getAttribute("src")).toBe("https://i.ytimg.com/vi/abcdefghijk/hqdefault.jpg");
+    expect(card.querySelector(".vv-foot a")?.getAttribute("href")).toBe(video.url);
+    const go = shadow.querySelector(".vera-call .vc-go")!;
+    expect([go.textContent, go.getAttribute("href")]).toEqual(["Book a call", "https://example.com/book/amani"]);
+    expect(shadow.querySelector(".vera-form")).toBeNull();
+    (card.querySelector("button") as HTMLButtonElement).click();
+    const frame = card.querySelector("iframe")!;
+    expect(frame.src).toMatch(/^https:\/\/www\.youtube-nocookie\.com\/embed\/abcdefghijk\?autoplay=1/);
+    // Asked again: the video that plays stays, and there is one button, not two.
+    await stream(shadow, "and how does it work again?", "Like this.", { intent: "business_opp", next: { topic: "business", video, call: { label: "Book a call", url: "https://example.com/book/amani" } } });
+    expect(shadow.querySelector(".vera-video iframe")).toBe(frame);
+    expect(shadow.querySelectorAll(".vera-video")).toHaveLength(1);
+    expect(shadow.querySelectorAll(".vera-call")).toHaveLength(1);
+  });
+
+  it("opens the call form where the business has no booking page, and never frames an unknown site", async () => {
+    const shadow = loadWidget({ tenant: "acme-shop" });
+    await stream(shadow, "how does it work", "Simple.", { next: { topic: "business", video: { url: "https://videos.example.com/a", title: "Tour" }, call: { title: "Talk to us", label: "Book a call" } } });
+    expect(shadow.querySelector(".vera-video")).toBeNull();
+    expect([...shadow.querySelectorAll("a.chip")].some((a) => a.getAttribute("href") === "https://videos.example.com/a")).toBe(true);
+    (shadow.querySelector(".vera-call .vc-go") as HTMLButtonElement).click();
+    expect(shadow.querySelector(".vera-form")?.textContent).toContain("Talk to us");
+    const other = loadWidgetAgain({ tenant: "acme-two" });
+    await stream(other, "how does it work", "Simple.", { next: { topic: "business", video: { url: "javascript:alert(1)" }, call: { label: "Book a call", url: "javascript:alert(1)" } } });
+    expect(other.querySelector(".vera-body, #vera-body")!.innerHTML).not.toContain("javascript:");
+  });
+
+  it("opens the form for a promise the finished answer made", async () => {
+    const shadow = loadWidget({ tenant: "acme-shop" });
+    const confirm = { key: "confirm", title: "Where should I send it?", benefit: "B", button: "Send it to me", done: "It comes to {phone}.", ask: { name: "wants", label: "Anything to add?", placeholder: "Optional" } };
+    await stream(shadow, "Where can I park?", "I'll confirm that for you.", { intent: "general" }, { form: confirm });
+    expect(shadow.querySelector(".vera-form")?.textContent).toContain("Where should I send it?");
+  });
+
+  it("shows no product code and no case credits", async () => {
+    const shadow = loadWidget(page);
+    await stream(shadow, "aloe lips", "Here it is.", { products: [{ name: "Aloe Lips", product_code: "022", cc_value: 0.02, price: "KES 563", buy_url: "https://shop.example.com/1" }, { product_code: "061", cc_value: 0.1 }] });
+    const text = [...shadow.querySelectorAll(".card")].map((c) => c.textContent).join(" ");
+    expect(text).toContain("KES 563");
+    expect(text).not.toMatch(/\bCC\b|022|061/);
+  });
+
+  function loadWidgetAgain(data: Record<string, string>) {
+    delete (window as unknown as { __veraLoaded?: boolean }).__veraLoaded;
+    document.getElementById("vera-root")?.remove();
+    return loadWidget(data);
+  }
 });

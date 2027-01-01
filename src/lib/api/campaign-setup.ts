@@ -26,6 +26,8 @@ export interface LeadPageResult {
   page: string;
   linked: number;
   refused: string[] | null;
+  /** Google takes longer than the page can wait: the work goes on by itself and page is empty. */
+  working?: boolean;
 }
 
 export const campaignSetupApi = {

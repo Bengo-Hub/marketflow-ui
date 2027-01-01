@@ -36,7 +36,8 @@ describe("FunnelForm", () => {
     type(/your name/i, "Test Visitor");
     type(/email/i, "visitor@example.com");
     type(/phone/i, "0712 345 678");
-    fireEvent.click(screen.getByRole("checkbox"));
+    expect((screen.getByRole("checkbox") as HTMLInputElement).checked).toBe(true);
+    expect(screen.getByText(/By sending, you agree that Demo Aloe may contact you/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Contact me" }));
     await waitFor(() => expect(screen.getByRole("status").textContent).toContain("Demo Aloe will be in touch"));
     expect(send).toHaveBeenCalledTimes(1);
@@ -49,8 +50,21 @@ describe("FunnelForm", () => {
         source: "funnel",
         funnel_slug: "aloe-gel",
         whatsapp_consent: true,
+        whatsapp_preselected: true,
       }),
     );
+  });
+
+  it("sends an unticked WhatsApp box as a no", async () => {
+    send.mockResolvedValue(undefined);
+    open();
+    type(/your name/i, "Test Visitor");
+    type(/email/i, "visitor@example.com");
+    type(/phone/i, "0712 345 678");
+    fireEvent.click(screen.getByRole("checkbox"));
+    fireEvent.click(screen.getByRole("button", { name: "Contact me" }));
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(1));
+    expect(send).toHaveBeenCalledWith("demo-aloe", expect.objectContaining({ whatsapp_consent: false, whatsapp_preselected: true }));
   });
 
   it("says what is missing and sends nothing", () => {

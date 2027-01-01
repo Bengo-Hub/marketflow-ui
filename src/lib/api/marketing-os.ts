@@ -138,6 +138,32 @@ export interface OSSettings {
   vera_voice?: VeraVoice;
   /** The platform's voice, read only. */
   vera_voice_platform?: VeraVoice;
+  /** What Vera tells about delivery, couriers and stories. A field equal to the standard is not stored. */
+  sales_play?: SalesPlay;
+  /** The standard for this type of business, read only. */
+  sales_play_inherited?: SalesPlay;
+}
+
+/** marketflow-api internal/platform/salesplay Own. */
+export interface SalesPlay {
+  delivery?: string;
+  couriers?: SalesCourier[];
+  proof?: SalesProof[];
+}
+
+export interface SalesCourier {
+  name: string;
+  /** Words a customer reads, such as "about KES 300"; empty when nothing is published. */
+  price?: string;
+  /** Towns it reaches; empty means everywhere. */
+  towns?: string[];
+  note?: string;
+}
+
+export interface SalesProof {
+  text: string;
+  source?: string;
+  url?: string;
 }
 
 /** Vera's chat voice: light humour or none, and whether she mixes English and Swahili as the visitor does. */

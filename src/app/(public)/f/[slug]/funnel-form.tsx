@@ -44,8 +44,10 @@ export function FunnelForm({
   const fields = withContactFields(ownFields);
   const [values, setValues] = useState<Record<string, string>>({});
   // The lead's own "OK to contact me on WhatsApp" tick: follow-ups go by WhatsApp only with it
-  // (Kenya Data Protection Act). Shown only when the form asks for a phone number.
-  const [waConsent, setWaConsent] = useState(false);
+  // (Kenya Data Protection Act). Shown only when the form asks for a phone number. Ticked from the
+  // start (owner, 31 December 2026), so the line at the button says what sending agrees to: silence
+  // alone is no consent (General Regulations 2021, 4(4)(a)).
+  const [waConsent, setWaConsent] = useState(true);
   const asksPhone = fields.some((f) => f.key === "phone");
   const [submitting, setSubmitting] = useState(false);
   const [done, setDone] = useState(false);
@@ -79,6 +81,8 @@ export function FunnelForm({
         funnel_slug: funnelSlug,
         ...(variant ? { funnel_variant: variant } : {}),
         whatsapp_consent: asksPhone && waConsent,
+        // The box was ticked when the form opened, so an empty one is the visitor's "no".
+        ...(asksPhone ? { whatsapp_preselected: true } : {}),
       });
       setDone(true);
     } catch (err) {
@@ -171,8 +175,13 @@ export function FunnelForm({
             {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
             {submitting ? "Sending..." : ctaText || "Send"}
           </button>
+          {asksPhone && (
+            <p className={`mt-3 text-xs text-muted-foreground ${prominent ? "text-center" : ""}`}>
+              By sending, you agree that {businessName || "we"} may contact you about this, on WhatsApp too while the box is ticked.
+            </p>
+          )}
           {prominent && (
-            <p className="mt-3 flex items-center justify-center gap-1.5 text-center text-xs text-muted-foreground">
+            <p className="mt-2 flex items-center justify-center gap-1.5 text-center text-xs text-muted-foreground">
               <Lock className="h-3.5 w-3.5 shrink-0" aria-hidden />
               {businessName ? `Only ${businessName} sees your details, to reply to you.` : "Your details are used only to reply to you."}
             </p>

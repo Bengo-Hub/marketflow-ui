@@ -430,9 +430,7 @@ function Block({
         <div className="min-w-0">
           <h2 className="font-display text-xl font-semibold">{step.product_name || step.title || "Featured product"}</h2>
           {step.description && <p className="mt-1 text-sm text-muted-foreground">{step.description}</p>}
-          <p className="mt-2 text-sm font-semibold tabular">
-            {[step.product_price, step.product_cc ? `CC ${step.product_cc}` : ""].filter(Boolean).join("   ")}
-          </p>
+          {step.product_price && <p className="mt-2 text-sm font-semibold tabular">{step.product_price}</p>}
           {href && (
             <a href={href} target="_blank" rel="noreferrer" className={`${btn} ${wide} mt-4`}>
               <ShoppingBag className="h-4 w-4" />

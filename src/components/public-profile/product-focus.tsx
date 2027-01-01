@@ -24,7 +24,7 @@ export function ProductFocus({
   const img = safeUrl(product.image_url);
   const wa = whatsAppLink(whatsapp, `Hi ${business}, I want to order ${product.name}.`);
   const meta = JSON.stringify({ item: product.flp_item_code ?? product.name });
-  const price = product.price_label ?? (product.cc ? `CC ${product.cc}` : "");
+  const price = product.price_label;
   const quiet = "inline-flex min-h-11 items-center gap-2 rounded-xl border border-border bg-background/70 px-5 text-sm font-semibold hover:border-primary/50";
   const strong = "inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground shadow-soft hover:bg-primary-dark";
   return (
