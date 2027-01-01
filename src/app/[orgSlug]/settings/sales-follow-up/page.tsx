@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Handshake, Save } from "lucide-react";
+import { WhatsAppCreditsNote } from "@/components/billing/whatsapp-credits-note";
 import { Button } from "@/components/ui/button";
 import { MoneyInput } from "@bengo-hub/shared-ui-lib/payments";
 import { Switch } from "@/components/ui/switch";
@@ -54,6 +55,7 @@ function SalesFollowUpForm({ data }: { data: TenantProfile }) {
           </div>
           <Switch checked={autoReply} onCheckedChange={setAutoReply} aria-label="Let the assistant answer leads" />
         </div>
+        {autoReply && <WhatsAppCreditsNote className="mt-3" />}
       </GlassPanel>
 
       <GlassPanel title="When you take over" description="A lead who asks for a person always comes to you, and the assistant stops answering them.">

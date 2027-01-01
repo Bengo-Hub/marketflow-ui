@@ -6,6 +6,7 @@ import { useParams, useRouter } from "next/navigation";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { ArrowLeft, Mail, Phone, Trash2, UserRound } from "lucide-react";
+import { WhatsAppCreditsNote } from "@/components/billing/whatsapp-credits-note";
 import { WhatsAppIcon } from "@/components/public-profile/whatsapp-icon";
 import { ActivityTimeline } from "@/components/crm/activity-timeline";
 import { CustomFieldsPanel } from "@/components/crm/custom-fields-panel";
@@ -141,19 +142,22 @@ export default function LeadDetailPage() {
               )
             ) : (
               !restricted && (
-                <div className="mt-5 flex flex-col gap-3 rounded-2xl border border-border bg-background/60 p-4 text-sm sm:flex-row sm:items-center sm:justify-between">
-                  <p className="text-muted-foreground">
-                    Follow-up messages and the assistant can still message this lead. Talking to them yourself? Changing the status or logging a call or message also stops them.
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => stop.mutate()}
-                    disabled={stop.isPending}
-                    className="inline-flex h-10 shrink-0 items-center justify-center rounded-xl border border-border bg-background px-4 text-sm font-medium hover:bg-muted disabled:opacity-60"
-                  >
-                    {stop.isPending ? "Stopping…" : "Stop automatic messages"}
-                  </button>
-                </div>
+                <>
+                  <div className="mt-5 flex flex-col gap-3 rounded-2xl border border-border bg-background/60 p-4 text-sm sm:flex-row sm:items-center sm:justify-between">
+                    <p className="text-muted-foreground">
+                      Follow-up messages and the assistant can still message this lead. Talking to them yourself? Changing the status or logging a call or message also stops them.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => stop.mutate()}
+                      disabled={stop.isPending}
+                      className="inline-flex h-10 shrink-0 items-center justify-center rounded-xl border border-border bg-background px-4 text-sm font-medium hover:bg-muted disabled:opacity-60"
+                    >
+                      {stop.isPending ? "Stopping…" : "Stop automatic messages"}
+                    </button>
+                  </div>
+                  {l.phone && <WhatsAppCreditsNote className="mt-3" />}
+                </>
               )
             )}
             <div className="mt-5">

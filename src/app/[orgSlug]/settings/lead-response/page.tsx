@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { BellRing, ExternalLink, RotateCcw, Save } from "lucide-react";
+import { WhatsAppCreditsNote } from "@/components/billing/whatsapp-credits-note";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
@@ -112,6 +113,7 @@ function LeadResponseForm({ data }: { data: LeadResponseResponse }) {
                 : "No follow-up messages are set up."}
             </p>
           )}
+          {v.follow_up && <WhatsAppCreditsNote />}
         </div>
       </GlassPanel>
 

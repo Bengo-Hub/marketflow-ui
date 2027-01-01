@@ -273,6 +273,7 @@ Plan: `.claude/plans/marketflow-ui-glass-revamp-2026-10-23.md`. Design rules: `d
 |---|---|---|
 | settings/billing | Plan, this period's usage, and AI credit, WhatsApp and SMS balances from subscriptions-api; bundles bought through the shared `TreasuryPaymentModal`. Hard-coded limits, the 5% fee card and the wallet top-up removed. Money already in a Treasury wallet shows read-only (the old page called a wallet path that never existed) | `12c7851` |
 | platform/billing | AI credits per business (search, status filter, paging) and a grant dialog with a reason and an idempotency key. The service-charge editor and a plan override that called a route which doesn't exist are gone; plans link to the pricing console | `12c7851` |
+| WhatsApp credits where messages go out (2027-01-01) | `components/billing/whatsapp-credits-note.tsx`: what is left for WhatsApp in KES, all kinds together, with a buy button. On the lead page, Sales follow-up and Lead response. At zero it says that nothing is sent on WhatsApp. Hidden while the balance is unknown and for a business that is never billed | this commit |
 | `lib/api/client.ts` | `subscriptionsClient`: same token and 401 refresh, tenant identity headers only | `12c7851` |
 | `/api/subscription` | Forwards the caller's own token instead of the platform service key, so it can no longer read any tenant's plan by id | `12c7851` |
 | subscriptions-api seed | `SC_MARKETFLOW_ADS` deactivated on the next seed run (kept for history, like `SC_MARKETFLOW_AI_CREDIT`) | subscriptions-api `591c72a` |
