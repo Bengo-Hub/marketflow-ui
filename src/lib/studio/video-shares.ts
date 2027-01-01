@@ -71,7 +71,7 @@ export function groupShares(list: VideoShare[]) {
 
 /** The platform setting creative.video_sharing (marketflow-api videoshare.DefaultPolicy). */
 export const VIDEO_SHARING_DEFAULT =
-  '{"enabled":true,"mode":"pairs","pairs":["codevertex>codevertex-demo"],"max_pending":5,"requests_per_day":10,"share_days":30,"pending_days":14,"code_days":7,"required_feature":""}';
+  '{"enabled":true,"mode":"similar","pairs":["codevertex>codevertex-demo"],"similar":["retail,ecommerce","restaurant,hospitality"],"max_pending":5,"requests_per_day":10,"share_days":30,"pending_days":14,"code_days":7,"required_feature":""}';
 
 /** Checks a creative.video_sharing value: a JSON object, a known mode and source>target pairs. */
 export function validateVideoSharing(v: string): string | null {
@@ -85,7 +85,10 @@ export function validateVideoSharing(v: string): string | null {
   if (!o || typeof o !== "object" || Array.isArray(o)) return "Enter a JSON object.";
   const p = o as Record<string, unknown>;
   if (p.enabled !== undefined && typeof p.enabled !== "boolean") return "enabled is true or false.";
-  if (p.mode !== undefined && p.mode !== "pairs" && p.mode !== "open") return 'mode is "pairs" or "open".';
+  if (p.mode !== undefined && !["similar", "pairs", "open"].includes(p.mode as string)) return 'mode is "similar", "pairs" or "open".';
+  if (p.similar !== undefined && (!Array.isArray(p.similar) || p.similar.some((x) => typeof x !== "string" || !/^\s*\w+(\s*,\s*\w+)+\s*$/.test(x)))) {
+    return 'similar is a list of groups of business types like ["retail,ecommerce"].';
+  }
   if (p.pairs !== undefined) {
     if (!Array.isArray(p.pairs) || p.pairs.some((x) => typeof x !== "string" || !/^\s*[\w*-]+\s*>\s*[\w*-]+\s*$/.test(x))) {
       return 'pairs is a list like ["codevertex>codevertex-demo"]; * matches any business.';

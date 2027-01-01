@@ -179,7 +179,7 @@ export const CREATIVE_SETTINGS: CreativeSetting[] = [
   {
     key: "creative.video_sharing",
     label: "Video sharing between businesses",
-    hint: 'JSON. enabled turns sharing on or off; mode "pairs" allows only the listed "source>target" usernames (* matches any), "open" any two businesses; limits: max_pending, requests_per_day, share_days, pending_days, code_days; required_feature names a plan feature both need. A tenant row can only switch it off or set its own limits.',
+    hint: 'JSON. enabled turns sharing on or off; mode "similar" allows businesses of the same type, of types in one group under similar, and the listed pairs, "pairs" only the listed "source>target" usernames (* matches any), "open" any two businesses; limits: max_pending, requests_per_day, share_days, pending_days, code_days; required_feature names a plan feature both need. A tenant row can only switch it off or set its own limits.',
     fallback: VIDEO_SHARING_DEFAULT,
     multiline: true,
     validate: validateVideoSharing,

@@ -59,9 +59,9 @@ export function RequestVideoDialog({ open, onOpenChange }: { open: boolean; onOp
             label="Business username or share code"
             required
             htmlFor="share-business"
-            hint={code ? "A share code names one video." : "The name in their public page link, for example codevertex. They pick the video when they approve."}
+            hint={code ? "A share code names one video." : "The last part of their public page link. It has to be a business of a similar kind to yours. They pick the video when they approve."}
           >
-            <Input id="share-business" value={business} autoComplete="off" onChange={(e) => setBusiness(e.target.value)} placeholder="codevertex or VS-XXXX-XXXX" />
+            <Input id="share-business" value={business} autoComplete="off" onChange={(e) => setBusiness(e.target.value)} placeholder="their-username or VS-XXXX-XXXX" />
           </Field>
           <Field label="Note to them" htmlFor="share-note" hint={`${note.length}/${NOTE_LIMIT}. Say which video you want and where you will post it.`}>
             <Textarea id="share-note" rows={3} maxLength={NOTE_LIMIT} value={note} onChange={(e) => setNote(e.target.value)} />
@@ -116,8 +116,8 @@ export function ShareVideoDialog({ open, onOpenChange, versionId }: { open: bool
               offer.mutate({ versionId, business: business.trim(), note: note.trim() || undefined }, { onSuccess: () => onOpenChange(false) });
             }}
           >
-            <Field label="Business username" required htmlFor="offer-business" hint="The name in their public page link. Their admin accepts or declines.">
-              <Input id="offer-business" value={business} autoComplete="off" onChange={(e) => setBusiness(e.target.value)} placeholder="codevertex-demo" />
+            <Field label="Business username" required htmlFor="offer-business" hint="The last part of their public page link. It has to be a business of a similar kind to yours. Their admin accepts or declines.">
+              <Input id="offer-business" value={business} autoComplete="off" onChange={(e) => setBusiness(e.target.value)} placeholder="their-username" />
             </Field>
             <Field label="Note to them" htmlFor="offer-note">
               <Textarea id="offer-note" rows={2} maxLength={NOTE_LIMIT} value={note} onChange={(e) => setNote(e.target.value)} />

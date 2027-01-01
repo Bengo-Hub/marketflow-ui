@@ -76,6 +76,7 @@ describe("video shares", () => {
     expect(validateVideoSharing('{"pairs":["codevertex>*"]}')).toBeNull();
     expect(validateVideoSharing("[]")).toMatch(/JSON object/);
     expect(validateVideoSharing('{"mode":"everyone"}')).toMatch(/mode/);
+    expect(validateVideoSharing('{"similar":["retail"]}')).toMatch(/similar/);
     expect(validateVideoSharing('{"pairs":["codevertex"]}')).toMatch(/pairs/);
     expect(validateVideoSharing('{"share_days":0}')).toMatch(/share_days/);
   });
