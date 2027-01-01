@@ -39,6 +39,7 @@ export function ProductFocus({
         {tagline && `, ${tagline}`}
       </p>
       {price && <p className="mt-2 text-lg font-semibold tabular">{price}</p>}
+      {product.out_of_stock && <p className="mt-1 text-sm text-muted-foreground">Out of stock in the shop today. Ask when it is back.</p>}
       {product.description && <p className="mx-auto mt-3 max-w-prose text-[15px] leading-relaxed text-muted-foreground">{product.description}</p>}
       <div className="mt-6 flex flex-wrap justify-center gap-2.5">
         {wa && (

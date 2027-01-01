@@ -11,7 +11,10 @@ export interface Offering {
   description?: string;
   image_url?: string;
   url?: string;
+  /** The business's own price, else today's in its Forever shop (marketflow-api shop.Priced). */
   price_label?: string;
+  /** The Forever shop has run out of it. */
+  out_of_stock?: boolean;
   flp_item_code?: string;
   cc?: string;
   hidden?: boolean;
