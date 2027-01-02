@@ -178,7 +178,7 @@ export function TemplateFillDialog({
                 <p className="text-xs text-amber-700 dark:text-amber-400">
                   No social account is connected yet, so type the platforms here.{" "}
                   <Link href={`/${orgSlug}/settings/integrations`} className="font-medium underline underline-offset-2">
-                    Connect one in Settings, Integrations
+                    Connect one under Connected accounts
                   </Link>{" "}
                   to choose from your own accounts.
                 </p>

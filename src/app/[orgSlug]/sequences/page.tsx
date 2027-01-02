@@ -117,7 +117,7 @@ function SequenceForm({ initial, id, onDone }: { initial: SequenceInput; id?: st
         {emptyBody && <p className="mr-auto text-sm text-destructive">Every message needs text.</p>}
         <Button variant="outline" onClick={onDone}>Cancel</Button>
         <Button disabled={!f.name.trim() || emptyBody || save.isPending} onClick={() => save.mutate({ id, data: { ...f, name: f.name.trim() } }, { onSuccess: onDone })}>
-          {save.isPending ? "Saving..." : id ? "Save sequence" : "Create sequence"}
+          {save.isPending ? "Saving..." : id ? "Save follow-up" : "Create follow-up"}
         </Button>
       </DialogFooter>
     </>
@@ -177,14 +177,14 @@ export default function SequencesPage() {
     setPage(1);
   };
   const blank: SequenceInput = { name: "", trigger_event: "lead.created", active: true, steps: [{ delay_hours: 0, channel: "whatsapp", body: "Hi {{first_name}}, thanks for getting in touch with {{fbo_name}}. " }] };
-  const newBtn = <Button onClick={() => setEditing({ data: blank })}><Plus /> New sequence</Button>;
+  const newBtn = <Button onClick={() => setEditing({ data: blank })}><Plus /> New follow-up</Button>;
   const edit = (s: Sequence) =>
     setEditing({ id: s.id, data: { name: s.name, trigger_event: s.trigger_event, lead_type_filter: s.lead_type_filter ?? undefined, active: s.active, steps: s.steps } });
 
   const columns: DataTableColumn<Sequence>[] = [
     {
       key: "name",
-      header: "Sequence",
+      header: "Follow-up",
       primary: true,
       accessor: (s) => s.name,
       render: (s) => (
@@ -256,7 +256,7 @@ export default function SequencesPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader icon={<Repeat />} title="Follow-up sequences" description="Messages that go out on a schedule after someone becomes a lead." actions={has ? newBtn : <FeatureLock feature="email_sequences" mode="block">{newBtn}</FeatureLock>} />
+      <PageHeader icon={<Repeat />} title="Automatic follow-ups" description="Messages that go out by themselves, one after the other, once someone becomes a lead." actions={has ? newBtn : <FeatureLock feature="email_sequences" mode="block">{newBtn}</FeatureLock>} />
 
       <div className="space-y-3">
         <CapsuleTabs
@@ -266,7 +266,7 @@ export default function SequencesPage() {
           options={[{ value: "all", label: "All" }, { value: "true", label: "On" }, { value: "false", label: "Off" }]}
         />
         <ListFilterBar active={hasFilters} onClear={reset}>
-          <ListSearchInput search={search} label="Search sequences" placeholder="Search by name" />
+          <ListSearchInput search={search} label="Search follow-ups" placeholder="Search by name" />
           <ListSelectFilter options={SEQUENCE_TRIGGERS.map((t) => ({ value: t.value, label: t.label }))} value={trigger} onChange={(v) => { setTrigger(v); setPage(1); }} placeholder="Any start" />
         </ListFilterBar>
       </div>
@@ -283,16 +283,16 @@ export default function SequencesPage() {
         paging={{ page, limit: list.data?.limit || LIST_PAGE_SIZE, total, onPage: setPage }}
         emptyState={
           hasFilters ? (
-            <EmptyState icon={<Repeat />} title="No sequences match these filters" description="Change or clear the filters." action={<Button variant="outline" onClick={reset}>Clear filters</Button>} />
+            <EmptyState icon={<Repeat />} title="No follow-ups match these filters" description="Change or clear the filters." action={<Button variant="outline" onClick={reset}>Clear filters</Button>} />
           ) : (
-            <EmptyState icon={<Repeat />} title="No sequences yet" description="Welcome new leads on WhatsApp straight away, then follow up over the next days." action={has ? newBtn : undefined} />
+            <EmptyState icon={<Repeat />} title="No follow-ups yet" description="Welcome new leads on WhatsApp straight away, then follow up over the next days." action={has ? newBtn : undefined} />
           )
         }
       />
 
       <Dialog open={!!editing} onOpenChange={(o) => !o && setEditing(null)}>
         <DialogContent size="lg">
-          <DialogHeader><DialogTitle>{editing?.id ? "Edit sequence" : "New sequence"}</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle>{editing?.id ? "Edit follow-up" : "New follow-up"}</DialogTitle></DialogHeader>
           {editing && <SequenceForm key={editing.id ?? "new"} initial={editing.data} id={editing.id} onDone={() => setEditing(null)} />}
         </DialogContent>
       </Dialog>

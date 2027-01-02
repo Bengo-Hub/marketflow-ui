@@ -140,8 +140,8 @@ export default function CustomFieldsPage() {
     <div className="space-y-6">
       <PageHeader
         icon={<SlidersHorizontal />}
-        title="Custom fields"
-        description="Extra details you keep on leads, contacts and deals. They show on each record's page."
+        title="Extra details"
+        description="More things to note down about leads, contacts and deals, such as a birthday or a size. They show on each person's or deal's page."
         actions={!locked && <Button onClick={() => setEditing({})}><Plus /> Add field</Button>}
       />
       <CapsuleTabs label="Record type" value={entity} onChange={setEntity} options={ENTITIES} />
@@ -156,7 +156,7 @@ export default function CustomFieldsPage() {
         emptyState={
           <EmptyState
             icon={<SlidersHorizontal />}
-            title={`No fields on ${entityLabel} yet`}
+            title={`No extra details on ${entityLabel} yet`}
             description="For example: company size, preferred contact time, or how they heard about you."
             action={!locked && <Button onClick={() => setEditing({})}><Plus /> Add a field</Button>}
           />

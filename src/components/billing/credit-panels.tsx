@@ -21,8 +21,8 @@ export type CreditGroup = "ai_credits" | "whatsapp" | "sms";
 
 const SERVICE_META: Record<string, { icon: React.ReactNode; blurb: string }> = {
   ai_credits: { icon: <Zap />, blurb: "Used when the assistant answers, writes posts or makes posters and videos. Bundles never expire." },
-  whatsapp: { icon: <MessageCircle />, blurb: "Follow-up sequences and broadcasts sent on WhatsApp." },
-  sms: { icon: <Smartphone />, blurb: "Follow-up sequences and campaigns sent by SMS." },
+  whatsapp: { icon: <MessageCircle />, blurb: "Automatic follow-ups and messages to many people, sent on WhatsApp." },
+  sms: { icon: <Smartphone />, blurb: "Automatic follow-ups and campaigns sent by SMS." },
 };
 
 const REASON_TEXT: Record<string, string> = {

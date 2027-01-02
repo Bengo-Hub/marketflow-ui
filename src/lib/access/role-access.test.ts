@@ -29,20 +29,22 @@ const viewer = access("viewer");
 
 // The sidebar's shape (app-sidebar navGroups), kept to the hrefs the filter reads.
 const groups = [
+  { label: "Home", items: ["/dashboard", "/year-in-review", "/settings/billing", "/settings/integrations"].map((href) => ({ href })) },
   {
     label: "Marketing",
     items: [
-      "/dashboard", "/year-in-review", "/team", "/leads", "/contacts", "/campaigns", "/studio", "/inbox", "/funnels",
+      "/team", "/leads", "/contacts", "/campaigns", "/studio", "/inbox", "/funnels",
       "/sequences", "/chat", "/meetings", "/short-links", "/knowledge",
     ].map((href) => ({ href })),
   },
-  { label: "CRM", items: ["/crm/deals", "/crm/accounts", "/crm/activities", "/crm/tasks", "/crm/segments"].map((href) => ({ href })) },
+  { label: "Sales", items: ["/crm/deals", "/crm/accounts", "/crm/activities", "/crm/tasks", "/crm/segments"].map((href) => ({ href })) },
+  {
+    label: "Your business",
+    items: ["/settings/marketing-context", "/settings/profile", "/settings/testimonials", "/settings/invite"].map((href) => ({ href })),
+  },
   {
     label: "Settings",
-    items: [
-      "/settings", "/settings/profile", "/settings/testimonials", "/settings/marketing-context", "/settings/team",
-      "/settings/integrations", "/settings/custom-fields", "/settings/agents", "/settings/billing", "/settings/audit",
-    ].map((href) => ({ href })),
+    items: ["/settings", "/settings/team", "/settings/custom-fields", "/settings/agents", "/settings/audit"].map((href) => ({ href })),
   },
 ];
 
@@ -51,8 +53,8 @@ const hrefs = (gs: { label: string; items: { href: string }[] }[]) => gs.flatMap
 describe("filterNavGroups", () => {
   it("leaves the app reviewer only what Meta's reviewers test", () => {
     const got = filterNavGroups(groups, reviewer);
-    expect(hrefs(got)).toEqual(["/dashboard", "/leads", "/campaigns", "/studio", "/inbox", "/settings/integrations"]);
-    expect(got.map((g) => g.label)).toEqual(["Marketing", "Settings"]);
+    expect(hrefs(got)).toEqual(["/dashboard", "/settings/integrations", "/leads", "/campaigns", "/studio", "/inbox"]);
+    expect(got.map((g) => g.label)).toEqual(["Home", "Marketing"]);
   });
 
   it("changes nothing for the other roles, a platform owner, or while the role is unknown", () => {

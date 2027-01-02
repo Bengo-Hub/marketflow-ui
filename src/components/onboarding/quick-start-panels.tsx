@@ -25,7 +25,7 @@ export function PlanStepPanel({ done }: { done: boolean }) {
   return (
     <div className="space-y-3 text-sm">
       <p className="text-muted-foreground">
-        Plans differ in how many AI credits you get each month, video ads, the ad autopilot and removing the Codevertex badge. You can change plan at any time from Billing.
+        Plans differ in how many AI credits you get each month, video ads, the ad autopilot and removing the Codevertex badge. You can change plan at any time under Plan and credits.
       </p>
       <div className="flex flex-wrap gap-2">
         <a href={plansHref()} target="_blank" rel="noreferrer" className={buttonVariants({ size: "sm" })}>
@@ -82,7 +82,7 @@ export function ShareStepPanel({ slug, businessName, done }: { slug: string; bus
   if (!link) {
     return (
       <p className="text-sm text-muted-foreground">
-        Add your website in Settings, Profile, and its link shows here ready to share.
+        Add your website under Your public page, and its link shows here ready to share.
       </p>
     );
   }

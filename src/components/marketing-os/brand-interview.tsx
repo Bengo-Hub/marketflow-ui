@@ -48,7 +48,7 @@ export function BrandInterview({ onDraft }: { onDraft: (bc: BrandContext) => voi
         toast.error(step?.error || "The strategist could not draft it this time. Try again in a minute.");
       }
     },
-    onError: (e) => toast.error(apiError(e, "Could not draft the brand context")),
+    onError: (e) => toast.error(apiError(e, "Could not draft your business details")),
   });
 
   return (

@@ -24,10 +24,10 @@ export function useSaveAccount() {
   return useMutation({
     mutationFn: ({ id, data }: { id?: string; data: AccountInput }) => (id ? accountsApi.update(id, data) : accountsApi.create(data)),
     onSuccess: (_a, v) => {
-      toast.success(v.id ? "Account saved" : "Account added");
+      toast.success(v.id ? "Company saved" : "Company added");
       void qc.invalidateQueries({ queryKey: ["accounts"] });
     },
-    onError: (e) => toast.error(apiErrorMessage(e, "Could not save the account")),
+    onError: (e) => toast.error(apiErrorMessage(e, "Could not save the company")),
   });
 }
 
@@ -36,10 +36,10 @@ export function useRemoveAccount() {
   return useMutation({
     mutationFn: (id: string) => accountsApi.remove(id),
     onSuccess: () => {
-      toast.success("Account deleted");
+      toast.success("Company deleted");
       void qc.invalidateQueries({ queryKey: ["accounts"] });
     },
-    onError: (e) => toast.error(apiErrorMessage(e, "Could not delete the account")),
+    onError: (e) => toast.error(apiErrorMessage(e, "Could not delete the company")),
   });
 }
 
@@ -57,10 +57,10 @@ export function useSaveSegment() {
       // Count the members straight away so the card shows a real number.
       const id = v.id ?? (s as Segment).id;
       if (id) await segmentsApi.evaluate(id).catch(() => undefined);
-      toast.success(v.id ? "Segment saved" : "Segment created");
+      toast.success(v.id ? "Group saved" : "Group created");
       void qc.invalidateQueries({ queryKey: ["segments"] });
     },
-    onError: (e) => toast.error(apiErrorMessage(e, "Could not save the segment")),
+    onError: (e) => toast.error(apiErrorMessage(e, "Could not save the group")),
   });
 }
 
@@ -72,9 +72,9 @@ export function useSegmentAction() {
       else await segmentsApi.remove(id);
     },
     onSuccess: (_r, v) => {
-      toast.success(v.action === "count" ? "Members recounted" : "Segment deleted");
+      toast.success(v.action === "count" ? "Members recounted" : "Group deleted");
       void qc.invalidateQueries({ queryKey: ["segments"] });
     },
-    onError: (e) => toast.error(apiErrorMessage(e, "Could not update the segment")),
+    onError: (e) => toast.error(apiErrorMessage(e, "Could not update the group")),
   });
 }

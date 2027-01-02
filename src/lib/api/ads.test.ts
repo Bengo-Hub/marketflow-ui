@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { liveShortfall, timeAgo } from "./ads";
+import { liveShortfall, timeAgo, toPay } from "./ads";
 
 describe("boost funding (Sprint 18 L62)", () => {
   it("prefers the live shortfall from the last check on Meta", () => {
@@ -8,6 +8,12 @@ describe("boost funding (Sprint 18 L62)", () => {
     expect(liveShortfall(undefined, quote)).toBe(3500);
     expect(liveShortfall({ funding: "prepaid", shortfall: 0 }, quote)).toBe(3500);
     expect(liveShortfall(undefined, { shortfall: 0, budget: 5000 })).toBe(5000);
+  });
+
+  it("adds the tax Meta takes off money that is loaded first", () => {
+    expect(toPay(4500, 16)).toBe(5220);
+    expect(toPay(3501, 16)).toBe(4062); // never a shilling short
+    expect(toPay(4500)).toBe(4500);
   });
 
   it("says how long ago the balance was checked", () => {

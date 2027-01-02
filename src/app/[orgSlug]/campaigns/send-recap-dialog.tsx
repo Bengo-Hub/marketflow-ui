@@ -125,7 +125,7 @@ export function SendRecapDialog({
               ]}
               value={segmentId}
               onChange={(v: string) => setSegmentId(v || ALL)}
-              placeholder={segments.isLoading ? "Loading segments..." : "Choose who gets it"}
+              placeholder={segments.isLoading ? "Loading your groups..." : "Choose who gets it"}
             />
           </Field>
 

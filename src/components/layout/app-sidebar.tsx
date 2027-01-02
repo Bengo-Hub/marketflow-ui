@@ -45,38 +45,60 @@ interface NavGroup {
   items: NavItem[];
 }
 
+/**
+ * Names a person without marketing or software words understands, and the pages everything depends
+ * on (plan and credits, connected accounts) at the top instead of folded away under Settings
+ * (owner, 2027-01-02). The addresses stay as they were, so old links keep working.
+ */
 export const navGroups: NavGroup[] = [
   {
-    label: "Marketing",
+    label: "Home",
     items: [
       { label: "Dashboard", icon: LayoutDashboard, href: "/dashboard" },
       // The business's year in store and online, near the top while the season runs.
       { label: "Your year", icon: CalendarRange, href: "/year-in-review", feature: "year_recap", season: true },
-      { label: "Marketing team", icon: UsersRound, href: "/team" },
-      { label: "Leads", icon: Users, href: "/leads", feature: "lead_management" },
-      { label: "Contacts", icon: UserCheck, href: "/contacts", feature: "contact_management" },
-      { label: "Campaigns", icon: Megaphone, href: "/campaigns", feature: "basic_campaigns" },
-      { label: "Studio", icon: ImageIcon, href: "/studio" },
-      { label: "Inbox", icon: Inbox, href: "/inbox" },
-      { label: "Funnels", icon: Globe, href: "/funnels", feature: "funnel_builder" },
-      { label: "Sequences", icon: Mail, href: "/sequences", feature: "email_sequences" },
-      // Not plan-locked: chatting with the marketing team is metered by the daily free chat
-      // allowance and AI credits on every plan (Starter gets 10 turns a day). ai_chat_agent is
-      // the website chat assistant for customers, not this page.
-      { label: "Chat", icon: MessageSquare, href: "/chat" },
-      { label: "Meetings", icon: Calendar, href: "/meetings" },
-      { label: "Short links", icon: Link2, href: "/short-links", feature: "shortlinks" },
-      { label: "Knowledge base", icon: BookOpen, href: "/knowledge", feature: "knowledge_base" },
+      { label: "Plan and credits", icon: CreditCard, href: "/settings/billing" },
+      { label: "Connected accounts", icon: PlugZap, href: "/settings/integrations" },
     ],
   },
   {
-    label: "CRM",
+    label: "Marketing",
+    items: [
+      { label: "Marketing team", icon: UsersRound, href: "/team" },
+      { label: "Leads", icon: Users, href: "/leads", feature: "lead_management" },
+      { label: "Contacts", icon: UserCheck, href: "/contacts", feature: "contact_management" },
+      { label: "Ads and campaigns", icon: Megaphone, href: "/campaigns", feature: "basic_campaigns" },
+      { label: "Studio", icon: ImageIcon, href: "/studio" },
+      { label: "Inbox", icon: Inbox, href: "/inbox" },
+      { label: "Lead pages", icon: Globe, href: "/funnels", feature: "funnel_builder" },
+      { label: "Automatic follow-ups", icon: Mail, href: "/sequences", feature: "email_sequences" },
+      // Not plan-locked: chatting with the marketing team is metered by the daily free chat
+      // allowance and AI credits on every plan (Starter gets 10 turns a day). ai_chat_agent is
+      // the website chat assistant for customers, not this page.
+      { label: "Ask the team", icon: MessageSquare, href: "/chat" },
+      { label: "Meetings", icon: Calendar, href: "/meetings" },
+      { label: "Short links", icon: Link2, href: "/short-links", feature: "shortlinks" },
+      { label: "Facts and answers", icon: BookOpen, href: "/knowledge", feature: "knowledge_base" },
+    ],
+  },
+  {
+    label: "Sales",
     items: [
       { label: "Deals", icon: Briefcase, href: "/crm/deals", feature: "deal_pipeline" },
-      { label: "Accounts", icon: Building2, href: "/crm/accounts" },
-      { label: "Activities", icon: Activity, href: "/crm/activities" },
+      { label: "Companies", icon: Building2, href: "/crm/accounts" },
+      { label: "Customer history", icon: Activity, href: "/crm/activities" },
       { label: "Tasks", icon: CheckSquare, href: "/crm/tasks" },
-      { label: "Segments", icon: Filter, href: "/crm/segments" },
+      { label: "Customer groups", icon: Filter, href: "/crm/segments" },
+    ],
+  },
+  {
+    label: "Your business",
+    items: [
+      { label: "About your business", icon: Palette, href: "/settings/marketing-context" },
+      { label: "Your public page", icon: UserCircle, href: "/settings/profile" },
+      { label: "Customer stories", icon: Quote, href: "/settings/testimonials", feature: "testimonials" },
+      { label: "PPB approvals", icon: ShieldCheck, href: "/settings/ppb-approvals", businessType: "pharmacy" },
+      { label: "Invite and earn", icon: Gift, href: "/settings/invite" },
     ],
   },
   {
@@ -84,32 +106,25 @@ export const navGroups: NavGroup[] = [
     defaultCollapsed: true,
     items: [
       { label: "All settings", icon: Settings, href: "/settings" },
-      { label: "Public profile", icon: UserCircle, href: "/settings/profile" },
-      { label: "Testimonials", icon: Quote, href: "/settings/testimonials", feature: "testimonials" },
-      { label: "Brand context", icon: Palette, href: "/settings/marketing-context" },
-      { label: "Team members", icon: UsersRound, href: "/settings/team" },
-      { label: "Integrations", icon: PlugZap, href: "/settings/integrations" },
-      { label: "Custom fields", icon: SlidersHorizontal, href: "/settings/custom-fields" },
-      { label: "PPB approvals", icon: ShieldCheck, href: "/settings/ppb-approvals", businessType: "pharmacy" },
-      { label: "Agents", icon: Workflow, href: "/settings/agents" },
-      { label: "Billing", icon: CreditCard, href: "/settings/billing" },
-      { label: "Invite and earn", icon: Gift, href: "/settings/invite" },
-      { label: "Activity log", icon: ScrollText, href: "/settings/audit" },
+      { label: "Staff", icon: UsersRound, href: "/settings/team" },
+      { label: "Extra details", icon: SlidersHorizontal, href: "/settings/custom-fields" },
+      { label: "Helpers", icon: Workflow, href: "/settings/agents" },
+      { label: "Who changed what", icon: ScrollText, href: "/settings/audit" },
     ],
   },
 ];
 
 export const platformItems: NavItem[] = [
   { label: "Platform home", icon: Shield, href: "/platform" },
-  { label: "Tenants", icon: Building2, href: "/platform/tenants" },
-  { label: "Providers", icon: KeyRound, href: "/platform/providers" },
-  { label: "Billing", icon: Receipt, href: "/platform/billing" },
+  { label: "Businesses", icon: Building2, href: "/platform/tenants" },
+  { label: "Outside services", icon: KeyRound, href: "/platform/providers" },
+  { label: "Plans and credits", icon: Receipt, href: "/platform/billing" },
   { label: "Usage", icon: Gauge, href: "/platform/usage" },
-  { label: "Costs and margin", icon: Scale, href: "/platform/costs" },
-  { label: "Service config", icon: Cog, href: "/platform/service-config" },
-  { label: "Service data", icon: Plug, href: "/platform/endpoints" },
+  { label: "Costs and profit", icon: Scale, href: "/platform/costs" },
+  { label: "System settings", icon: Cog, href: "/platform/service-config" },
+  { label: "Data from our other apps", icon: Plug, href: "/platform/endpoints" },
   { label: "Security", icon: Shield, href: "/platform/security" },
-  { label: "Customer conflicts", icon: UsersRound, href: "/platform/persons" },
+  { label: "Customer mix-ups", icon: UsersRound, href: "/platform/persons" },
 ];
 
 /** Dashboard, All settings and Platform home light up on their own page only. */

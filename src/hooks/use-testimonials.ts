@@ -17,10 +17,10 @@ export function useSaveTestimonial() {
     mutationFn: ({ id, data }: { id?: string; data: TestimonialInput }) => (id ? testimonialsApi.update(id, data) : testimonialsApi.create(data)),
     onSuccess: (_t, v) => {
       if (v.data.is_published !== undefined && Object.keys(v.data).length === 1) toast.success(v.data.is_published ? "Shown on your page" : "Hidden from your page");
-      else toast.success(v.id ? "Testimonial saved" : "Testimonial added");
+      else toast.success(v.id ? "Story saved" : "Story added");
       void qc.invalidateQueries({ queryKey: ["testimonials"] });
     },
-    onError: (e) => toast.error(apiErrorMessage(e, "Could not save the testimonial")),
+    onError: (e) => toast.error(apiErrorMessage(e, "Could not save the story")),
   });
 }
 
@@ -29,10 +29,10 @@ export function useRemoveTestimonial() {
   return useMutation({
     mutationFn: (id: string) => testimonialsApi.remove(id),
     onSuccess: () => {
-      toast.success("Testimonial deleted");
+      toast.success("Story deleted");
       void qc.invalidateQueries({ queryKey: ["testimonials"] });
     },
-    onError: (e) => toast.error(apiErrorMessage(e, "Could not delete the testimonial")),
+    onError: (e) => toast.error(apiErrorMessage(e, "Could not delete the story")),
   });
 }
 

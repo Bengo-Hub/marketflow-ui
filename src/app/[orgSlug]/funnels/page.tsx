@@ -320,15 +320,15 @@ export default function FunnelsPage() {
       toast.error("Could not copy the link");
     }
   };
-  const newBtn = <Button onClick={() => setEditing({ data: empty })}><Plus /> New funnel</Button>;
+  const newBtn = <Button onClick={() => setEditing({ data: empty })}><Plus /> New lead page</Button>;
 
   return (
     <div className="space-y-6">
-      <PageHeader icon={<Globe />} title="Funnels" description="Landing pages that turn ad clicks and shared links into leads." actions={hasFunnels ? newBtn : <FeatureLock feature="funnel_builder" mode="block">{newBtn}</FeatureLock>} />
+      <PageHeader icon={<Globe />} title="Lead pages" description="Pages with a form, a WhatsApp button or a calendar, where people from your ads and links leave their name and number." actions={hasFunnels ? newBtn : <FeatureLock feature="funnel_builder" mode="block">{newBtn}</FeatureLock>} />
       <div className="space-y-3">
         <CapsuleTabs label="Filter by status" value={status} onChange={(v) => { setStatus(v); setPage(1); }} options={[{ value: "all", label: "All" }, ...FUNNEL_STATUSES.map((s) => ({ value: s, label: humanize(s) }))]} />
         <ListFilterBar active={hasFilters} onClear={reset}>
-          <ListSearchInput search={search} label="Search funnels" placeholder="Search name or link" />
+          <ListSearchInput search={search} label="Search lead pages" placeholder="Search name or link" />
           <ListSelectFilter options={typeOptions} value={funnelType} onChange={(v) => { setFunnelType(v); setPage(1); }} placeholder="Any type" />
         </ListFilterBar>
       </div>
@@ -345,16 +345,16 @@ export default function FunnelsPage() {
         paging={{ page, limit: list.data?.limit || LIST_PAGE_SIZE, total, onPage: setPage }}
         emptyState={
           hasFilters ? (
-            <EmptyState icon={<Globe />} title="No funnels match these filters" description="Change or clear the filters." action={<Button variant="outline" onClick={reset}>Clear filters</Button>} />
+            <EmptyState icon={<Globe />} title="No lead pages match these filters" description="Change or clear the filters." action={<Button variant="outline" onClick={reset}>Clear filters</Button>} />
           ) : (
-            <EmptyState icon={<Globe />} title="No funnels yet" description="Create a page with a lead form, a WhatsApp button or a booking calendar, then share its link." action={hasFunnels ? newBtn : undefined} />
+            <EmptyState icon={<Globe />} title="No lead pages yet" description="Create a page with a lead form, a WhatsApp button or a booking calendar, then share its link." action={hasFunnels ? newBtn : undefined} />
           )
         }
       />
 
       <Dialog open={!!editing} onOpenChange={(o) => !o && setEditing(null)}>
         <DialogContent size="lg">
-          <DialogHeader><DialogTitle>{editing?.id ? "Edit funnel" : "New funnel"}</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle>{editing?.id ? "Edit lead page" : "New lead page"}</DialogTitle></DialogHeader>
           {editing && <FunnelEditor key={editing.id ?? "new"} initial={editing.data} id={editing.id} isFLP={isFLP} onDone={() => setEditing(null)} />}
         </DialogContent>
       </Dialog>
@@ -370,8 +370,8 @@ export default function FunnelsPage() {
         open={!!archiving}
         onOpenChange={(o) => !o && setArchiving(null)}
         title={`Archive "${archiving?.name}"?`}
-        description="The page goes offline and the funnel moves to Archived. Its leads stay."
-        confirmLabel="Archive funnel"
+        description="The page goes offline and moves to Archived. Its leads stay."
+        confirmLabel="Archive page"
         pending={action.isPending}
         onConfirm={() => archiving && action.mutate({ id: archiving.id, action: "archive" }, { onSuccess: () => setArchiving(null) })}
       />
@@ -380,7 +380,7 @@ export default function FunnelsPage() {
         open={!!purging}
         onOpenChange={(o) => !o && setPurging(null)}
         title={`Delete "${purging?.name}" for good?`}
-        description="The funnel and its page are removed and cannot be brought back. Its leads stay, keeping the funnel's name."
+        description="The page is removed and cannot be brought back. Its leads stay and keep the page's name."
         confirmLabel="Delete permanently"
         pending={action.isPending}
         onConfirm={() => purging && action.mutate({ id: purging.id, action: "purge" }, { onSuccess: () => setPurging(null) })}

@@ -31,21 +31,21 @@ const TOOL_GROUPS: { label: string; tools: { key: string; label: string }[] }[] 
   {
     label: "Read",
     tools: [
-      { key: "kb_search", label: "Search the knowledge base" },
+      { key: "kb_search", label: "Search your facts and answers" },
       { key: "get_product", label: "Look up a product" },
-      { key: "get_faq", label: "Read FAQs" },
-      { key: "get_compliance_rules", label: "Read compliance rules" },
+      { key: "get_faq", label: "Read the common questions" },
+      { key: "get_compliance_rules", label: "Read the advertising rules" },
       { key: "get_contact_360", label: "Read a contact's history" },
       { key: "web_search", label: "Search the web" },
       { key: "get_campaign_insights", label: "Read campaign results" },
     ],
   },
   {
-    label: "Act in the CRM",
+    label: "Work on leads and deals",
     tools: [
       { key: "score_lead", label: "Score a lead" },
       { key: "analyze_deal", label: "Analyse a deal" },
-      { key: "create_activity", label: "Log an activity" },
+      { key: "create_activity", label: "Add a note to the customer history" },
       { key: "create_task", label: "Create a task" },
       { key: "draft_email", label: "Draft an email (not sent)" },
       { key: "move_pipeline_stage", label: "Move a deal stage" },
@@ -188,7 +188,7 @@ function AgentCard({ agent, onEdit, onDelete, orgSlug, autopilots }: {
       setShowRuns(true);
       runsQ.refetch();
     },
-    onError: (e) => toast.error(apiError(e, "Could not start the agent")),
+    onError: (e) => toast.error(apiError(e, "Could not start the helper")),
   });
 
   const runs: AgentRun[] = (runsQ.data as { data?: { data?: AgentRun[] } })?.data?.data ?? [];
@@ -219,7 +219,7 @@ function AgentCard({ agent, onEdit, onDelete, orgSlug, autopilots }: {
         <p className="text-xs text-muted-foreground">
           {whenItRuns(agent)}{" "}
           {tools.length === 0
-            ? "Uses the knowledge base only."
+            ? "Reads your facts and answers only."
             : `Can: ${tools.map((t) => TOOL_LABEL.get(t) ?? t).join(", ")}.`}
           {agent.last_run_at
             ? ` Last run ${formatDistanceToNow(new Date(agent.last_run_at), { addSuffix: true })}.`
@@ -327,25 +327,25 @@ export default function AgentsPage() {
       // The API creates agents switched off; apply the form's switch.
       const id = (res as { data?: { id?: string } })?.data?.id;
       if (id && form.is_active) await customAgentsApi.update(id, { is_active: true });
-      done("Agent created")();
+      done("Helper created")();
     },
-    onError: (e) => toast.error(apiError(e, "Could not create the agent")),
+    onError: (e) => toast.error(apiError(e, "Could not create the helper")),
   });
 
   const updateMut = useMutation({
     mutationFn: ({ id, payload }: { id: string; payload: Record<string, unknown> }) =>
       customAgentsApi.update(id, payload),
-    onSuccess: done("Agent saved"),
-    onError: (e) => toast.error(apiError(e, "Could not save the agent")),
+    onSuccess: done("Helper saved"),
+    onError: (e) => toast.error(apiError(e, "Could not save the helper")),
   });
 
   const deleteMut = useMutation({
     mutationFn: (id: string) => customAgentsApi.delete(id),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["custom-agents"] });
-      toast.success("Agent deleted");
+      toast.success("Helper deleted");
     },
-    onError: (e) => toast.error(apiError(e, "Could not delete the agent")),
+    onError: (e) => toast.error(apiError(e, "Could not delete the helper")),
   });
 
   // "Describe your agent" (Sprint 20): one sentence becomes a draft of the fields below.
@@ -372,7 +372,7 @@ export default function AgentsPage() {
       }));
       toast.success("Drafted. Check the fields, then save.");
     },
-    onError: (e) => toast.error(apiError(e, "Could not draft the agent")),
+    onError: (e) => toast.error(apiError(e, "Could not draft the helper")),
   });
 
   function openCreate() {
@@ -440,15 +440,15 @@ export default function AgentsPage() {
     <div className="space-y-6">
       <div className="flex items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold">Custom agents</h1>
+          <h1 className="text-2xl font-bold">Helpers</h1>
           <p className="text-muted-foreground text-sm mt-1">
-            Small helpers that run on demand, when a lead arrives or on a schedule, for example a weekly lead review.
+            They do small jobs for you on demand, when a lead arrives or on a schedule, for example a weekly lead review.
             For campaigns, ads and content, ask your{" "}
             <Link href={`/${orgSlug}/team`} className="underline underline-offset-2">marketing team</Link>.
           </p>
         </div>
         <Button onClick={openCreate} className="gap-2 shrink-0">
-          <Plus className="h-4 w-4" /> New agent
+          <Plus className="h-4 w-4" /> New helper
         </Button>
       </div>
 
@@ -456,7 +456,7 @@ export default function AgentsPage() {
 
       {error && (
         <div className="rounded border border-destructive/50 bg-destructive/10 px-3 py-2 text-sm text-destructive">
-          {apiError(error, "Could not load agents")}
+          {apiError(error, "Could not load your helpers")}
         </div>
       )}
 
@@ -464,9 +464,9 @@ export default function AgentsPage() {
         <div className="flex items-center justify-center py-16 text-muted-foreground">Loading…</div>
       ) : agents.length === 0 ? (
         <div className="flex flex-col items-center justify-center py-16 text-muted-foreground gap-3">
-          <p>No agents yet. Create one and press Run now to try it.</p>
+          <p>No helpers yet. Create one and press Run now to try it.</p>
           <Button onClick={openCreate} variant="outline" className="gap-2">
-            <Plus className="h-4 w-4" /> Create agent
+            <Plus className="h-4 w-4" /> Create helper
           </Button>
         </div>
       ) : (
@@ -489,12 +489,12 @@ export default function AgentsPage() {
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{editing ? "Edit agent" : "Create agent"}</DialogTitle>
+            <DialogTitle>{editing ? "Edit helper" : "Create helper"}</DialogTitle>
           </DialogHeader>
           <div className="space-y-4 py-2">
             {!editing && (
               <div className="space-y-1.5 rounded-xl border border-dashed border-border p-3">
-                <span className="text-xs font-medium">Describe your agent</span>
+                <span className="text-xs font-medium">Describe what it should do</span>
                 <Textarea
                   rows={2}
                   maxLength={500}
@@ -519,7 +519,7 @@ export default function AgentsPage() {
             <label className="block space-y-1">
               <span className="text-xs font-medium">Description (optional)</span>
               <Input
-                placeholder="What this agent is for"
+                placeholder="What this helper is for"
                 value={form.description}
                 onChange={(e) => setForm({ ...form, description: e.target.value })}
               />
@@ -551,7 +551,7 @@ export default function AgentsPage() {
                   </div>
                 </div>
               ))}
-              <p className="text-xs text-muted-foreground">Nothing ticked means it can only read your knowledge base.</p>
+              <p className="text-xs text-muted-foreground">Nothing ticked means it can only read your facts and answers.</p>
             </fieldset>
             <div className="flex items-end justify-between gap-4">
               <label className="block space-y-1">
@@ -624,7 +624,7 @@ export default function AgentsPage() {
               <p className="text-xs text-muted-foreground">
                 {form.trigger === "manual"
                   ? "Run now is free."
-                  : `Each automatic run uses 1 AI credit, at most ${AUTO_DAILY_CAP} a day per agent. It only runs while the agent is on. Times are in your business's time zone.`}
+                  : `Each automatic run uses 1 AI credit, at most ${AUTO_DAILY_CAP} a day per helper. It only runs while it is on. Times are in your business's time zone.`}
               </p>
             </fieldset>
           </div>
@@ -634,7 +634,7 @@ export default function AgentsPage() {
               onClick={handleSubmit}
               disabled={!form.name.trim() || !form.system_prompt.trim() || createMut.isPending || updateMut.isPending}
             >
-              {editing ? "Save agent" : "Create agent"}
+              {editing ? "Save helper" : "Create helper"}
             </Button>
           </DialogFooter>
         </DialogContent>

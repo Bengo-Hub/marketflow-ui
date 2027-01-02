@@ -45,9 +45,9 @@ export function CustomFieldsPanel({ entity, id }: { entity: EntityType; id: stri
   if (defs.isLoading || values.isLoading) return <div className="glass h-32 animate-pulse rounded-[1.25rem]" />;
   if (sorted.length === 0) {
     return (
-      <GlassPanel title="Custom fields">
+      <GlassPanel title="Extra details">
         <p className="text-sm text-muted-foreground">
-          No custom fields for {entity}s yet.{" "}
+          No extra details for {entity}s yet.{" "}
           <Link href={`/${orgSlug}/settings/custom-fields`} className="font-semibold text-primary hover:underline">
             Add one in Settings
           </Link>
@@ -60,7 +60,7 @@ export function CustomFieldsPanel({ entity, id }: { entity: EntityType; id: stri
 
   return (
     <GlassPanel
-      title="Custom fields"
+      title="Extra details"
       actions={
         <Button size="sm" disabled={dirty.length === 0 || missing.length > 0 || save.isPending} onClick={() => save.mutate()}>
           {save.isPending ? "Saving..." : "Save fields"}

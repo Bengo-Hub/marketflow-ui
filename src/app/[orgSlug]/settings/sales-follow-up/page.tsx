@@ -49,7 +49,7 @@ function SalesFollowUpForm({ data }: { data: TenantProfile }) {
           <div>
             <p className="text-sm font-medium">Let the assistant answer leads</p>
             <p className="text-xs text-muted-foreground">
-              It answers from your knowledge base and catalogue and can book a meeting. When it is off, replies still appear on
+              It answers from your facts and answers and your products, and can book a meeting. When it is off, replies still appear on
               each lead&apos;s timeline for you to answer.
             </p>
           </div>

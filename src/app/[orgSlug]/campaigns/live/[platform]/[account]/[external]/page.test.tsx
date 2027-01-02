@@ -67,7 +67,7 @@ describe("a campaign whose launch is not finished", () => {
         {
           code: "FACEBOOK_NEEDS_YOU", severity: "blocking", title: "This ad never started. Facebook wants to know it is you", fix: "It refuses new ads until then.",
           steps: ["Open Ads Manager on a computer.", "Press Start authentication."],
-          links: [{ label: "Open Ads Manager", url: "https://ads.example/edit", step: 1 }, { label: "Open Integrations", page: "settings/integrations" }],
+          links: [{ label: "Open Ads Manager", url: "https://ads.example/edit", step: 1 }, { label: "Open Connected accounts", page: "settings/integrations" }],
         },
       ],
     };
@@ -77,10 +77,10 @@ describe("a campaign whose launch is not finished", () => {
     const out = screen.getByRole("link", { name: "Open Ads Manager" });
     // The button stands under the step it is for, one of no step below them all.
     expect(out.closest("li")?.textContent).toContain("Open Ads Manager on a computer.");
-    expect(screen.getByRole("link", { name: "Open Integrations" }).closest("ol")).toBeNull();
+    expect(screen.getByRole("link", { name: "Open Connected accounts" }).closest("ol")).toBeNull();
     expect(out).toHaveAttribute("href", "https://ads.example/edit");
     expect(out).toHaveAttribute("target", "_blank");
-    expect(screen.getByRole("link", { name: "Open Integrations" }).getAttribute("href")).toMatch(/^\/[^/]+\/settings\/integrations$/);
+    expect(screen.getByRole("link", { name: "Open Connected accounts" }).getAttribute("href")).toMatch(/^\/[^/]+\/settings\/integrations$/);
   });
 
   it("offers neither while MarketFlow is setting it up, only another goal", async () => {

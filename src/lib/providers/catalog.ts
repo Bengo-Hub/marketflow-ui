@@ -1276,7 +1276,7 @@ const researchProviders: ProviderDef[] = [
     id: "serper",
     type: "adintel",
     name: "Serper (customer complaints)",
-    description: "Google Places and reviews, for the complaint themes owners search on their Brand context page.",
+    description: "Google Places and reviews, for the complaint themes owners search on their About your business page.",
     scope: "platform",
     brandColor: "#111827",
     docsUrl: "https://serper.dev",

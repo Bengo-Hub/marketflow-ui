@@ -60,7 +60,7 @@ export default function BillingPage() {
   if (!viewingOther && (user?.isPlatformOwner || isSubscriptionExempt)) {
     return (
       <div className="space-y-6">
-        <PageHeader icon={<CreditCard />} title="Billing" description="Plan, usage and credits for this business." />
+        <PageHeader icon={<CreditCard />} title="Plan and credits" description="Plan, usage and credits for this business." />
         <GlassPanel>
           {user?.isPlatformOwner ? (
             <p className="text-sm text-muted-foreground">
@@ -78,7 +78,7 @@ export default function BillingPage() {
   const s = sub.data;
   return (
     <div className="space-y-6">
-      <PageHeader icon={<CreditCard />} title="Billing" description="Your plan, what you have used this period, and prepaid credits." />
+      <PageHeader icon={<CreditCard />} title="Plan and credits" description="Your plan, what you have used this period, and prepaid credits." />
       {viewingOther && (
         <p className="rounded-md border border-primary/30 bg-primary/5 px-3 py-2 text-sm">
           You are viewing /{orgSlug} as the platform owner. These are that business&apos;s plan, usage and credits; your own

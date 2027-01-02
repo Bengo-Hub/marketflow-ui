@@ -28,10 +28,10 @@ export function useLogActivity() {
   return useMutation({
     mutationFn: (input: ActivityInput) => activitiesApi.log(input),
     onSuccess: (_d, input) => {
-      toast.success("Activity logged");
+      toast.success("Added to the customer history");
       void qc.invalidateQueries({ queryKey: ["timeline", input.entity_type, input.entity_id] });
       void qc.invalidateQueries({ queryKey: ["activities"] });
     },
-    onError: (e) => toast.error(apiErrorMessage(e, "Could not log the activity")),
+    onError: (e) => toast.error(apiErrorMessage(e, "Could not add it to the customer history")),
   });
 }

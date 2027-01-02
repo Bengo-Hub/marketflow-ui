@@ -19,15 +19,15 @@ import { isRelevant, quotaLine, tagLabels, tagsForBrief } from "@/lib/research-t
 function winnerDraft(w: ResearchWinner) {
   const tags = tagsForBrief(w.tags);
   const shape = tags ? ` It ${tags}.` : "";
-  return `Write a short video ad for my business. A ${w.format.toLowerCase()} ad that ran ${w.total_days_shown} days is working in my market.${shape} Keep that kind of structure, change the angle for my customers, and answer one complaint from my list. Use only true facts from my brand context.`;
+  return `Write a short video ad for my business. A ${w.format.toLowerCase()} ad that ran ${w.total_days_shown} days is working in my market.${shape} Keep that kind of structure, change the angle for my customers, and answer one complaint from my list. Use only true facts from my business details.`;
 }
 
 function complaintDraft(complaint: string) {
-  return `Write a short video ad that answers this complaint customers have in my market: "${complaint}". Promise only what my brand context says is true.`;
+  return `Write a short video ad that answers this complaint customers have in my market: "${complaint}". Promise only what my business details say is true.`;
 }
 
 function referenceDraft(notes: string) {
-  return `Write a short video ad for my business. I saw an ad that works. My notes on it: ${notes}. Keep that kind of structure, change the angle for my customers, and use only true facts from my brand context.`;
+  return `Write a short video ad for my business. I saw an ad that works. My notes on it: ${notes}. Keep that kind of structure, change the angle for my customers, and use only true facts from my business details.`;
 }
 
 /** The website searched for a competitor, which the owner can confirm or correct. */

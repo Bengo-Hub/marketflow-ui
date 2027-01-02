@@ -57,7 +57,7 @@ export default function PersonsConflictsPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Customer conflicts"
+        title="Customer mix-ups"
         description="Contacts whose phone number belongs to one customer and whose email belongs to another. Decide which customer each contact is."
         icon={<UsersRound />}
       />

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { jobStatusLabel } from "@/lib/api/publishing";
 import { canDeleteRecord, chipCount, deleteRecordText, jobActions, rangeWindow, totalCount } from "./calendar-table";
 
 const NOW = Date.parse("2026-12-01T10:00:30Z");
@@ -36,6 +37,13 @@ describe("jobActions", () => {
   it("offers try again on a failed post and nothing but view/delete on a posted one", () => {
     expect(jobActions({ status: "failed", planned_at: future }, NOW).retry).toBe(true);
     expect(jobActions({ status: "published", planned_at: future }, NOW)).toEqual({ edit: false, move: false, retry: false, cancel: false, remove: true });
+  });
+  it("lets a post that waits in the TikTok app be cancelled, not one TikTok still works on", () => {
+    expect(jobActions({ status: "processing", planned_at: future, waiting_in_tiktok: true }, NOW)).toMatchObject({ cancel: true, retry: false });
+    expect(jobActions({ status: "processing", planned_at: future }, NOW).cancel).toBe(false);
+    expect(jobStatusLabel({ status: "processing", waiting_in_tiktok: true })).toBe("Press Post in TikTok");
+    expect(jobStatusLabel({ status: "pending", preparing: true })).toMatch(/Preparing/);
+    expect(jobStatusLabel({ status: "processing" })).toBe("Processing");
   });
   it("never deletes a post mid-upload", () => {
     expect(canDeleteRecord({ status: "uploading" })).toBe(false);

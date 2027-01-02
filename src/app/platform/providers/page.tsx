@@ -135,8 +135,8 @@ function ProvidersPage() {
     <div className="space-y-6">
       <PageHeader
         icon={<Plug />}
-        title="Platform integrations"
-        description="AI, advertising, media and publishing providers shared by every tenant. Secrets are encrypted at rest (AES-256-GCM) and never shown again after saving."
+        title="Outside services"
+        description="The AI, advertising, media and publishing services every business shares. Secrets are encrypted at rest (AES-256-GCM) and never shown again after saving."
       />
 
       {error && (

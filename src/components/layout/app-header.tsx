@@ -240,7 +240,7 @@ export function AppHeader() {
               <>
                 <DropdownMenuItem onClick={() => router.push(`/${orgSlug}/settings/profile`)}>
                   <User className="mr-2 h-4 w-4" />
-                  Public profile
+                  Your public page
                 </DropdownMenuItem>
                 <DropdownMenuItem onClick={() => router.push(`/${orgSlug}/settings`)}>
                   <Settings className="mr-2 h-4 w-4" />

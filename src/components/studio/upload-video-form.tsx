@@ -97,7 +97,7 @@ export const POSTER_TYPES = ["image/jpeg", "image/png", "image/webp"];
 const USES: { value: UploadUse; label: string; hint: string }[] = [
   { value: "post", label: "Post it", hint: "Post or boost it on your pages like a made ad." },
   { value: "scene", label: "Ad scene", hint: "A short clip to use as a scene in a made ad." },
-  { value: "testimonial", label: "Testimonial", hint: "A customer's review video for your profile and ads." },
+  { value: "testimonial", label: "Customer story", hint: "A customer's review video for your public page and ads." },
 ];
 
 /**

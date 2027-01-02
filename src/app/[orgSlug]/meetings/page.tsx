@@ -242,7 +242,7 @@ export default function MeetingsPage() {
             <EmptyState
               icon={<CalendarDays />}
               title={view === "upcoming" ? "Nothing booked yet" : view === "past" ? "No past meetings" : "No meetings yet"}
-              description="Visitors book from your public page once Google Calendar is connected in Settings, Integrations."
+              description="Visitors book from your public page once Google Calendar is connected in Settings, Connected accounts."
             />
           )
         }

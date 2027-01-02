@@ -10,8 +10,8 @@ export default function ActivityLogPage() {
     <div className="mx-auto max-w-5xl space-y-6">
       <PageHeader
         icon={<ScrollText />}
-        title="Activity log"
-        description="Recorded events in your workspace, newest first, with who or what caused them."
+        title="Who changed what"
+        description="Every change in your business's settings and data, newest first, with who or what made it."
       />
       <AuditLog useEntries={useTenantAudit} emptyText="Events such as finished chat conversations and changes to your settings show up here." />
     </div>

@@ -188,7 +188,7 @@ export default function KnowledgePage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader icon={<BookOpen />} title="Knowledge base" description="What your chat assistant knows: products, common questions and your rules." actions={has ? add : <FeatureLock feature="knowledge_base" mode="block">{add}</FeatureLock>} />
+      <PageHeader icon={<BookOpen />} title="Facts and answers" description="What your chat assistant knows and tells customers: products, common questions and your rules." actions={has ? add : <FeatureLock feature="knowledge_base" mode="block">{add}</FeatureLock>} />
       <input
         ref={fileRef}
         type="file"
@@ -214,7 +214,7 @@ export default function KnowledgePage() {
         <CapsuleTabs label="Filter by kind" value={category} onChange={(v) => { setCategory(v); setPage(1); }} options={[{ value: "all", label: "All" }, ...KB_CATEGORIES.map((c) => ({ value: c, label: label(c) }))]} />
         <div className="relative sm:ml-auto sm:w-72">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <Input aria-label="Search the knowledge base" className="pl-9" placeholder="Search" {...search.inputProps} />
+          <Input aria-label="Search facts and answers" className="pl-9" placeholder="Search" {...search.inputProps} />
         </div>
       </div>
 

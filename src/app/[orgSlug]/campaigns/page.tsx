@@ -188,7 +188,7 @@ export default function CampaignsPage() {
     <div className="space-y-6">
       <PageHeader
         icon={<Megaphone />}
-        title="Campaigns"
+        title="Ads and campaigns"
         description="Every campaign on Google Ads, Meta and TikTok, and the ones you plan in MarketFlow, with the leads they bring in."
         actions={restricted ? undefined : actions}
       />

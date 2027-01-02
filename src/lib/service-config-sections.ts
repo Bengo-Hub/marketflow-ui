@@ -97,7 +97,7 @@ export const CONFIG_SECTIONS: ConfigSection[] = [
   {
     id: "research",
     title: "Research",
-    description: "The market research feed and what it adds to the knowledge base.",
+    description: "The market research feed and what it adds to the facts and answers.",
     icon: Search,
     prefixes: ["research."],
   },
@@ -110,8 +110,8 @@ export const CONFIG_SECTIONS: ConfigSection[] = [
   },
   {
     id: "funnels",
-    title: "Funnels",
-    description: "Funnel retention and archive clean up.",
+    title: "Lead pages",
+    description: "How long archived lead pages are kept.",
     icon: FileClock,
     prefixes: ["funnels."],
   },

@@ -119,7 +119,7 @@ export function ChangeGoalDialog({ boost, onClose }: { boost: Boost; onClose: ()
           />
           <AdText id="goal-text" goal={goal} value={message} onChange={setMessage} />
           {goal === "leads" && (
-            <Field label="Your privacy policy link" htmlFor="goal-privacy" hint="Meta shows it on the form. Left empty, the one from your public profile is used.">
+            <Field label="Your privacy policy link" htmlFor="goal-privacy" hint="Meta shows it on the form. Left empty, the one from your public page is used.">
               <Input id="goal-privacy" type="url" placeholder="https://" value={privacy} onChange={(e) => setPrivacy(e.target.value)} />
             </Field>
           )}

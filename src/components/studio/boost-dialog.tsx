@@ -27,6 +27,7 @@ import {
   AD_TEXT_LIMIT,
   adsApi,
   liveShortfall,
+  toPay,
   MAX_OTP_TRIES,
   metaBillingURL,
   noVerifiedPhone,
@@ -601,7 +602,9 @@ export function BoostDialog({
                 {q.funding === "prepaid" && <p className="text-muted-foreground">Your Meta balance covers it.</p>}
                 {(q.funding === "needs_funds" || q.funding === "unknown") && (
                   <p className="text-muted-foreground">
-                    {q.funding === "needs_funds" ? `Add ${money(q.shortfall, q.currency)} on Meta before it can start.` : "Add the budget on Meta before it can start."}
+                    {q.funding === "needs_funds"
+                      ? `Pay ${money(toPay(q.shortfall, q.tax_percent), q.currency)} on Meta before it can start.${q.tax_percent ? ` Meta takes ${q.tax_percent}% tax (VAT) off first, and ${money(q.shortfall, q.currency)} is left for your ads.` : ""}`
+                      : "Add the budget on Meta before it can start."}
                   </p>
                 )}
                 <p>MarketFlow launch: <strong>{q.launch_credits === 0 ? "included in your plan" : `${q.launch_credits} AI credits`}</strong></p>
@@ -706,7 +709,13 @@ export function BoostProgress({ boost, onPaid, paying }: { boost?: Awaited<Retur
       )}
       {needsFunds && q && (
         <div className="space-y-2 rounded-lg border border-border p-3 text-sm">
-          <p>Add {money(liveShortfall(boost.launch?.funding_seen, q), q.currency)} to your Meta ad account. On a KES account Meta offers M-Pesa.</p>
+          <p>
+            Pay {money(toPay(liveShortfall(boost.launch?.funding_seen, q), q.tax_percent), q.currency)} on your Meta ad account.
+            {q.tax_percent
+              ? ` Meta takes ${q.tax_percent}% tax (VAT) off first, and ${money(liveShortfall(boost.launch?.funding_seen, q), q.currency)} is left for your ads.`
+              : ""}{" "}
+            On a KES account Meta offers M-Pesa.
+          </p>
           {boost.launch?.funding_seen && (
             <p className="text-xs text-muted-foreground">
               {boost.launch.funding_seen.balance > 0

@@ -10,7 +10,7 @@ export const CLASS_HINT: Record<string, string> = {
   nano: "Light jobs: widget answers, summaries, triage",
   standard: "Chat, simple drafts and tool use",
   premium: "Multi-step plans and copy meant to go live",
-  premium_plus: "Marketing plans, strategy and brand context",
+  premium_plus: "Marketing plans, strategy and business details",
 };
 
 export interface PolicyTarget {

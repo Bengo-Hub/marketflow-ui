@@ -27,7 +27,7 @@ export default function PresencePage() {
     onError: (e) => toast.error(apiErrorMessage(e, "Could not change automatic updates.")),
   });
 
-  if (q.error) return <ErrorState message={apiErrorMessage(q.error, "Could not load your presence profile.")} onRetry={() => void q.refetch()} />;
+  if (q.error) return <ErrorState message={apiErrorMessage(q.error, "Could not load your social media profiles.")} onRetry={() => void q.refetch()} />;
   if (q.isLoading || !q.data) return <div className="glass mx-auto h-64 max-w-5xl animate-pulse rounded-[1.25rem]" aria-busy />;
   const v = q.data;
 
@@ -35,7 +35,7 @@ export default function PresencePage() {
     <div className="mx-auto max-w-5xl space-y-6">
       <PageHeader
         icon={<Globe />}
-        title="Presence"
+        title="Social media profiles"
         description="Your business the same on Facebook, YouTube, Google, Instagram and TikTok: one profile, kept in step."
       />
       <PresenceProfileCard p={v.profile} accountUrl={`${ACCOUNTS_URL}/dashboard/my-tenant`} />

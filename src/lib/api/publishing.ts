@@ -61,6 +61,8 @@ export interface PublishJob {
   can_delete_on_platform?: boolean;
   /** Waiting for its 9:16 copy to finish encoding before the upload starts (no try used). */
   preparing?: boolean;
+  /** TikTok put the video in the Inbox of the person's app; they press Post there. */
+  waiting_in_tiktok?: boolean;
   delete_unavailable_reason?: string;
   delete_steps?: string[];
   delete_help_url?: string;
@@ -112,7 +114,7 @@ export interface TikTokCreatorInfo {
   duet_disabled: boolean;
   stitch_disabled: boolean;
   max_video_post_duration_sec: number;
-  /** TikTok has not reviewed MarketFlow yet: only Only me is offered, note says why. */
+  /** TikTok has not finished its check of MarketFlow: the video goes to the TikTok inbox, note says so. */
   unaudited?: boolean;
   note?: string;
 }
@@ -316,6 +318,13 @@ export const JOB_STATUS_LABEL: Record<JobStatus, string> = {
   cancelled: "Cancelled",
   deleted_on_platform: "Deleted from platform",
 };
+
+/** The status as the calendar says it, with what it waits for. */
+export function jobStatusLabel(j: Pick<PublishJob, "status" | "preparing" | "waiting_in_tiktok">): string {
+  if (j.waiting_in_tiktok) return "Press Post in TikTok";
+  if (j.preparing) return "Preparing 9:16 version";
+  return JOB_STATUS_LABEL[j.status];
+}
 
 /** Caption limits the platforms document; the server checks them again before posting. */
 export const CAPTION_LIMIT = 2200;

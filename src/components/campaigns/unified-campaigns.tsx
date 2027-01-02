@@ -245,7 +245,7 @@ export function UnifiedCampaigns({ orgSlug, isAdmin, restricted }: { orgSlug: st
           <span>
             {oldest
               ? `Platform results read at ${timeFmt.format(new Date(oldest))} and reused for up to ${data.cache_minutes} minutes, to spare your ad accounts' limits.`
-              : "Connect Google Ads, Meta or TikTok ad accounts in Settings, Integrations to see their campaigns here."}
+              : "Connect Google Ads, Meta or TikTok ad accounts under Connected accounts to see their campaigns here."}
           </span>
           {platforms.some((p) => p !== "marketflow") && (
             <Button size="sm" variant="outline" disabled={refresh.isPending} onClick={() => refresh.mutate()}>

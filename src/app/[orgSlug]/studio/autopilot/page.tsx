@@ -776,7 +776,7 @@ function Settings({ agent, onDone }: { agent: AutopilotAgent; onDone: () => void
               </Field>
               {adAccounts.isSuccess && adAccounts.data.length === 0 && (
                 <p className="text-sm text-muted-foreground">
-                  No Meta ad account is connected. Connect one in <Link href={`/${orgSlug}/settings/integrations`} className="font-medium text-primary hover:underline">Integrations</Link>, or every paid run is skipped.
+                  No Meta ad account is connected. Connect one in <Link href={`/${orgSlug}/settings/integrations`} className="font-medium text-primary hover:underline">Connected accounts</Link>, or every paid run is skipped.
                 </p>
               )}
               {adAccounts.isSuccess && adAccounts.data.length > 0 && !adAcct && (

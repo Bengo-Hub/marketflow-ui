@@ -92,7 +92,7 @@ export default function ShortLinksPage() {
       <div className="glass overflow-hidden rounded-[1.25rem]">
         {list.isError && <ErrorState message="Could not load your links." onRetry={() => void list.refetch()} />}
         {list.isLoading && <div className="space-y-2 p-4" aria-busy>{Array.from({ length: 4 }).map((_, i) => <div key={i} className="h-14 animate-pulse rounded-xl bg-muted" />)}</div>}
-        {!list.isLoading && !list.isError && rows.length === 0 && <EmptyState icon={<Link2 />} title="No short links yet" description="Make one for a product, your public page or a funnel, and see how many people tap it." action={has ? newBtn : undefined} />}
+        {!list.isLoading && !list.isError && rows.length === 0 && <EmptyState icon={<Link2 />} title="No short links yet" description="Make one for a product, your public page or a lead page, and see how many people tap it." action={has ? newBtn : undefined} />}
         {rows.length > 0 && (
           <ul className="divide-y divide-border">
             {rows.map((l) => (

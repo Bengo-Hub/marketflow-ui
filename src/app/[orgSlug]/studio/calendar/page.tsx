@@ -7,6 +7,7 @@ import { CalendarClock, CalendarDays, ExternalLink, MessageSquare, MoreHorizonta
 import type { DataTableColumn } from "@bengo-hub/shared-ui-lib/data-table";
 import { useDebouncedSearch } from "@bengo-hub/shared-ui-lib/search";
 import { DeleteFromPlatform } from "@/components/studio/delete-from-platform";
+import { FinishInTikTok } from "@/components/studio/finish-in-tiktok";
 import { PlatformTag } from "@/components/studio/destination-avatar";
 import { PostingPlanCard } from "@/components/studio/posting-plan-card";
 import { toLocalInput } from "@/components/studio/publish-dialog";
@@ -43,7 +44,7 @@ import {
 } from "@/hooks/use-publishing";
 import { isRestricted } from "@/lib/access/role-access";
 import { apiErrorMessage } from "@/lib/api/errors";
-import { JOB_STATUS_LABEL, PLATFORM_LABEL, windowLabel, type JobStatus, type Platform, type PublishJob } from "@/lib/api/publishing";
+import { PLATFORM_LABEL, jobStatusLabel, windowLabel, type JobStatus, type Platform, type PublishJob } from "@/lib/api/publishing";
 import {
   RANGE_OPTIONS,
   STATUS_CHIPS,
@@ -199,10 +200,8 @@ function PostsTable() {
       key: "status",
       header: "Status",
       mobileAction: true,
-      accessor: (j) => (j.preparing ? "Preparing 9:16 version" : JOB_STATUS_LABEL[j.status]),
-      render: (j) => (
-        <ToneBadge tone={TONE[j.status]}>{j.preparing ? "Preparing 9:16 version" : JOB_STATUS_LABEL[j.status]}</ToneBadge>
-      ),
+      accessor: jobStatusLabel,
+      render: (j) => <ToneBadge tone={TONE[j.status]}>{jobStatusLabel(j)}</ToneBadge>,
     },
     {
       key: "actions",
@@ -339,6 +338,7 @@ function ToneDot({ tone }: { tone: Tone }) {
 function JobDetails({ job: j }: { job: PublishJob }) {
   return (
     <div className="space-y-3 p-2 text-sm">
+      {j.waiting_in_tiktok && <FinishInTikTok caption={j.caption} />}
       <div>
         <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Caption</p>
         <p className="mt-1 whitespace-pre-wrap break-words">{j.caption || "No caption"}</p>
@@ -419,7 +419,7 @@ function JobActions({ job: j, restricted }: { job: PublishJob; restricted: boole
             )}
             {can.cancel && (
               <DropdownMenuItem onClick={() => setDialog("cancel")}>
-                <X className="mr-2 h-4 w-4" /> Cancel post
+                <X className="mr-2 h-4 w-4" /> {j.waiting_in_tiktok ? "Stop waiting" : "Cancel post"}
               </DropdownMenuItem>
             )}
             {can.remove && (
@@ -437,9 +437,13 @@ function JobActions({ job: j, restricted }: { job: PublishJob; restricted: boole
       <ConfirmDialog
         open={dialog === "cancel"}
         onOpenChange={(o) => setDialog(o ? "cancel" : null)}
-        title="Cancel this post?"
-        description="It will not be posted. You can post the video again from the Studio."
-        confirmLabel="Cancel post"
+        title={j.waiting_in_tiktok ? "Stop waiting for this post?" : "Cancel this post?"}
+        description={
+          j.waiting_in_tiktok
+            ? "MarketFlow stops waiting for it. The video stays in the Inbox of your TikTok app until you remove it there."
+            : "It will not be posted. You can post the video again from the Studio."
+        }
+        confirmLabel={j.waiting_in_tiktok ? "Stop waiting" : "Cancel post"}
         pending={cancel.isPending}
         onConfirm={() => cancel.mutate(j.id, { onSuccess: () => setDialog(null) })}
       />

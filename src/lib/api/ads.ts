@@ -34,6 +34,8 @@ export interface AdQuote {
   days: number;
   balance: number;
   shortfall: number;
+  /** What Meta takes off money loaded on this prepaid account; the client pays it on top of shortfall. */
+  tax_percent?: number;
   funding: Funding;
   launch_credits: number;
   blockers?: string[];
@@ -415,6 +417,11 @@ export function liveShortfall(
 ): number {
   if (seen && (seen.funding === "needs_funds" || seen.funding === "unknown") && seen.shortfall > 0) return seen.shortfall;
   return quote.shortfall || quote.budget;
+}
+
+/** What to pay so that `need` arrives on a prepaid account after Meta took its tax (VAT) off. */
+export function toPay(need: number, taxPercent = 0): number {
+  return taxPercent > 0 ? Math.ceil((need * (100 + taxPercent)) / 100) : need;
 }
 
 /** "just now", "5 min ago", "2 h ago" for a check time. */

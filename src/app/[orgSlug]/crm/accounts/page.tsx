@@ -55,7 +55,7 @@ function AccountForm({ account, onDone }: { account?: Account; onDone: () => voi
       <DialogFooter>
         <Button variant="outline" onClick={onDone}>Cancel</Button>
         <Button disabled={!form.name.trim() || save.isPending} onClick={submit}>
-          {save.isPending ? "Saving..." : account ? "Save account" : "Add account"}
+          {save.isPending ? "Saving..." : account ? "Save company" : "Add company"}
         </Button>
       </DialogFooter>
     </>
@@ -66,8 +66,8 @@ function AccountContacts({ account, orgSlug }: { account: Account; orgSlug: stri
   const contacts = useAccountContacts(account.id);
   const list = contacts.data ?? [];
   if (contacts.isLoading) return <div className="space-y-2">{[0, 1, 2].map((i) => <div key={i} className="h-12 animate-pulse rounded-xl bg-muted" />)}</div>;
-  if (contacts.isError) return <ErrorState message="Could not load this account's contacts." onRetry={() => void contacts.refetch()} />;
-  if (list.length === 0) return <EmptyState icon={<Users />} title="No contacts linked" description="Contacts join an account when their record names it, for example after an import." />;
+  if (contacts.isError) return <ErrorState message="Could not load this company's contacts." onRetry={() => void contacts.refetch()} />;
+  if (list.length === 0) return <EmptyState icon={<Users />} title="No contacts linked" description="Contacts join a company when their record names it, for example after an import." />;
   return (
     <ul className="divide-y divide-border">
       {list.map((c) => (
@@ -95,7 +95,7 @@ export default function AccountsPage() {
   const columns: DataTableColumn<Account>[] = [
     {
       key: "name",
-      header: "Account",
+      header: "Company",
       primary: true,
       sortable: true,
       accessor: (a) => a.name,
@@ -148,9 +148,9 @@ export default function AccountsPage() {
     <div className="space-y-6">
       <PageHeader
         icon={<Building2 />}
-        title="Accounts"
-        description="Companies and organisations your contacts belong to."
-        actions={<Button onClick={() => setEditing({})}><Plus /> New account</Button>}
+        title="Companies"
+        description="Companies and organisations your contacts work for."
+        actions={<Button onClick={() => setEditing({})}><Plus /> New company</Button>}
       />
 
       <ListTable<Account>
@@ -162,21 +162,21 @@ export default function AccountsPage() {
         onRetry={() => void list.refetch()}
         storageKey="mf-accounts-columns"
         showExportCsv
-        exportFileName="accounts"
+        exportFileName="companies"
         paging={{ page, limit: list.data?.limit || 25, total: list.data?.total ?? 0, onPage: setPage }}
         emptyState={
           <EmptyState
             icon={<Building2 />}
-            title="No accounts yet"
+            title="No companies yet"
             description="Add the businesses you sell to, then see every contact who works there in one place."
-            action={<Button onClick={() => setEditing({})}><Plus /> Add an account</Button>}
+            action={<Button onClick={() => setEditing({})}><Plus /> Add a company</Button>}
           />
         }
       />
 
       <Dialog open={!!editing} onOpenChange={(o) => !o && setEditing(null)}>
         <DialogContent>
-          <DialogHeader><DialogTitle>{editing?.account ? "Edit account" : "New account"}</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle>{editing?.account ? "Edit company" : "New company"}</DialogTitle></DialogHeader>
           {editing && <AccountForm key={editing.account?.id ?? "new"} account={editing.account} onDone={() => setEditing(null)} />}
         </DialogContent>
       </Dialog>
@@ -198,8 +198,8 @@ export default function AccountsPage() {
         open={!!deleting}
         onOpenChange={(o) => !o && setDeleting(null)}
         title={`Delete "${deleting?.name}"?`}
-        description="Its contacts and deals stay; they are just no longer linked to an account. This cannot be undone."
-        confirmLabel="Delete account"
+        description="Its contacts and deals stay; they are just no longer linked to a company. This cannot be undone."
+        confirmLabel="Delete company"
         pending={remove.isPending}
         onConfirm={() => deleting && remove.mutate(deleting.id, { onSuccess: () => setDeleting(null) })}
       />

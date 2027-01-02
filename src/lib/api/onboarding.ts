@@ -96,7 +96,7 @@ export const STEP_META: Record<StepKey, { title: string; blurb: string; href: st
     title: "Tell customers who you are",
     blurb: "A tagline, a short story and how to reach you. It fills your public page.",
     href: "/settings/profile",
-    action: "Edit profile",
+    action: "Edit your page",
   },
   forever_shop: {
     title: "Link your Forever shop",
@@ -108,7 +108,7 @@ export const STEP_META: Record<StepKey, { title: string; blurb: string; href: st
     title: "Brief your marketing team",
     blurb: "Who you sell to, what you sell and how you sound. Every post and ad starts here.",
     href: "/settings/marketing-context",
-    action: "Set brand context",
+    action: "Tell them about your business",
   },
   brand_images: {
     title: "Add pictures of your business",
@@ -123,10 +123,10 @@ export const STEP_META: Record<StepKey, { title: string; blurb: string; href: st
     action: "Connect",
   },
   lead_capture: {
-    title: "Start capturing leads",
-    blurb: "Publish a funnel, or share your public page, and your first lead lands here.",
+    title: "Get your first lead",
+    blurb: "Publish a lead page, or share your public page. People who leave their name and number land here.",
     href: "/funnels",
-    action: "Create a funnel",
+    action: "Create a lead page",
   },
   team: {
     title: "Invite your team",

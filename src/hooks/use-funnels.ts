@@ -25,10 +25,10 @@ export function useSaveFunnel() {
   return useMutation({
     mutationFn: ({ id, data }: { id?: string; data: FunnelInput }) => (id ? funnelsApi.update(id, data) : funnelsApi.create(data)),
     onSuccess: (_f, v) => {
-      toast.success(v.id ? "Funnel saved" : "Funnel created as a draft");
+      toast.success(v.id ? "Lead page saved" : "Lead page created as a draft");
       void qc.invalidateQueries({ queryKey: ["funnels"] });
     },
-    onError: (e) => toast.error(apiErrorMessage(e, "Could not save the funnel")),
+    onError: (e) => toast.error(apiErrorMessage(e, "Could not save the lead page")),
   });
 }
 
@@ -44,13 +44,13 @@ export function useFunnelAction() {
     },
     onSuccess: (_r, v) => {
       toast.success(
-        v.action === "publish" ? "Funnel is live"
-          : v.action === "unpublish" ? "Funnel taken offline"
-            : v.action === "purge" ? "Funnel deleted for good. Its leads are kept."
-              : "Funnel archived. It is deleted for good when the retention period ends.",
+        v.action === "publish" ? "Lead page is live"
+          : v.action === "unpublish" ? "Lead page taken offline"
+            : v.action === "purge" ? "Lead page deleted for good. Its leads are kept."
+              : "Lead page archived. It is deleted for good when the retention period ends.",
       );
       void qc.invalidateQueries({ queryKey: ["funnels"] });
     },
-    onError: (e) => toast.error(apiErrorMessage(e, "Could not update the funnel")),
+    onError: (e) => toast.error(apiErrorMessage(e, "Could not update the lead page")),
   });
 }

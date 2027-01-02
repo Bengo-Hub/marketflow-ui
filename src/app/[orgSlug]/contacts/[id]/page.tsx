@@ -172,7 +172,7 @@ export default function ContactDetailPage() {
             <StatCard label="Orders" value={(c.total_orders ?? 0).toLocaleString()} hint={c.last_order_at ? `Last ${when.format(new Date(c.last_order_at))}` : undefined} />
             <StatCard label="Open deals" value={d.open_deals.length} hint={money(d.open_deals.reduce((s, x) => s + (x.value ?? 0), 0), d.open_deals[0]?.currency || tenantCurrency)} />
             <StatCard label="Won deals" value={d.won_deals.length} hint={money(d.won_deals.reduce((s, x) => s + (x.value ?? 0), 0), d.won_deals[0]?.currency || tenantCurrency)} />
-            <StatCard label="In follow-up sequences" value={d.nurture_active.length} />
+            <StatCard label="In automatic follow-ups" value={d.nurture_active.length} />
           </div>
 
           <div className="grid gap-6 lg:grid-cols-[1fr_1.4fr]">

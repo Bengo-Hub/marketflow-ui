@@ -50,12 +50,12 @@ export function canDeleteRecord(j: Pick<PublishJob, "status">): boolean {
 }
 
 /** What a post offers in its menu, for someone who is not the restricted app reviewer. */
-export function jobActions(j: Pick<PublishJob, "status" | "planned_at">, now = Date.now()) {
+export function jobActions(j: Pick<PublishJob, "status" | "planned_at" | "waiting_in_tiktok">, now = Date.now()) {
   return {
     edit: j.status === "pending",
     move: j.status === "pending" && new Date(j.planned_at).getTime() > now,
     retry: j.status === "failed",
-    cancel: j.status === "pending" || j.status === "uploading",
+    cancel: j.status === "pending" || j.status === "uploading" || j.waiting_in_tiktok === true,
     remove: canDeleteRecord(j),
   };
 }

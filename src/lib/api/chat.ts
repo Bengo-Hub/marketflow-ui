@@ -60,7 +60,7 @@ export const INTENT_LABEL: Record<string, string> = {
 /** What the stream is doing while no text has arrived yet. */
 export function phaseFor(intent?: string): string {
   if (intent === "task_execute") return "Writing it up";
-  if (intent === "product_qa") return "Checking your knowledge base";
+  if (intent === "product_qa") return "Checking your facts and answers";
   if (intent === "data_query") return "Looking at your data";
   return "Writing an answer";
 }

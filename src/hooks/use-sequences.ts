@@ -29,9 +29,9 @@ export function useSaveSequence() {
     mutationFn: ({ id, data }: { id?: string; data: Partial<SequenceInput> }) =>
       id ? sequencesApi.update(id, data) : sequencesApi.create(data as SequenceInput),
     onSuccess: (_s, v) => {
-      toast.success(v.id ? (v.data.active === undefined || Object.keys(v.data).length > 1 ? "Sequence saved" : v.data.active ? "Sequence turned on" : "Sequence turned off") : "Sequence created");
+      toast.success(v.id ? (v.data.active === undefined || Object.keys(v.data).length > 1 ? "Follow-up saved" : v.data.active ? "Follow-up turned on" : "Follow-up turned off") : "Follow-up created");
       void qc.invalidateQueries({ queryKey: ["sequences"] });
     },
-    onError: (e) => toast.error(apiErrorMessage(e, "Could not save the sequence")),
+    onError: (e) => toast.error(apiErrorMessage(e, "Could not save the follow-up")),
   });
 }

@@ -1,22 +1,23 @@
 import Link from "next/link";
-import { Building2, Cog, Gauge, KeyRound, Receipt, Scale, Shield, UsersRound } from "lucide-react";
+import { Building2, Cog, Gauge, KeyRound, Plug, Receipt, Scale, Shield, UsersRound } from "lucide-react";
 import { PageHeader } from "@/components/ui-kit";
 
 const SECTIONS = [
-  { title: "Tenants", href: "/platform/tenants", icon: Building2, desc: "Every tenant using MarketFlow, with plan and status. Open one to act as that tenant." },
-  { title: "Providers", href: "/platform/providers", icon: KeyRound, desc: "AI, advertising, calendar and messaging providers shared by all tenants." },
-  { title: "Billing", href: "/platform/billing", icon: Receipt, desc: "Plans, service charges and plan overrides per tenant." },
+  { title: "Businesses", href: "/platform/tenants", icon: Building2, desc: "Every business using MarketFlow, with plan and status. Open one to work in it." },
+  { title: "Outside services", href: "/platform/providers", icon: KeyRound, desc: "The AI, advertising, calendar and messaging services all businesses share." },
+  { title: "Plans and credits", href: "/platform/billing", icon: Receipt, desc: "Plans, service charges and exceptions for each business." },
   { title: "Usage", href: "/platform/usage", icon: Gauge, desc: "Leads, chats, campaigns and meetings across the platform this week." },
-  { title: "Costs and margin", href: "/platform/costs", icon: Scale, desc: "Credits charged against media cost per business each month, with the margin." },
-  { title: "Service config", href: "/platform/service-config", icon: Cog, desc: "Platform defaults and per-tenant overrides for service settings." },
+  { title: "Costs and profit", href: "/platform/costs", icon: Scale, desc: "What each business paid in credits each month, what its media cost us, and what is left." },
+  { title: "System settings", href: "/platform/service-config", icon: Cog, desc: "How MarketFlow works for everyone, and where one business differs." },
+  { title: "Data from our other apps", href: "/platform/endpoints", icon: Plug, desc: "What Vera may read from our other apps when a business asks." },
   { title: "Security", href: "/platform/security", icon: Shield, desc: "Encryption key status and rotation, and the admin audit trail." },
-  { title: "Customer conflicts", href: "/platform/persons", icon: UsersRound, desc: "Contacts whose phone belongs to one customer and email to another. Decide which customer each is." },
+  { title: "Customer mix-ups",href: "/platform/persons", icon: UsersRound, desc: "Contacts whose phone belongs to one customer and email to another. Decide which customer each is." },
 ];
 
 export default function PlatformOverviewPage() {
   return (
     <div className="space-y-6">
-      <PageHeader title="Platform console" description="Shared configuration, tenants and security for every MarketFlow workspace." icon={<Shield />} />
+      <PageHeader title="Platform console" description="Settings, businesses and security for the whole of MarketFlow." icon={<Shield />} />
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {SECTIONS.map(({ title, href, icon: Icon, desc }) => (
           <Link key={href} href={href} className="glass group flex gap-4 rounded-[1.25rem] p-5 transition-transform hover:-translate-y-0.5 motion-reduce:transform-none">

@@ -99,8 +99,8 @@ export default function ServiceConfigPage() {
     <div className="space-y-5">
       <PageHeader
         icon={<Cog />}
-        title="Service config"
-        description="Settings marketflow-api reads at run time. A tenant override wins over the platform default."
+        title="System settings"
+        description="How MarketFlow works for everyone. A setting made for one business wins over the one for all."
         actions={
           <Button disabled={waitingForTenant} onClick={() => setDraft({ mode: "new" })}>
             <Plus />

@@ -548,9 +548,9 @@ export function ManagerConsole({
     mutationFn: (bc: BrandContext) => marketingOsApi.saveBrandContext(bc),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["os-brand-context"] });
-      toast.success("Saved as your brand context");
+      toast.success("Saved under About your business");
     },
-    onError: (e) => toast.error(apiError(e, "Could not save the brand context")),
+    onError: (e) => toast.error(apiError(e, "Could not save your business details")),
   });
 
   // An approved turn's video becomes a Studio brief with the form filled in; the Studio writes the script (marketflow-ai

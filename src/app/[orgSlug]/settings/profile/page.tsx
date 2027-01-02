@@ -179,7 +179,7 @@ function ProfileForm({ data, draft }: { data: TenantProfile; draft?: BrandDraft 
     <form onSubmit={onSubmit} className="mx-auto max-w-4xl space-y-6" noValidate>
       <PageHeader
         icon={<UserCircle />}
-        title="Public profile"
+        title="Your public page"
         description={
           url ? (
             <>

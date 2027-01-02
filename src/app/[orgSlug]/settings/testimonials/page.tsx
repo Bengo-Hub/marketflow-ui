@@ -41,7 +41,7 @@ function Stars({ value, onChange }: { value: number; onChange?: (v: number) => v
 /** A customer's or website testimonial keeps its author, words and rating as given. */
 const wordsLocked = (t?: Testimonial) => !!t?.source && t.source !== "manual";
 
-const SOURCE_LABEL: Record<string, string> = { form: "From your testimonial link", website: "Found on your website", manual: "Added by you", google: "A Google review" };
+const SOURCE_LABEL: Record<string, string> = { form: "From your story link", website: "Found on your website", manual: "Added by you", google: "A Google review" };
 
 function TestimonialForm({ item, nextOrder, onDone }: { item?: Testimonial; nextOrder: number; onDone: () => void }) {
   const save = useSaveTestimonial();
@@ -67,7 +67,7 @@ function TestimonialForm({ item, nextOrder, onDone }: { item?: Testimonial; next
     <>
       {locked && (
         <p className="rounded-xl bg-muted px-3 py-2 text-sm text-muted-foreground">
-          This testimonial is shown exactly as {item?.source === "website" ? "your website shows it" : "the customer wrote it"}. You can change who they are, the photo and the order, never their words.
+          This story is shown exactly as {item?.source === "website" ? "your website shows it" : "the customer wrote it"}. You can change who they are, the photo and the order, never their words.
         </p>
       )}
       <div className="grid gap-4 sm:grid-cols-2">
@@ -90,7 +90,7 @@ function TestimonialForm({ item, nextOrder, onDone }: { item?: Testimonial; next
       <DialogFooter>
         <Button variant="outline" onClick={onDone}>Cancel</Button>
         <Button disabled={!form.author_name.trim() || !form.body.trim() || avatarBad || save.isPending} onClick={submit}>
-          {save.isPending ? "Saving..." : item ? "Save testimonial" : "Add testimonial"}
+          {save.isPending ? "Saving..." : item ? "Save story" : "Add story"}
         </Button>
       </DialogFooter>
     </>
@@ -105,9 +105,9 @@ function ShareLink({ slug }: { slug: string }) {
   return (
     <div className="glass flex flex-wrap items-center gap-3 rounded-[1.25rem] p-4 sm:p-5">
       <div className="min-w-0 flex-1">
-        <p className="font-medium">Ask customers for a testimonial</p>
+        <p className="font-medium">Ask customers for their story</p>
         <p className="truncate text-sm text-muted-foreground">{url}</p>
-        <p className="mt-1 text-xs text-muted-foreground">What they send waits here for your approval. In a sequence step, write {"{{testimonial_link}}"}.</p>
+        <p className="mt-1 text-xs text-muted-foreground">What they send waits here for your approval. To ask in an automatic follow-up, write {"{{testimonial_link}}"} in its message.</p>
       </div>
       <Button variant="outline" size="sm" onClick={copy}><Copy /> Copy link</Button>
       <a href={wa} target="_blank" rel="noreferrer" className={buttonVariants({ variant: "outline", size: "sm" })}><Share2 /> Share on WhatsApp</a>
@@ -137,7 +137,7 @@ export default function TestimonialsSettingsPage() {
     mutationFn: ({ id, versionId }: { id: string; versionId: string }) => testimonialsApi.attachVideo(id, versionId),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ["testimonials"] });
-      toast.success("Video added to the testimonial.");
+      toast.success("Video added to the story.");
     },
     onError: (e) => toast.error(apiErrorMessage(e, "Could not add the video")),
   });
@@ -150,29 +150,29 @@ export default function TestimonialsSettingsPage() {
   const shown = all.filter((t) => t.is_published).length;
   // Adding and publishing testimonials is a Lite feature; existing ones stay editable.
   const canAdd = useFeature("testimonials");
-  const addBtn = <Button onClick={() => setEditing({})}><Plus /> Add testimonial</Button>;
+  const addBtn = <Button onClick={() => setEditing({})}><Plus /> Add story</Button>;
   const nextOrder = (all.reduce((m, t) => Math.max(m, t.display_order), 0) || 0) + 10;
 
   return (
     <div className="space-y-6">
       <PageHeader
         icon={<MessageSquareQuote />}
-        title="Testimonials"
-        description={all.length ? `${shown} of ${all.length} shown on your public page, in this order.` : "Customer stories shown on your public page."}
+        title="Customer stories"
+        description={all.length ? `${shown} of ${all.length} shown on your public page, in this order.` : "What happy customers say, shown on your public page."}
         actions={canAdd ? addBtn : <FeatureLock feature="testimonials" mode="block">{addBtn}</FeatureLock>}
       />
       {orgSlug && <ShareLink slug={orgSlug} />}
       {all.length > 0 && (
-        <div className="flex gap-2" role="tablist" aria-label="Which testimonials">
+        <div className="flex gap-2" role="tablist" aria-label="Which stories">
           <Button role="tab" aria-selected={view === "all"} variant={view === "all" ? "default" : "outline"} size="sm" onClick={() => setView("all")}>All ({all.length})</Button>
           <Button role="tab" aria-selected={view === "pending"} variant={view === "pending" ? "default" : "outline"} size="sm" onClick={() => setView("pending")}>Waiting for review ({pending.length})</Button>
         </div>
       )}
-      {list.isError && <ErrorState message="Could not load testimonials." onRetry={() => void list.refetch()} />}
+      {list.isError && <ErrorState message="Could not load the stories." onRetry={() => void list.refetch()} />}
       {list.isLoading && <div className="space-y-3">{[0, 1].map((i) => <div key={i} className="glass h-32 animate-pulse rounded-[1.25rem]" />)}</div>}
       {!list.isLoading && !list.isError && rows.length === 0 && (
         <div className="glass rounded-[1.25rem]">
-          <EmptyState icon={<MessageSquareQuote />} title="No testimonials yet" description="A few words from a happy customer help visitors trust you. Ask for permission before you add one." action={canAdd ? <Button onClick={() => setEditing({})}><Plus /> Add the first one</Button> : <FeatureLock feature="testimonials" mode="block">{addBtn}</FeatureLock>} />
+          <EmptyState icon={<MessageSquareQuote />} title="No stories yet" description="A few words from a happy customer help visitors trust you. Ask for permission before you add one." action={canAdd ? <Button onClick={() => setEditing({})}><Plus /> Add the first one</Button> : <FeatureLock feature="testimonials" mode="block">{addBtn}</FeatureLock>} />
         </div>
       )}
 
@@ -248,16 +248,16 @@ export default function TestimonialsSettingsPage() {
 
       <Dialog open={!!editing} onOpenChange={(o) => !o && setEditing(null)}>
         <DialogContent>
-          <DialogHeader><DialogTitle>{editing?.item ? "Edit testimonial" : "Add a testimonial"}</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle>{editing?.item ? "Edit story" : "Add a story"}</DialogTitle></DialogHeader>
           {editing && <TestimonialForm key={editing.item?.id ?? "new"} item={editing.item} nextOrder={nextOrder} onDone={() => setEditing(null)} />}
         </DialogContent>
       </Dialog>
       <ConfirmDialog
         open={!!deleting}
         onOpenChange={(o) => !o && setDeleting(null)}
-        title={`Delete the testimonial from ${deleting?.author_name}?`}
+        title={`Delete the story from ${deleting?.author_name}?`}
         description="It comes off your public page straight away. To keep it but stop showing it, switch it off instead."
-        confirmLabel="Delete testimonial"
+        confirmLabel="Delete story"
         pending={remove.isPending}
         onConfirm={() => deleting && remove.mutate(deleting.id, { onSuccess: () => setDeleting(null) })}
       />

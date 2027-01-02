@@ -93,7 +93,7 @@ export default function TeamPage() {
     <div className="space-y-6">
       <PageHeader
         icon={<UsersRound />}
-        title="Team"
+        title="Staff"
         description="People who can sign in to MarketFlow for this business, and what each of them can do."
         actions={canManage && <Button onClick={() => setInviting(true)}><UserPlus /> Invite someone</Button>}
       />

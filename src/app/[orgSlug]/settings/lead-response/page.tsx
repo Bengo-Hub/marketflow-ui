@@ -101,7 +101,7 @@ function LeadResponseForm({ data }: { data: LeadResponseResponse }) {
                 Messages: <span className="font-medium">{data.sequence.name}</span>, {data.sequence.steps} {data.sequence.steps === 1 ? "step" : "steps"}
               </span>
               {data.sequence.inherited && <ToneBadge tone="info">MarketFlow default</ToneBadge>}
-              {!data.sequence.active && <ToneBadge tone="warning">Paused in Nurture</ToneBadge>}
+              {!data.sequence.active && <ToneBadge tone="warning">Switched off in Automatic follow-ups</ToneBadge>}
               <Link href={`/${orgSlug}/sequences`} className="inline-flex items-center gap-1 text-primary hover:underline">
                 Edit the messages <ExternalLink className="h-3.5 w-3.5" />
               </Link>
@@ -109,7 +109,7 @@ function LeadResponseForm({ data }: { data: LeadResponseResponse }) {
           ) : (
             <p className="text-sm text-muted-foreground">
               {v.follow_up
-                ? "Your follow-up messages are set up with your first new lead. You can then change the wording under Nurture."
+                ? "Your follow-up messages are set up with your first new lead. You can then change the wording under Automatic follow-ups."
                 : "No follow-up messages are set up."}
             </p>
           )}

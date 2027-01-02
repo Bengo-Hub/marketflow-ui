@@ -82,7 +82,7 @@ export default function PlatformCostsPage() {
     <div className="space-y-6">
       <PageHeader
         icon={<Scale />}
-        title="Costs and margin"
+        title="Costs and profit"
         description="What each business was charged in credits against what its media cost us, per month."
       />
 

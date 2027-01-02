@@ -63,6 +63,12 @@ export function TikTokPostOptions({
         </p>
       </div>
 
+      {info.unaudited && (
+        <p role="note" className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
+          {info.note || "Your video goes to the Inbox of your TikTok app. Tap TikTok's message there and press Post."}
+        </p>
+      )}
+
       <Field label="Who can see this video" htmlFor="tiktok-privacy" required>
         <select
           id="tiktok-privacy"
@@ -79,11 +85,6 @@ export function TikTokPostOptions({
             </option>
           ))}
         </select>
-        {info.unaudited && (
-          <p className="mt-1 text-xs text-muted-foreground">
-            {info.note || "TikTok has not reviewed MarketFlow yet, so posts go out as Only me. Set your TikTok account to private first."}
-          </p>
-        )}
       </Field>
 
       <div className="space-y-1.5">
@@ -114,7 +115,6 @@ export function TikTokPostOptions({
               <Checkbox
                 className="mt-0.5"
                 checked={draft.brandContent}
-                disabled={info.unaudited && !draft.brandContent}
                 onCheckedChange={(on) => set({ brandContent: on === true, privacy: on === true && draft.privacy === "SELF_ONLY" ? "" : draft.privacy })}
               />
               <span>

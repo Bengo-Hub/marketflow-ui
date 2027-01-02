@@ -75,7 +75,7 @@ export default function ActivitiesPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader icon={<ActivityIcon />} title="Activities" description="Calls, messages, notes, orders and payments across your leads, contacts and deals." />
+      <PageHeader icon={<ActivityIcon />} title="Customer history" description="Calls, messages, notes, orders and payments across your leads, contacts and deals." />
       <div className="space-y-3">
         <CapsuleTabs
           label="Filter by record"
@@ -101,7 +101,7 @@ export default function ActivitiesPage() {
         emptyState={
           <EmptyState
             icon={<ActivityIcon />}
-            title={hasFilters ? "No activity matches these filters" : "No activity yet"}
+            title={hasFilters ? "Nothing matches these filters" : "Nothing here yet"}
             description={hasFilters ? "Change or clear the filters." : "Log a call or note from a lead, contact or deal, or wait for orders and messages to come in."}
             action={hasFilters ? <Button variant="outline" onClick={reset}>Clear filters</Button> : undefined}
           />

@@ -111,7 +111,7 @@ export function PlacesCard({ places, canManage }: { places: PresencePlace[]; can
       description="Checked once a day. Nothing changes on a platform until you press Update, unless you switch on automatic updates below."
     >
       <div className="grid gap-3 px-5 pb-5 pt-2 lg:grid-cols-2">
-        {places.length === 0 && <p className="text-sm text-muted-foreground">Connect a Facebook Page, YouTube channel, Instagram or TikTok account in Integrations.</p>}
+        {places.length === 0 && <p className="text-sm text-muted-foreground">Connect a Facebook Page, YouTube channel, Instagram or TikTok account under Connected accounts.</p>}
         {places.map((p) => (
           <Place key={p.key} p={p} canManage={canManage} />
         ))}

@@ -424,7 +424,7 @@ export function NewAdForm({ onDone }: { onDone: (briefId?: string) => void }) {
             <TeaserSeriesFields value={series} onChange={setSeries} />
           </FeatureLock>
         )}
-        <Field label="Who is it for?" htmlFor="ad-aud" hint={`Optional. Pick up to ${MAX_AUDIENCES} of your audiences, generate them from your brand context, or type your own and press Enter.`}>
+        <Field label="Who is it for?" htmlFor="ad-aud" hint={`Optional. Pick up to ${MAX_AUDIENCES} of your audiences, have them written from your business details, or type your own and press Enter.`}>
           {audiences.length > 0 && (
             <div className="mb-2 flex flex-wrap gap-1.5" aria-label="Chosen audiences">
               {audiences.map((a) => (

@@ -286,7 +286,7 @@ const SEQUENCE = [
 /** Chapter 5: the instant follow-up sequence, stopped by a reply. */
 export function FollowUpMockup() {
   return (
-    <Frame title="Instant follow-up" label="Example: Brian's follow-up sequence; the thank-you email and WhatsApp message went out, then the sequence stopped because he booked a call">
+    <Frame title="Instant follow-up" label="Example: Brian's automatic follow-ups; the thank-you email and WhatsApp message went out, then they stopped because he booked a call">
       <ol className="relative space-y-3 pl-6 text-sm">
         <span aria-hidden className="absolute bottom-2 left-[0.55rem] top-2 w-px bg-border" />
         {SEQUENCE.map((s) => (

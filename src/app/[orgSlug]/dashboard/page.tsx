@@ -112,7 +112,7 @@ export default function DashboardPage() {
 
       <div className="grid gap-4 sm:grid-cols-2">
         <StatCard label="Active campaigns" icon={<Megaphone />} loading={loading} value={d ? nf.format(d.campaigns.active) : "0"} />
-        <StatCard label="Leads in follow-up sequences" icon={<Repeat />} loading={loading} value={d ? nf.format(d.nurture.active_enrollments) : "0"} />
+        <StatCard label="Leads in automatic follow-ups" icon={<Repeat />} loading={loading} value={d ? nf.format(d.nurture.active_enrollments) : "0"} />
       </div>
 
       <CampaignROIPanel orgSlug={orgSlug} days={days} />

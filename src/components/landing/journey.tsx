@@ -149,7 +149,7 @@ const CHAPTERS: Chapter[] = [
       </>
     ),
     points: [
-      "Answers from your knowledge base, catalogue and brand details",
+      "Answers from your own facts, products and business details",
       "A visitor who leaves their details becomes a lead, with where they came from",
       "One person stays one lead, however many forms they fill",
     ],

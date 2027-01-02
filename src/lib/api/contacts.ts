@@ -115,7 +115,7 @@ export interface ImportResult {
 
 /** What the import says when the plan's contact limit stopped it. */
 export function importLimitMessage(created: number, limit: number, skipped: number): string {
-  return `Imported ${created.toLocaleString()} new contacts. Your plan allows ${limit.toLocaleString()} contacts and that limit was reached, so ${skipped.toLocaleString()} rows were not imported. Upgrade your plan in Settings, Billing to import the rest.`;
+  return `Imported ${created.toLocaleString()} new contacts. Your plan allows ${limit.toLocaleString()} contacts and that limit was reached, so ${skipped.toLocaleString()} rows were not imported. Choose a bigger plan under Plan and credits to import the rest.`;
 }
 
 /** Server limit is 1,000 rows per request (contacts.MaxBulkImportRows); send smaller chunks. */

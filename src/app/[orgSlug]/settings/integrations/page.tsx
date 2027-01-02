@@ -108,10 +108,10 @@ export default function IntegrationsPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold">Integrations</h1>
+        <h1 className="text-2xl font-bold">Connected accounts</h1>
         <p className="text-sm text-muted-foreground">
-          Connect the tools you already use. Shared infrastructure credentials (AI models,
-          OAuth app secrets) are managed by the platform — you&apos;ll never see them here.
+          Connect the accounts you already use, such as your Facebook page, WhatsApp, ad accounts and calendar,
+          so MarketFlow can post, run ads and answer customers for you.
         </p>
         <p className="mt-1 text-sm">
           <Link className="underline" href={`/${orgSlug}/settings/ads-setup`}>Check what your ad accounts still need</Link>
@@ -120,7 +120,7 @@ export default function IntegrationsPage() {
 
       {error && (
         <div className="rounded border border-destructive/50 bg-destructive/10 px-3 py-2 text-sm text-destructive">
-          Failed to load integrations: {(error as Error).message}
+          Could not load your connected accounts: {(error as Error).message}
         </div>
       )}
 

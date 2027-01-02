@@ -20,7 +20,7 @@ const TOOL: Record<string, string> = {
   get_results: "your live figures",
   get_campaign_insights: "your campaign results",
   get_product: "product details",
-  kb_search: "your knowledge base",
+  kb_search: "your facts and answers",
   web_search: "the web",
   check_integrations: "your connected accounts",
   market_research: "what competitors keep running",

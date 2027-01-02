@@ -79,8 +79,8 @@ export function SendSMSDialog({ campaignId, campaignName }: { campaignId: string
                 }))}
                 value={segmentId}
                 onChange={(v: string) => setSegmentId(v)}
-                placeholder={segments.isLoading ? "Loading segments..." : "Choose a segment"}
-                emptyText="No segments yet. Create one under CRM, Segments."
+                placeholder={segments.isLoading ? "Loading your groups..." : "Choose a customer group"}
+                emptyText="No customer groups yet. Create one under Sales, Customer groups."
               />
             </Field>
             <Field

@@ -26,7 +26,7 @@ const PLATFORMS: { id: Platform; name: string; slug: string; color: string; bran
 export default function AdsSetupPage() {
   const { orgSlug } = useParams<{ orgSlug: string }>();
   const q = useQuery({ queryKey: ["ads-setup-accounts", orgSlug], queryFn: adsSetupApi.accounts, staleTime: 60_000 });
-  const integrations = <Link className="underline" href={`/${orgSlug}/settings/integrations`}>Open Integrations</Link>;
+  const integrations = <Link className="underline" href={`/${orgSlug}/settings/integrations`}>Open Connected accounts</Link>;
   const connected = PLATFORMS.filter((p) => q.data?.some((a) => a.platform === p.id));
   const [picked, setPicked] = useState<Platform | null>(null);
   const tab = picked && connected.some((p) => p.id === picked) ? picked : connected[0]?.id;

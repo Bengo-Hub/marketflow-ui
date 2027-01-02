@@ -119,7 +119,7 @@ export default function PlatformBillingPage() {
     <div className="space-y-6">
       <PageHeader
         icon={<CreditCard />}
-        title="Billing"
+        title="Plans and credits"
         description="AI credits held and used by each business."
         actions={
           <a href={`${PRICING_URL}/platform/subscriptions`} target="_blank" rel="noreferrer" className={buttonVariants({ variant: "outline" })}>

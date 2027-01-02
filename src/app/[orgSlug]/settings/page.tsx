@@ -21,10 +21,10 @@ const GROUPS: { title: string; tiles: Tile[] }[] = [
     title: "Your business",
     tiles: [
       { href: "/onboarding", title: "Setup guide", desc: "The steps that get MarketFlow working from your own data.", icon: Rocket },
-      { href: "/settings/profile", title: "Public profile", desc: "Your public page: story, products, contacts and booking.", icon: UserCircle },
-      { href: "/settings/marketing-context", title: "Brand context", desc: "Who you sell to, what you sell and how you sound.", icon: Palette },
-      { href: "/settings/presence", title: "Presence", desc: "One profile and bio on Facebook, YouTube, Google, Instagram and TikTok, kept in step.", icon: Globe },
-      { href: "/settings/testimonials", title: "Testimonials", desc: "Customer stories shown on your public page.", icon: Quote },
+      { href: "/settings/profile", title: "Your public page", desc: "What visitors see: your story, products, contacts and booking.", icon: UserCircle },
+      { href: "/settings/marketing-context", title: "About your business", desc: "Who you sell to, what you sell and how you sound.", icon: Palette },
+      { href: "/settings/presence", title: "Social media profiles", desc: "One profile and bio on Facebook, YouTube, Google, Instagram and TikTok, kept in step.", icon: Globe },
+      { href: "/settings/testimonials", title: "Customer stories", desc: "What happy customers say, shown on your public page.", icon: Quote },
       { href: "/settings/search", title: "Search and Google profile", desc: "What people search before they find you, your Business Profile and your Google reviews.", icon: Search },
       {
         href: "/settings/ppb-approvals",
@@ -38,8 +38,8 @@ const GROUPS: { title: string; tiles: Tile[] }[] = [
   {
     title: "People and tools",
     tiles: [
-      { href: "/settings/team", title: "Team members", desc: "Who can sign in to MarketFlow and what they can do.", icon: UsersRound },
-      { href: "/settings/agents", title: "Agents", desc: "Your marketing team members and their instructions.", icon: Workflow },
+      { href: "/settings/team", title: "Staff", desc: "Who can sign in to MarketFlow and what they can do.", icon: UsersRound },
+      { href: "/settings/agents", title: "Helpers", desc: "Small jobs done for you on demand, when a lead arrives or on a schedule.", icon: Workflow },
       { href: "/settings/sales-follow-up", title: "Sales follow-up", desc: "How your assistant answers leads on WhatsApp, and when you take over.", icon: Handshake },
       { href: "/settings/booking", title: "Booking", desc: "When customers can book a call with you, for what, and how long each call is.", icon: CalendarClock },
       { href: "/settings/lead-response", title: "Lead response", desc: "The automatic follow-up to new leads, and reminders for leads nobody has contacted yet.", icon: BellRing },
@@ -48,16 +48,16 @@ const GROUPS: { title: string; tiles: Tile[] }[] = [
       { href: "/settings/run-ads", title: "Run ads", desc: "What a new ad plan starts with: platforms, daily budgets, days and a total cap.", icon: Megaphone },
       { href: "/settings/lead-filter", title: "Lead filter", desc: "Messages that are not leads: attachment and job requests, and businesses selling to you.", icon: Filter },
       { href: "/settings/reports", title: "Reports and emails", desc: "Your weekly report, campaign return and the line that closes your emails.", icon: FileChartColumn },
-      { href: "/settings/integrations", title: "Integrations", desc: "Your Facebook page, ad accounts and calendar.", icon: PlugZap },
-      { href: "/settings/custom-fields", title: "Custom fields", desc: "Extra details you keep on leads and contacts.", icon: SlidersHorizontal },
+      { href: "/settings/integrations", title: "Connected accounts", desc: "Your Facebook page, WhatsApp, ad accounts and calendar.", icon: PlugZap },
+      { href: "/settings/custom-fields", title: "Extra details", desc: "More things to note down about leads and contacts, such as a birthday or a size.", icon: SlidersHorizontal },
       { href: "/settings/consent-check", title: "Consent check", desc: "Ask contacts with no record of their consent whether they want to keep hearing from you.", icon: ShieldCheck },
     ],
   },
   {
     title: "Account",
     tiles: [
-      { href: "/settings/billing", title: "Billing", desc: "Your plan, usage and prepaid credits.", icon: CreditCard },
-      { href: "/settings/audit", title: "Activity log", desc: "Who changed what, and when.", icon: ScrollText },
+      { href: "/settings/billing", title: "Plan and credits", desc: "Your plan, what is left of your AI, WhatsApp and SMS credits, and your payments.", icon: CreditCard },
+      { href: "/settings/audit", title: "Who changed what", desc: "Every change in your business's settings and data, with the person and the time.", icon: ScrollText },
     ],
   },
 ];

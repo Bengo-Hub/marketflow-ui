@@ -46,7 +46,7 @@ export function RolePageGuard({ children }: { children: React.ReactNode }) {
       <EmptyState
         icon={<Lock />}
         title="Not available for this account"
-        description="This account is set up for the Meta app review: Dashboard, Studio, Leads, Inbox, Campaigns and Integrations."
+        description="This account is set up for the Meta app review: Dashboard, Studio, Leads, Inbox, Ads and campaigns and Connected accounts."
         action={
           <Link href={`${base}/dashboard`} className={buttonVariants({ variant: "outline" })}>
             Go to the dashboard

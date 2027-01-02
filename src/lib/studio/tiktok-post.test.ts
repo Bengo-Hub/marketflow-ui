@@ -55,11 +55,11 @@ describe("tiktokProblem", () => {
     const d = { ...emptyTikTokDraft, privacy: "SELF_ONLY" as const, disclose: true, brandContent: true };
     expect(tiktokProblem(d, info, 20, true)).toMatch(/cannot be private/);
   });
-  it("before the audit offers Only me and refuses branded content", () => {
-    const unaudited: TikTokCreatorInfo = { ...info, privacy_level_options: ["SELF_ONLY"], unaudited: true, note: "not reviewed" };
-    const d = { ...emptyTikTokDraft, privacy: "SELF_ONLY" as const, disclose: true, brandContent: true };
-    expect(tiktokProblem(d, unaudited, 20, true)).toMatch(/reviewed MarketFlow/);
-    expect(tiktokProblem({ ...emptyTikTokDraft, privacy: "SELF_ONLY" }, unaudited, 20, true)).toBeNull();
+  it("keeps every choice while TikTok has not finished its check: the video waits in the TikTok inbox", () => {
+    const unaudited: TikTokCreatorInfo = { ...info, privacy_level_options: ["PUBLIC_TO_EVERYONE", "SELF_ONLY"], unaudited: true, note: "goes to your Inbox" };
+    const d = { ...emptyTikTokDraft, privacy: "PUBLIC_TO_EVERYONE" as const, disclose: true, brandContent: true };
+    expect(tiktokProblem(d, unaudited, 20, true)).toBeNull();
+    expect(tiktokProblem({ ...d, privacy: "SELF_ONLY" }, unaudited, 20, true)).toMatch(/cannot be private/);
   });
   it("after the audit takes the creator's audiences and public branded content", () => {
     const audited: TikTokCreatorInfo = { ...info, privacy_level_options: ["PUBLIC_TO_EVERYONE", "FOLLOWER_OF_CREATOR", "SELF_ONLY"] };

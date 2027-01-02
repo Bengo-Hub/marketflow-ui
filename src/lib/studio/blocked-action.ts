@@ -30,7 +30,7 @@ export function blockedAction(key: string, ctx: { orgSlug: string; made?: boolea
     case "buy_credits":
       return { why: "You need AI credits for this.", fix: { href: `/${ctx.orgSlug}/settings/billing`, label: "Buy AI credits", addCredits: true } };
     case "connect":
-      return { why: "Connect a page or channel first.", fix: { href: `/${ctx.orgSlug}/settings/integrations`, label: "Go to Integrations" } };
+      return { why: "Connect a page or channel first.", fix: { href: `/${ctx.orgSlug}/settings/integrations`, label: "Go to Connected accounts" } };
     default:
       return { why: "This is done in the Studio.", fix: studio };
   }

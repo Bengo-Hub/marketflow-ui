@@ -58,7 +58,7 @@ export default function PlatformUsagePage() {
         <StatCard label="Chats this week" icon={<MessageSquare />} loading={loading} value={d ? nf.format(d.chat_sessions.this_week) : "0"} />
         <StatCard label="Active campaigns" icon={<Megaphone />} loading={loading} value={d ? nf.format(d.campaigns.active) : "0"} />
         <StatCard label="Upcoming meetings" icon={<CalendarDays />} loading={loading} value={d ? nf.format(d.meetings.upcoming) : "0"} />
-        <StatCard label="In follow-up sequences" icon={<Repeat />} loading={loading} value={d ? nf.format(d.nurture.active_enrollments) : "0"} />
+        <StatCard label="In automatic follow-ups" icon={<Repeat />} loading={loading} value={d ? nf.format(d.nurture.active_enrollments) : "0"} />
         {(loading || cs) && (
           <StatCard
             label="Studio files stored"

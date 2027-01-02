@@ -69,7 +69,7 @@ export default function PlatformTenantsPage() {
     <div className="space-y-6">
       <PageHeader
         icon={<Building2 />}
-        title="Tenants"
+        title="Businesses"
         description={tenants.isLoading ? "Loading..." : `${rows.length.toLocaleString()} businesses on MarketFlow.`}
         actions={
           <a href={`${PRICING_URL}/platform/tenants`} target="_blank" rel="noreferrer" className={buttonVariants({ variant: "outline" })}>

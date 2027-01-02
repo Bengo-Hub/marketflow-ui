@@ -223,7 +223,7 @@ function AddCreditsDialog({ focus, onClose }: { focus: CreditGroup; onClose: () 
           <CreditCardsGrid credits={credits.data ?? []} onBuy={buy} buying={buying} focus={focus} history={false} className="xl:grid-cols-3" />
         )}
         <Link href={`/${orgSlug}/settings/billing`} className="text-sm font-medium text-primary hover:underline" onClick={onClose}>
-          See usage and history on the billing page
+          See usage and history in Plan and credits
         </Link>
       </DialogContent>
     </Dialog>

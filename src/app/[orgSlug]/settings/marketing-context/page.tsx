@@ -100,9 +100,9 @@ function BrandForm({ saved, orgSlug }: { saved: BrandContext; orgSlug: string })
     onSuccess: (next) => {
       qc.setQueryData(["os-brand-context", orgSlug], next);
       void qc.invalidateQueries({ queryKey: ["onboarding"] });
-      toast.success("Brand context saved");
+      toast.success("Saved. Your marketing team works with it from now on.");
     },
-    onError: (e) => toast.error(apiError(e, "Could not save the brand context")),
+    onError: (e) => toast.error(apiError(e, "Could not save your changes")),
   });
 
   const missing = [
@@ -132,7 +132,7 @@ function BrandForm({ saved, orgSlug }: { saved: BrandContext; orgSlug: string })
     <div className="space-y-6 pb-24 md:pb-0">
       <PageHeader
         icon={<Compass />}
-        title="Brand context"
+        title="About your business"
         description="Your marketing team reads this before writing anything. The clearer it is, the closer the first draft lands."
         actions={
           <Button className="hidden md:inline-flex" disabled={locked || !dirty || tooLong || save.isPending} onClick={() => save.mutate()}>
@@ -407,7 +407,7 @@ export default function MarketingContextPage() {
       </div>
     );
   }
-  if (ctxQ.isError) return <ErrorState message={apiError(ctxQ.error, "Could not load the brand context")} onRetry={() => void ctxQ.refetch()} />;
+  if (ctxQ.isError) return <ErrorState message={apiError(ctxQ.error, "Could not load your business details")} onRetry={() => void ctxQ.refetch()} />;
 
   const saved = normalise(ctxQ.data);
   return (
@@ -747,7 +747,7 @@ function BrandSuggestionsPanel({ orgSlug, dirty, locked }: { orgSlug: string; di
     onSuccess: (next, { approve }) => {
       if (next) qc.setQueryData(["os-brand-context", orgSlug], next);
       void qc.invalidateQueries({ queryKey: ["os-brand-suggestions", orgSlug] });
-      toast.success(approve ? "Added to your brand context" : "Suggestion dismissed");
+      toast.success(approve ? "Added to your business details" : "Suggestion dismissed");
     },
     onError: (e) => toast.error(apiError(e, "Could not update the suggestion")),
   });
@@ -756,9 +756,9 @@ function BrandSuggestionsPanel({ orgSlug, dirty, locked }: { orgSlug: string; di
   return (
     <GlassPanel
       title="Suggestions from your market research"
-      description="Each week we compare what competitors' longest running ads and customer reviews show with your brand context. Only ideas you do not have yet appear here."
+      description="Each week we compare what competitors' longest running ads and customer reviews show with what you wrote here. Only ideas you do not have yet appear here."
     >
-      {dirty && <p className="mb-3 text-sm text-muted-foreground">Save or undo your changes first; approving a suggestion saves the brand context.</p>}
+      {dirty && <p className="mb-3 text-sm text-muted-foreground">Save or undo your changes first; approving a suggestion saves this page.</p>}
       <ul className="space-y-3">
         {list.map((s) => (
           <li key={s.id} className="flex flex-col gap-2 rounded-lg border border-border p-3 sm:flex-row sm:items-start sm:justify-between">

@@ -54,14 +54,14 @@ export function GoogleAdsPanel({ orgSlug, canEdit, results = true }: { orgSlug: 
       </div>
       {current.status !== "active" ? (
         <p className="p-4 text-sm text-destructive">
-          This account needs connecting again. <Link className="underline" href={`/${orgSlug}/settings/integrations`}>Open Integrations</Link>
+          This account needs connecting again. <Link className="underline" href={`/${orgSlug}/settings/integrations`}>Open Connected accounts</Link>
         </p>
       ) : (
         <>
           {problem && (
             <p role="status" className="border-b p-4 text-sm text-destructive">
               {problem.text}{" "}
-              {problem.reconnect && <Link className="underline" href={`/${orgSlug}/settings/integrations`}>Open Integrations</Link>}
+              {problem.reconnect && <Link className="underline" href={`/${orgSlug}/settings/integrations`}>Open Connected accounts</Link>}
             </p>
           )}
           {results && <Results id={current.connected_account_id} period={period} />}

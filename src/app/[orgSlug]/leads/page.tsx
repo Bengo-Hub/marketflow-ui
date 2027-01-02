@@ -213,7 +213,7 @@ export default function LeadsPage() {
           <EmptyState
             icon={<Users />}
             title={hasFilters ? "No leads match these filters" : "No leads yet"}
-            description={hasFilters ? "Change or clear the filters." : "Leads from your public page, funnels, chat and lead forms show up here."}
+            description={hasFilters ? "Change or clear the filters." : "People who write to you from your public page, lead pages, chat and ad forms show up here."}
             action={hasFilters ? <Button variant="outline" onClick={reset}>Clear filters</Button> : undefined}
           />
         }

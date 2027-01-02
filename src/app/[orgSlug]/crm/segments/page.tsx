@@ -77,12 +77,12 @@ function SegmentForm({ seg, onDone }: { seg?: Segment; onDone: () => void }) {
           ))}
           <Button type="button" variant="outline" size="sm" onClick={() => setRules({ ...rules, conditions: [...rules.conditions, defaultFor("total_orders")] })}><Plus /> Add a condition</Button>
         </div>
-        {rules.conditions.length === 0 && <p className="text-sm text-muted-foreground">With no conditions the segment holds every contact.</p>}
+        {rules.conditions.length === 0 && <p className="text-sm text-muted-foreground">With no conditions the group holds every contact.</p>}
       </div>
       <DialogFooter>
         <Button variant="outline" onClick={onDone}>Cancel</Button>
         <Button disabled={!name.trim() || save.isPending} onClick={() => save.mutate({ id: seg?.id, name: name.trim(), rules }, { onSuccess: onDone })}>
-          {save.isPending ? "Saving..." : seg ? "Save segment" : "Create segment"}
+          {save.isPending ? "Saving..." : seg ? "Save group" : "Create group"}
         </Button>
       </DialogFooter>
     </>
@@ -98,11 +98,11 @@ export default function SegmentsPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader icon={<Filter />} title="Segments" description="Groups of contacts you can message together, kept up to date by rules." actions={<Button onClick={() => setEditing({})}><Plus /> New segment</Button>} />
-      {list.isError && <ErrorState message="Could not load segments." onRetry={() => void list.refetch()} />}
+      <PageHeader icon={<Filter />} title="Customer groups" description="Contacts you can message together, kept up to date by rules." actions={<Button onClick={() => setEditing({})}><Plus /> New group</Button>} />
+      {list.isError && <ErrorState message="Could not load your groups." onRetry={() => void list.refetch()} />}
       {list.isLoading && <div className="grid gap-4 md:grid-cols-2">{[0, 1].map((i) => <div key={i} className="glass h-40 animate-pulse rounded-[1.25rem]" />)}</div>}
       {!list.isLoading && !list.isError && rows.length === 0 && (
-        <div className="glass rounded-[1.25rem]"><EmptyState icon={<Filter />} title="No segments yet" description="For example: customers who ordered in the last 90 days and accept SMS." /></div>
+        <div className="glass rounded-[1.25rem]"><EmptyState icon={<Filter />} title="No groups yet" description="For example: customers who ordered in the last 90 days and accept SMS." /></div>
       )}
       <div className="grid gap-4 md:grid-cols-2">
         {rows.map((s) => {
@@ -123,7 +123,7 @@ export default function SegmentsPage() {
                 {conds.length === 0 ? <ToneBadge>Everyone</ToneBadge> : conds.map((c, i) => <ToneBadge key={i} tone="info">{describe(c)}</ToneBadge>)}
                 {conds.length > 1 && <span className="text-xs text-muted-foreground">({s.filter_rules?.match === "any" ? "any of these" : "all of these"})</span>}
               </ul>
-              {s.entity_type === "lead" && <p className="mt-2 text-xs text-warning">Lead segments count every lead; rules apply to contact segments only.</p>}
+              {s.entity_type === "lead" && <p className="mt-2 text-xs text-warning">A group of leads counts every lead; rules apply to groups of contacts only.</p>}
               <div className="mt-auto flex justify-end gap-1 pt-4">
                 <Button variant="ghost" size="sm" disabled={act.isPending} onClick={() => act.mutate({ id: s.id, action: "count" })}><RefreshCw /> Recount</Button>
                 {s.entity_type !== "lead" && <Button variant="ghost" size="sm" onClick={() => setEditing({ seg: s })}><Pencil /> Edit</Button>}
@@ -136,7 +136,7 @@ export default function SegmentsPage() {
 
       <Dialog open={!!editing} onOpenChange={(o) => !o && setEditing(null)}>
         <DialogContent>
-          <DialogHeader><DialogTitle>{editing?.seg ? "Edit segment" : "New segment"}</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle>{editing?.seg ? "Edit group" : "New group"}</DialogTitle></DialogHeader>
           {editing && <SegmentForm key={editing.seg?.id ?? "new"} seg={editing.seg} onDone={() => setEditing(null)} />}
         </DialogContent>
       </Dialog>
@@ -145,7 +145,7 @@ export default function SegmentsPage() {
         onOpenChange={(o) => !o && setDeleting(null)}
         title={`Delete "${deleting?.name}"?`}
         description="Campaign sends already created keep their recipients. This cannot be undone."
-        confirmLabel="Delete segment"
+        confirmLabel="Delete group"
         pending={act.isPending}
         onConfirm={() => deleting && act.mutate({ id: deleting.id, action: "delete" }, { onSuccess: () => setDeleting(null) })}
       />

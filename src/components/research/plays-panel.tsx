@@ -21,7 +21,7 @@ const uses = (n: number) => (n === 1 ? "1 video or poster follows it." : `${n} v
 
 function playDraft(p: Play) {
   const format = p.format === "image" ? "poster" : "30 second vertical video ad";
-  return `Make a ${format} for my business. ${p.better} Use only true facts from my brand context.`;
+  return `Make a ${format} for my business. ${p.better} Use only true facts from my business details.`;
 }
 
 function PlayRow({ play, orgSlug }: { play: Play; orgSlug: string }) {

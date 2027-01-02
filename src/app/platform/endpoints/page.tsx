@@ -40,7 +40,7 @@ export default function EndpointsPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Service data for Vera"
+        title="Data from our other apps"
         icon={<Plug />}
         description="Read-only routes found in the other services each week. Payments, users, staff, logs, files, every write and any route without the business in its path are filtered out before they get here. Approve a route to let Vera read it for a business; people's details are removed from what she reads."
         actions={

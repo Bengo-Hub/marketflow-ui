@@ -206,7 +206,7 @@ export default function LiveCampaignPage() {
           {r.results_are === CHATS && r.conversions > 0 && r.leads === 0 && (
             <p className="text-sm text-muted-foreground">
               These chats are in the WhatsApp of the number your Page uses. They count as MarketFlow leads once that number is connected under{" "}
-              <Link href={`/${orgSlug}/settings/integrations`} className="font-medium text-primary underline-offset-2 hover:underline">Integrations</Link>.
+              <Link href={`/${orgSlug}/settings/integrations`} className="font-medium text-primary underline-offset-2 hover:underline">Connected accounts</Link>.
             </p>
           )}
 

@@ -188,7 +188,7 @@ function Answer({
         {!m.streaming && m.content && !m.error && (
           <div className="mt-1.5 flex flex-wrap items-center gap-1.5 px-1">
             {m.meta?.intent && INTENT_LABEL[m.meta.intent] && <ToneBadge>{INTENT_LABEL[m.meta.intent]}</ToneBadge>}
-            {(m.meta?.sources ?? 0) > 0 && <ToneBadge tone="info">From {m.meta!.sources} knowledge base {m.meta!.sources === 1 ? "entry" : "entries"}</ToneBadge>}
+            {(m.meta?.sources ?? 0) > 0 && <ToneBadge tone="info">From {m.meta!.sources} of your {m.meta!.sources === 1 ? "fact" : "facts"} and answers</ToneBadge>}
             {m.turn !== undefined && (
               <>
                 <Button
@@ -197,7 +197,7 @@ function Answer({
                   className="ml-auto"
                   aria-label="Helpful answer"
                   aria-pressed={m.rating === "up"}
-                  title="Helpful. It is suggested as an FAQ on your knowledge base page."
+                  title="Helpful. It is suggested as a common question under Facts and answers."
                   onClick={() => onRate(true)}
                 >
                   <ThumbsUp className={m.rating === "up" ? "fill-current text-primary" : undefined} />
@@ -316,7 +316,7 @@ export default function ChatPage() {
     patch(aid, { rating: helpful ? "up" : "down" });
     rateTurn(orgSlug, sessionRef.current, answer.turn, helpful).then(
       () => {
-        if (helpful && before !== "up") toast.success("Thanks. It is suggested as an FAQ on your knowledge base page.");
+        if (helpful && before !== "up") toast.success("Thanks. It is suggested as a common question under Facts and answers.");
       },
       () => {
         patch(aid, { rating: before });
@@ -339,8 +339,8 @@ export default function ChatPage() {
     <div className="flex h-[calc(100dvh-12.5rem)] min-h-105 flex-col gap-4 md:h-[calc(100dvh-8.5rem)]">
       <PageHeader
         icon={<MessageSquare />}
-        title="Chat"
-        description="Ask about your products and leads, or have a post or message drafted for you."
+        title="Ask the team"
+        description="Ask your marketing team about your products and leads, or have a post or message drafted for you."
         actions={messages.length > 0 && <Button variant="outline" disabled={busy} onClick={() => setClearing(true)}><Eraser /> Clear chat</Button>}
       />
 
@@ -350,7 +350,7 @@ export default function ChatPage() {
             <div className="mx-auto flex h-full max-w-xl flex-col justify-center gap-4">
               <div>
                 <h2 className="font-display text-lg font-semibold">What do you need today?</h2>
-                <p className="text-sm text-muted-foreground">Answers draw on your knowledge base. Pick one to start, or type your own.</p>
+                <p className="text-sm text-muted-foreground">Answers come from your facts and answers. Pick one to start, or type your own.</p>
               </div>
               <div className="grid gap-2 sm:grid-cols-2">
                 {prompts.map((q) => (

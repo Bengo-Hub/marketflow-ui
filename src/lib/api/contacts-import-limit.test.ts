@@ -8,6 +8,6 @@ describe("importLimitMessage", () => {
     expect(m).toContain("Imported 120 new contacts");
     expect(m).toContain("allows 200 contacts");
     expect(m).toContain("380 rows were not imported");
-    expect(m).toContain("Settings, Billing");
+    expect(m).toContain("under Plan and credits");
   });
 });
